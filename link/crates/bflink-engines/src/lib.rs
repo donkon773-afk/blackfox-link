@@ -6,6 +6,7 @@
 
 pub mod bfmoe;
 pub mod chat;
+pub mod diagnose;
 mod engine;
 pub mod exl3;
 pub mod launch;

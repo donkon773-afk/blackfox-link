@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use bflink_core::paths;
+use bflink_engines::diagnose::{server_exit, Fix};
 use bflink_engines::launch::{command, distributed, flags_dir, problems};
 use bflink_engines::llama::{detect_flags, RpcNode};
 use bflink_engines::server::{running_any, Managed};
@@ -21,6 +22,8 @@ pub struct State {
     /// Машины, чей RPC не отвечает; ждём решения владельца.
     missing: Vec<String>,
     pub note: String,
+    /// Исправления к `note`, которые применяются одной кнопкой.
+    fixes: Vec<Fix>,
     /// Когда эта программа запустила сервер (опросы старше не считаются).
     pub started: Option<Instant>,
     stopping: bool,
@@ -37,6 +40,8 @@ pub enum Outcome {
     MissingRpc(Vec<String>),
     Stopped(bool),
     Failed(String),
+    /// Процесс завершился сразу после запуска: хвост его лога.
+    Exited(String),
 }
 
 pub fn health(app: &App) -> Health {
@@ -53,6 +58,7 @@ pub fn start(app: &mut App, without_missing: bool) {
         return;
     }
     app.server.note.clear();
+    app.server.fixes.clear();
     app.server.missing.clear();
     let rpc = distributed(&app.cfg.launch.engine);
     let errors = problems(&app.cfg.launch, &app.cfg.pc);
@@ -107,11 +113,7 @@ pub fn start(app: &mut App, without_missing: bool) {
             // неверные ключи или модель валят процесс сразу
             std::thread::sleep(Duration::from_millis(1500));
             if managed.running().is_none() {
-                return Outcome::Failed(format!(
-                    "{} сразу завершился:\n{}",
-                    managed.name(),
-                    managed.log_tail(8)
-                ));
+                return Outcome::Exited(managed.log_tail(200));
             }
             Outcome::Started(pid)
         };
@@ -158,6 +160,10 @@ pub fn on_outcome(app: &mut App, outcome: Outcome) {
                 "Останавливать было нечего."
             });
         }
+        Outcome::Exited(log) => {
+            explain_exit(app, "сразу завершился", &log);
+            app.server.stopping = false;
+        }
         Outcome::Failed(e) => {
             app.log(e.clone());
             app.server.note = e;
@@ -174,14 +180,41 @@ pub fn on_poll(app: &mut App, taken: Instant, was_running: bool, is_running: boo
     }
     let started_before = app.server.started.is_some_and(|t| taken > t);
     if (was_running || started_before) && !app.server.stopping && !app.server.busy {
-        app.server.note = format!(
-            "Сервер модели больше не работает (завершился или остановлен не из этой программы):\n{}",
-            managed(&app.cfg.launch.engine).log_tail(8)
-        );
-        app.log("Сервер модели больше не работает, подробности в логе на вкладке «Запуск».");
+        let log = managed(&app.cfg.launch.engine).log_tail(200);
+        explain_exit(app, "больше не работает", &log);
         app.server.started = None;
     }
     app.server.stopping = false;
+}
+
+/// Записка о завершившемся сервере: распознанная причина с исправлениями или хвост лога.
+fn explain_exit(app: &mut App, what: &str, log: &str) {
+    match server_exit(log, &app.cfg.launch, &app.cfg.machines) {
+        Some(d) => {
+            app.server.note = format!("Сервер модели {what}. {}", d.reason);
+            app.server.fixes = d.fixes;
+            app.log(format!("Сервер модели {what}: {}", d.reason));
+        }
+        None => {
+            let lines: Vec<&str> = log.lines().collect();
+            app.server.note = format!(
+                "Сервер модели {what} (завершился или остановлен не из этой программы):\n{}",
+                lines[lines.len().saturating_sub(8)..].join("\n")
+            );
+            app.server.fixes.clear();
+            app.log(format!(
+                "Сервер модели {what}, подробности в логе на вкладке «Запуск»."
+            ));
+        }
+    }
+}
+
+/// Применить исправление к настройкам, сохранить их и запустить заново.
+fn apply_fix(app: &mut App, fix: Fix) {
+    let said = fix.apply(&mut app.cfg.launch);
+    app.save();
+    app.log(said);
+    start(app, false);
 }
 
 fn uptime(secs: u64) -> String {
@@ -253,6 +286,20 @@ pub fn controls(app: &mut App, ui: &mut Ui) {
         }
         if !app.server.note.is_empty() {
             ui.colored_label(theme::WARN, &app.server.note);
+            let mut chosen = None;
+            ui.horizontal_wrapped(|ui| {
+                for &fix in &app.server.fixes {
+                    if ui
+                        .add_enabled(!app.server.busy, egui::Button::new(fix.label()))
+                        .clicked()
+                    {
+                        chosen = Some(fix);
+                    }
+                }
+            });
+            if let Some(fix) = chosen {
+                apply_fix(app, fix);
+            }
         }
     });
 }

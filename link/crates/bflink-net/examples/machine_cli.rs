@@ -1,4 +1,7 @@
-//! Машина без окна Link: `machine_cli <адрес> <код машины> status|rpc-start|rpc-stop [устройство] [потоки]`.
+//! Машина без окна Link: `machine_cli <адрес> <код машины> <команда>`.
+//!
+//! Команды: `status`, `rpc-start [устройство|auto] [потоки] [cache]`, `rpc-stop`, `log [строк]`,
+//! `speed [МиБ]`, `run <exe> [аргументы]`, `cat <путь>`, `put <откуда> <куда>`.
 
 use bflink_core::Machine;
 use bflink_net::{AgentClient, RpcStart};
@@ -7,7 +10,7 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     if a.len() < 4 {
         eprintln!(
-            "machine_cli <адрес> <код машины> status|rpc-start|rpc-stop [устройство] [потоки]"
+            "machine_cli <адрес> <код машины> status|rpc-start [устройство|auto] [потоки] [cache]|rpc-stop|log [строк]|speed|run|cat|put"
         );
         std::process::exit(2);
     }
@@ -34,6 +37,19 @@ fn main() {
                     "firewall_rule={} disk_free_gb={:?}",
                     s.firewall_rule, s.disk_free_gb
                 );
+                println!(
+                    "система: {} | ЦП {} ({:.0}%) | ОЗУ {:?}",
+                    s.system.host, s.system.cpu_name, s.system.cpu_load, s.system.ram
+                );
+                for g in &s.system.gpus {
+                    println!("gpu: {g:?}");
+                }
+                println!(
+                    "конфиг: {}",
+                    c.config()
+                        .map(|v| v.to_string())
+                        .unwrap_or_else(|e| e.to_string())
+                );
                 for d in c.devices().map_err(|e| e.to_string())? {
                     println!(
                         "устройство: {} {} {} МБ (свободно {:?})",
@@ -46,8 +62,13 @@ fn main() {
                     rpc_bind: "0.0.0.0".into(),
                     rpc_port: 50052,
                     rpc_threads: a.get(5).and_then(|t| t.parse().ok()).unwrap_or(8),
-                    rpc_device: a.get(4).cloned().unwrap_or_else(|| "CUDA0".into()),
-                    rpc_cache: true,
+                    // «auto» — без -d, как Link при пустом rpc_device в конфиге машины
+                    rpc_device: match a.get(4).map(String::as_str) {
+                        None => "CUDA0".into(),
+                        Some("auto") => String::new(),
+                        Some(d) => d.to_string(),
+                    },
+                    rpc_cache: a.get(6).is_some_and(|c| c == "cache"),
                 };
                 let s = c.rpc_start(&req).map_err(|e| e.to_string())?;
                 println!(
@@ -120,6 +141,11 @@ fn main() {
                 let mut n = 0;
                 up(&c, std::path::Path::new(from), to, &mut n)?;
                 println!("записано файлов: {n}");
+            }
+            "log" => {
+                // хвост журнала rpc-server на машине: log [строк]
+                let lines: u32 = a.get(4).and_then(|v| v.parse().ok()).unwrap_or(80);
+                println!("{}", c.log(lines).map_err(|e| e.to_string())?);
             }
             "rpc-stop" => {
                 let s = c.rpc_stop().map_err(|e| e.to_string())?;
