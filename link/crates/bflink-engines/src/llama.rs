@@ -294,45 +294,45 @@ pub fn cmd_to_text(cmd: &[String]) -> String {
 pub fn problems(launch: &LaunchConfig, pc: &PcConfig) -> Vec<String> {
     let mut errs = Vec::new();
     if !server_exe(&pc.bin_dir).is_file() {
-        errs.push(format!("Не найден llama-server.exe в «{}».", pc.bin_dir));
+        errs.push(bflink_i18n::trs(format!("Не найден llama-server.exe в «{}».", pc.bin_dir)));
     }
     let model = Path::new(&launch.model);
     if launch.model.is_empty() {
-        errs.push("Не выбрана модель.".into());
+        errs.push(bflink_i18n::tr("Не выбрана модель.").into());
     } else if !model.is_file() {
-        errs.push(format!("Файл модели не найден: {}", launch.model));
+        errs.push(bflink_i18n::trs(format!("Файл модели не найден: {}", launch.model)));
     } else if let Ok(info) = bflink_gguf::read_file(model) {
         if UNSUPPORTED_ARCH.contains(&info.arch()) {
-            errs.push(format!(
+            errs.push(bflink_i18n::trs(format!(
                 "Архитектура «{}» не загружается этой сборкой llama.cpp.",
                 info.arch()
-            ));
+            )));
         }
     }
     if pc.server_port == 0 {
-        errs.push("Порт сервера должен быть от 1 до 65535.".into());
+        errs.push(bflink_i18n::tr("Порт сервера должен быть от 1 до 65535.").into());
     }
     if launch.ctx < 256 {
-        errs.push("Контекст слишком мал (минимум 256).".into());
+        errs.push(bflink_i18n::tr("Контекст слишком мал (минимум 256).").into());
     }
     if launch.threads == 0 {
-        errs.push("Потоков должно быть не меньше 1.".into());
+        errs.push(bflink_i18n::tr("Потоков должно быть не меньше 1.").into());
     }
     if !["on", "off", "auto"].contains(&launch.flash_attn.as_str()) {
-        errs.push("Flash Attention: on, off или auto.".into());
+        errs.push(bflink_i18n::tr("Flash Attention: on, off или auto.").into());
     }
     if launch.cache_v != "f16" && launch.flash_attn == "off" {
-        errs.push("Сжатый кэш V требует Flash Attention.".into());
+        errs.push(bflink_i18n::tr("Сжатый кэш V требует Flash Attention.").into());
     }
     let dummy = PcConfig::default();
     let text = |id: &str| params::get(launch, &dummy, id).as_text();
     for (id, what) in [
-        ("draft_model", "Модель-черновик"),
-        ("mmproj", "Файл зрения"),
+        ("draft_model", bflink_i18n::tr("Модель-черновик")),
+        ("mmproj", bflink_i18n::tr("Файл зрения")),
     ] {
         let path = text(id);
         if !path.trim().is_empty() && !Path::new(path.trim()).is_file() {
-            errs.push(format!("{what}: файл не найден — {}", path.trim()));
+            errs.push(bflink_i18n::trs(format!("{what}: файл не найден — {}", path.trim())));
         }
     }
     let (batch, ubatch) = (
@@ -340,9 +340,9 @@ pub fn problems(launch: &LaunchConfig, pc: &PcConfig) -> Vec<String> {
         params::get(launch, &dummy, "ubatch").as_int(),
     );
     if ubatch > batch {
-        errs.push(format!(
+        errs.push(bflink_i18n::trs(format!(
             "Микропакет ({ubatch}) не может быть больше пакета ({batch})."
-        ));
+        )));
     }
     errs
 }
@@ -353,11 +353,11 @@ pub fn warnings(launch: &LaunchConfig, pc: &PcConfig, flags: Option<&Flags>) -> 
         .filter(|p| !supported(p, flags) && params::relevant(p, launch, pc))
         .filter(|p| params::get(launch, pc, p.id) != p.default.val())
         .map(|p| {
-            format!(
+            bflink_i18n::trs(format!(
                 "«{}»: эта сборка llama.cpp не знает ключ {} — параметр не передаётся.",
                 p.label,
                 p.emit.flag().unwrap_or("?")
-            )
+            ))
         })
         .collect()
 }

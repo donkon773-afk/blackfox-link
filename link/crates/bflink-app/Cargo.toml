@@ -9,6 +9,7 @@ name = "bflink"
 path = "src/main.rs"
 
 [dependencies]
+bflink-i18n = { path = "../bflink-i18n" }
 bf-core = { path = "../../../crates/bf-core" }
 bflink-code = { path = "../bflink-code" }
 bflink-core = { path = "../bflink-core" }

@@ -98,7 +98,7 @@ fn value(p: &Value, raw: &Value) -> Result<Value, String> {
             match s.as_str() {
                 "true" | "1" | "да" | "on" => Ok(json!(true)),
                 "false" | "0" | "нет" | "off" | "" => Ok(json!(false)),
-                _ => Err(format!("{label}: нужно да или нет")),
+                _ => Err(bflink_i18n::trs(format!("{label}: нужно да или нет"))),
             }
         }
         "int" | "float" => {
@@ -111,32 +111,32 @@ fn value(p: &Value, raw: &Value) -> Result<Value, String> {
                 s.replace(',', ".").parse::<f64>().ok()
             };
             let Some(n) = n else {
-                return Err(format!("{label}: нужно {}", if ty == "int" { "целое число" } else { "число" }));
+                return Err(bflink_i18n::trs(format!("{label}: нужно {}", if ty == "int" { bflink_i18n::tr("целое число") } else { bflink_i18n::tr("число") })));
             };
             let (lo, hi) = (p["min"].as_f64(), p["max"].as_f64());
             if !n.is_finite() || lo.is_some_and(|l| n < l) || hi.is_some_and(|h| n > h) {
                 let f = |v: Option<f64>| v.map(|x| if x.fract() == 0.0 { format!("{}", x as i64) } else { x.to_string() }).unwrap_or("None".into());
-                return Err(format!("{label}: допустимо от {} до {}", f(lo), f(hi)));
+                return Err(bflink_i18n::trs(format!("{label}: допустимо от {} до {}", f(lo), f(hi))));
             }
             Ok(if ty == "int" { json!(n as i64) } else { json!(n) })
         }
         _ => {
             let Some(s) = raw.as_str() else {
-                return Err(format!("{label}: нужен текст"));
+                return Err(bflink_i18n::trs(format!("{label}: нужен текст")));
             };
             if ty == "choice" {
                 let vals: Vec<String> = p["choices"].as_array().into_iter().flatten().map(|c| py_str(&c[0])).collect();
                 if !vals.iter().any(|v| v == s) {
-                    return Err(format!("{label}: допустимые значения — {}", vals.join(", ")));
+                    return Err(bflink_i18n::trs(format!("{label}: допустимые значения — {}", vals.join(", "))));
                 }
                 return Ok(json!(s));
             }
             let limit = if ty == "text" { MAX_TEXT } else { MAX_STR };
             if s.chars().count() > limit {
-                return Err(format!("{label}: не длиннее {limit} символов"));
+                return Err(bflink_i18n::trs(format!("{label}: не длиннее {limit} символов")));
             }
             if ty == "path" && s.contains('\0') {
-                return Err(format!("{label}: неверный путь"));
+                return Err(bflink_i18n::trs(format!("{label}: неверный путь")));
             }
             Ok(json!(s))
         }
@@ -154,7 +154,7 @@ fn validate(tool: &Value, args: &Map<String, Value>) -> Result<Map<String, Value
         let empty = raw == json!("");
         if raw.is_null() || (empty && ty != "text" && ty != "str") || (empty && required) {
             if required {
-                return Err(format!("Заполните поле «{}»", p["label"].as_str().unwrap_or("")));
+                return Err(bflink_i18n::trs(format!("Заполните поле «{}»", p["label"].as_str().unwrap_or(""))));
             }
             out.insert(name.into(), p.get("default").cloned().unwrap_or(Value::Null));
             continue;
@@ -168,7 +168,7 @@ fn clean_name(raw: &Value) -> Result<String, String> {
     let s = py_str(raw).replace('\\', "/");
     let name: String = s.rsplit('/').next().unwrap_or("").trim().chars().take(120).collect();
     if name.is_empty() || name.chars().any(|c| (c as u32) < 32 || c as u32 == 127) {
-        return Err("некорректное имя файла".into());
+        return Err(bflink_i18n::tr("некорректное имя файла").into());
     }
     Ok(name)
 }
@@ -177,18 +177,18 @@ fn clean_name(raw: &Value) -> Result<String, String> {
 fn file_arg(spec: &Value, budget: &mut usize) -> Result<(String, Vec<u8>), String> {
     let o = spec.as_object().filter(|o| o.keys().all(|k| k == "name" || k == "b64") && o.get("b64").is_some_and(Value::is_string));
     let Some(o) = o else {
-        return Err("файл задаётся объектом {\"name\", \"b64\"}".into());
+        return Err(bflink_i18n::tr("файл задаётся объектом {\"name\", \"b64\"}").into());
     };
     let b64 = o["b64"].as_str().unwrap();
     let limit_kb = MAX_FILES_BYTES / 1024;
     if b64.len() > (*budget * 4) / 3 + 64 {
-        return Err(format!("общий размер файлов превышает {limit_kb} КБ (предел тела запроса /exec)"));
+        return Err(bflink_i18n::trs(format!("общий размер файлов превышает {limit_kb} КБ (предел тела запроса /exec)")));
     }
     let raw = base64::engine::general_purpose::STANDARD
         .decode(b64)
-        .map_err(|_| "содержимое файла не является корректным base64".to_string())?;
+        .map_err(|_| bflink_i18n::tr("содержимое файла не является корректным base64").to_string())?;
     if raw.len() > *budget {
-        return Err(format!("общий размер файлов превышает {limit_kb} КБ (предел тела запроса /exec)"));
+        return Err(bflink_i18n::trs(format!("общий размер файлов превышает {limit_kb} КБ (предел тела запроса /exec)")));
     }
     *budget -= raw.len();
     Ok((clean_name(o.get("name").unwrap_or(&Value::Null))?, raw))
@@ -213,11 +213,11 @@ fn native(id: &str, a: &Map<String, Value>) -> Result<Value, String> {
             let words = t.split_whitespace().count();
             let lines = t.lines().count();
             let paras = Regex::new(r"\n\s*\n").unwrap().split(&t).filter(|b| !b.trim().is_empty()).count();
-            let rows = vec![("Символов всего", t.chars().count()), ("Символов без пробелов", no_space), ("Букв", letters),
-                            ("Цифр", digits), ("Слов", words), ("Строк", lines), ("Абзацев", paras)];
+            let rows = vec![(bflink_i18n::tr("Символов всего"), t.chars().count()), (bflink_i18n::tr("Символов без пробелов"), no_space), (bflink_i18n::tr("Букв"), letters),
+                            (bflink_i18n::tr("Цифр"), digits), (bflink_i18n::tr("Слов"), words), (bflink_i18n::tr("Строк"), lines), (bflink_i18n::tr("Абзацев"), paras)];
             Ok(result(
                 rows.iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("\n"),
-                Some((vec!["Показатель", "Значение"], rows.iter().map(|(k, v)| vec![json!(k), json!(v)]).collect())),
+                Some((vec![bflink_i18n::tr("Показатель"), bflink_i18n::tr("Значение")], rows.iter().map(|(k, v)| vec![json!(k), json!(v)]).collect())),
                 json!({"chars": t.chars().count(), "chars_no_spaces": no_space, "letters": letters, "digits": digits,
                        "words": words, "lines": lines, "paragraphs": paras}),
             ))
@@ -263,7 +263,7 @@ fn native(id: &str, a: &Map<String, Value>) -> Result<Value, String> {
                     }
                     let words: Vec<String> = word.find_iter(&spaced).map(|m| m.as_str().to_string()).collect();
                     if words.is_empty() {
-                        return Err("В тексте нет слов из букв — не к чему применять регистр".into());
+                        return Err(bflink_i18n::tr("В тексте нет слов из букв — не к чему применять регистр").into());
                     }
                     match mode.as_str() {
                         "camel" => words[0].to_lowercase() + &words[1..].iter().map(|w| cap(w)).collect::<String>(),
@@ -278,15 +278,15 @@ fn native(id: &str, a: &Map<String, Value>) -> Result<Value, String> {
             let (text, alg) = (s("text"), s("algorithm"));
             let file = a.get("file").filter(|f| !f.is_null());
             if file.is_some() && !text.is_empty() {
-                return Err("Укажите что-то одно: текст или файл".into());
+                return Err(bflink_i18n::tr("Укажите что-то одно: текст или файл").into());
             }
             let (data, source) = match file {
                 Some(f) => {
                     let b = base64::engine::general_purpose::STANDARD.decode(f["b64"].as_str().unwrap_or("")).unwrap_or_default();
-                    (b, format!("файл «{}»", f["__file__"].as_str().unwrap_or("")))
+                    (b, bflink_i18n::trs(format!("файл «{}»", f["__file__"].as_str().unwrap_or(""))))
                 }
-                None if !text.is_empty() => (text.into_bytes(), "переданный текст".to_string()),
-                None => return Err("Нужен текст или файл, чтобы посчитать хеш".into()),
+                None if !text.is_empty() => (text.into_bytes(), bflink_i18n::tr("переданный текст").to_string()),
+                None => return Err(bflink_i18n::tr("Нужен текст или файл, чтобы посчитать хеш").into()),
             };
             let digest = match alg.as_str() {
                 "sha256" => hex::encode(sha2::Sha256::digest(&data)),
@@ -296,19 +296,19 @@ fn native(id: &str, a: &Map<String, Value>) -> Result<Value, String> {
             let expected = s("expected");
             let matched = (!expected.is_empty()).then(|| digest == expected.trim().to_lowercase());
             let mut rows = vec![vec![json!("Алгоритм"), json!(alg)], vec![json!("Источник"), json!(source)], vec![json!("Хеш"), json!(digest)]];
-            let mut text_out = format!("Хеш ({alg}): {digest}");
+            let mut text_out = bflink_i18n::trs(format!("Хеш ({alg}): {digest}"));
             if let Some(m) = matched {
                 rows.push(vec![json!("Сверка с ожидаемым хешем"), json!(if m { "совпадает" } else { "НЕ совпадает" })]);
-                text_out += if m { "\nСверка с ожидаемым: совпадает — данные не менялись." } else { "\nСверка с ожидаемым: НЕ совпадает — содержимое другое." };
+                text_out += if m { bflink_i18n::tr("\nСверка с ожидаемым: совпадает — данные не менялись.") } else { bflink_i18n::tr("\nСверка с ожидаемым: НЕ совпадает — содержимое другое.") };
             }
-            Ok(result(text_out, Some((vec!["Поле", "Значение"], rows)), json!({"algorithm": alg, "hexdigest": digest, "match": matched})))
+            Ok(result(text_out, Some((vec![bflink_i18n::tr("Поле"), bflink_i18n::tr("Значение")], rows)), json!({"algorithm": alg, "hexdigest": digest, "match": matched})))
         }
         "net.dns" => {
             use std::net::ToSocketAddrs;
             let host = net_host(&s("host"))?;
             let answers = (host.as_str(), 0)
                 .to_socket_addrs()
-                .map_err(|e| format!("DNS не смог разрешить «{host}»: {}", e.to_string().chars().take(240).collect::<String>()))?;
+                .map_err(|e| bflink_i18n::trs(format!("DNS не смог разрешить «{host}»: {}", e.to_string().chars().take(240).collect::<String>())))?;
             let mut found: Vec<(String, &str)> = vec![];
             for a in answers {
                 let item = (a.ip().to_string(), if a.is_ipv4() { "IPv4" } else { "IPv6" });
@@ -317,12 +317,12 @@ fn native(id: &str, a: &Map<String, Value>) -> Result<Value, String> {
                 }
             }
             if found.is_empty() {
-                return Err(format!("DNS не вернул адресов IPv4 или IPv6 для «{host}»"));
+                return Err(bflink_i18n::trs(format!("DNS не вернул адресов IPv4 или IPv6 для «{host}»")));
             }
             let list = found.iter().map(|f| f.0.clone()).collect::<Vec<_>>().join(", ");
             Ok(result(
-                format!("DNS для «{host}»: {list}"),
-                Some((vec!["Адрес", "Семейство"], found.iter().map(|(a, f)| vec![json!(a), json!(f)]).collect())),
+                bflink_i18n::trs(format!("DNS для «{host}»: {list}")),
+                Some((vec![bflink_i18n::tr("Адрес"), bflink_i18n::tr("Семейство")], found.iter().map(|(a, f)| vec![json!(a), json!(f)]).collect())),
                 json!({"host": host, "addresses": found.iter().map(|(a, f)| json!({"address": a, "family": f})).collect::<Vec<_>>()}),
             ))
         }
@@ -334,7 +334,7 @@ fn native(id: &str, a: &Map<String, Value>) -> Result<Value, String> {
             let t0 = Instant::now();
             // socket.create_connection: адреса по очереди, до первого успешного
             let r = (host.as_str(), port).to_socket_addrs().and_then(|addrs| {
-                let mut last = std::io::Error::other("нет адресов");
+                let mut last = std::io::Error::other(bflink_i18n::tr("нет адресов"));
                 for addr in addrs {
                     match std::net::TcpStream::connect_timeout(&addr, timeout) {
                         Ok(c) => return Ok(c),
@@ -345,11 +345,11 @@ fn native(id: &str, a: &Map<String, Value>) -> Result<Value, String> {
             });
             let ms = (t0.elapsed().as_secs_f64() * 10_000.0).round() / 10.0;
             Ok(match r {
-                Ok(_) => result(format!("Порт {port} на «{host}» доступен. Подключение заняло {ms:.1} мс."), None,
+                Ok(_) => result(bflink_i18n::trs(format!("Порт {port} на «{host}» доступен. Подключение заняло {ms:.1} мс.")), None,
                                 json!({"host": host, "port": port, "reachable": true, "elapsed_ms": ms})),
                 Err(e) => {
                     let reason: String = e.to_string().chars().take(240).collect();
-                    result(format!("Порт {port} на «{host}» недоступен: {reason}. Время: {ms:.1} мс."), None,
+                    result(bflink_i18n::trs(format!("Порт {port} на «{host}» недоступен: {reason}. Время: {ms:.1} мс.")), None,
                            json!({"host": host, "port": port, "reachable": false, "elapsed_ms": ms, "error": reason}))
                 }
             })
@@ -362,18 +362,18 @@ fn native(id: &str, a: &Map<String, Value>) -> Result<Value, String> {
 fn net_host(raw: &str) -> Result<String, String> {
     let v = raw.trim();
     if v.is_empty() || v.starts_with('-') || v.chars().any(|c| c.is_whitespace() || (c as u32) < 32) {
-        return Err("Имя узла пустое или содержит недопустимые символы".into());
+        return Err(bflink_i18n::tr("Имя узла пустое или содержит недопустимые символы").into());
     }
     if let Ok(ip) = v.parse::<std::net::IpAddr>() {
         return Ok(ip.to_string());
     }
     let v = v.strip_suffix('.').unwrap_or(v);
     if !v.is_ascii() {
-        return Err("Имя узла не удалось преобразовать в IDNA".into());
+        return Err(bflink_i18n::tr("Имя узла не удалось преобразовать в IDNA").into());
     }
     let label = Regex::new(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$").unwrap();
     if v.len() > 253 || v.split('.').any(|l| !label.is_match(l)) {
-        return Err("Неверное имя узла: проверьте длину и метки домена".into());
+        return Err(bflink_i18n::tr("Неверное имя узла: проверьте длину и метки домена").into());
     }
     Ok(v.to_string())
 }
@@ -473,7 +473,7 @@ pub fn run(node: &HubNode, args: &Value) -> Value {
     };
     let ms = t0.elapsed().as_millis() as u64;
     if answer["ok"] != true {
-        let e = Some(py_str(&answer["error"])).filter(|s| !s.is_empty()).unwrap_or("инструмент завершился с ошибкой".into());
+        let e = Some(py_str(&answer["error"])).filter(|s| !s.is_empty()).unwrap_or(bflink_i18n::tr("инструмент завершился с ошибкой").into());
         return json!({"ok": false, "error": e, "tool": id, "duration_ms": ms});
     }
     let files: Vec<(String, Vec<u8>)> = answer["files"]

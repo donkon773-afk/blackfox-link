@@ -10,7 +10,7 @@ use crate::identity::Secret;
 
 /// Адрес машины с кодом `key` на порту `port`. Ищет во всех частных сетях этого ПК сразу.
 pub fn locate(me: &Secret, key: &str, port: u16) -> Result<Ipv4Addr, String> {
-    let key = decode(key).map_err(|e| format!("Неверный код машины: {e}"))?;
+    let key = decode(key).map_err(|e| bflink_i18n::trs(format!("Неверный код машины: {e}")))?;
     let nets: Vec<(Ipv4Addr, u8)> = bf_agent::metrics::interfaces()
         .into_iter()
         .filter(|&(ip, prefix)| ip.is_loopback() || prefix <= 30)
@@ -31,8 +31,8 @@ pub fn locate(me: &Secret, key: &str, port: u16) -> Result<Ipv4Addr, String> {
             .next()
     });
     found.map(|a| *a.ip()).ok_or_else(|| {
-        "Машина с этим кодом не ответила. Запущен ли на ней bf-agent, в той ли она сети, \
-         открыт ли порт (UDP) в брандмауэре? Можно ввести адрес вручную."
+        bflink_i18n::tr("Машина с этим кодом не ответила. Запущен ли на ней bf-agent, в той ли она сети, \
+         открыт ли порт (UDP) в брандмауэре? Можно ввести адрес вручную.")
             .to_string()
     })
 }

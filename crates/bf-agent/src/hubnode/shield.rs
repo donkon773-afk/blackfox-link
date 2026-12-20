@@ -52,7 +52,7 @@ pub fn pem_certs(pem: &str) -> Result<Vec<CertificateDer<'static>>, String> {
         .collect::<Result<_, _>>()
         .map_err(|e| e.to_string())?;
     if certs.is_empty() {
-        return Err("сертификата нет".into());
+        return Err(bflink_i18n::tr("сертификата нет").into());
     }
     Ok(certs)
 }
@@ -63,14 +63,14 @@ pub fn private_key(pem: &[u8], pass: Option<&str>) -> Result<PrivateKeyDer<'stat
     if let Ok((label, der)) = pkcs8::der::pem::decode_vec(pem)
         && label == "ENCRYPTED PRIVATE KEY"
     {
-        let pass = pass.ok_or("ключ узла зашифрован, а пароля (node.key.pass) нет")?;
+        let pass = pass.ok_or(bflink_i18n::tr("ключ узла зашифрован, а пароля (node.key.pass) нет"))?;
         let enc = pkcs8::EncryptedPrivateKeyInfo::from_der(&der).map_err(|e| e.to_string())?;
-        let doc = enc.decrypt(pass).map_err(|e| format!("ключ узла не расшифрован: {e}"))?;
+        let doc = enc.decrypt(pass).map_err(|e| bflink_i18n::trs(format!("ключ узла не расшифрован: {e}")))?;
         return Ok(PrivateKeyDer::Pkcs8(doc.as_bytes().to_vec().into()));
     }
     rustls_pemfile::private_key(&mut &pem[..])
         .map_err(|e| e.to_string())?
-        .ok_or_else(|| "закрытого ключа нет".to_string())
+        .ok_or_else(|| bflink_i18n::tr("закрытого ключа нет").to_string())
 }
 
 fn roots(ca_pem: &str) -> Result<Arc<rustls::RootCertStore>, String> {
@@ -139,10 +139,10 @@ impl rustls::client::danger::ServerCertVerifier for PinnedPeer {
         )?;
         let got = identity_of(end_entity.as_ref());
         if self.expect.is_empty() || got != self.expect {
-            return Err(rustls::Error::General(format!(
+            return Err(rustls::Error::General(bflink_i18n::trs(format!(
                 "защищённый канал: собеседник «{got}», ожидался «{}»",
                 self.expect
-            )));
+            ))));
         }
         Ok(rustls::client::danger::ServerCertVerified::assertion())
     }
@@ -223,7 +223,7 @@ impl std::fmt::Display for HubError {
 fn unreachable(e: impl std::fmt::Display) -> HubError {
     HubError {
         code: "unreachable".into(),
-        message: format!("контур хаба недоступен: {}", e.to_string().chars().take(160).collect::<String>()),
+        message: bflink_i18n::trs(format!("контур хаба недоступен: {}", e.to_string().chars().take(160).collect::<String>())),
         status: 0,
     }
 }
@@ -257,12 +257,12 @@ pub fn request(
     body: &[u8],
     timeout: Duration,
 ) -> Result<(u16, Vec<u8>), HubError> {
-    let (host, port, path) = split_url(url).ok_or_else(|| unreachable(format!("неверный адрес {url}")))?;
+    let (host, port, path) = split_url(url).ok_or_else(|| unreachable(bflink_i18n::trs(format!("неверный адрес {url}"))))?;
     let addr = (host.as_str(), port)
         .to_socket_addrs()
         .map_err(unreachable)?
         .next()
-        .ok_or_else(|| unreachable("нет адреса"))?;
+        .ok_or_else(|| unreachable(bflink_i18n::tr("нет адреса")))?;
     let mut sock = TcpStream::connect_timeout(&addr, timeout).map_err(unreachable)?;
     sock.set_read_timeout(Some(timeout)).ok();
     sock.set_write_timeout(Some(timeout)).ok();
@@ -298,7 +298,7 @@ pub fn request(
         .split_whitespace()
         .nth(1)
         .and_then(|s| s.parse().ok())
-        .ok_or_else(|| unreachable("ответ не HTTP"))?;
+        .ok_or_else(|| unreachable(bflink_i18n::tr("ответ не HTTP")))?;
     let mut length = None;
     let mut chunked = false;
     loop {
@@ -353,7 +353,7 @@ pub fn post_json(
             .or(v.get("error"))
             .and_then(Value::as_str)
             .map(String::from)
-            .unwrap_or_else(|| format!("хаб: HTTP {status}"));
+            .unwrap_or_else(|| bflink_i18n::trs(format!("хаб: HTTP {status}")));
         return Err(HubError { code, message, status });
     }
     if body.iter().all(u8::is_ascii_whitespace) {

@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+bflink-i18n = { path = "../bflink-i18n" }
 bflink-gguf = { path = "../bflink-gguf" }
 thiserror.workspace = true
 serde_json.workspace = true

@@ -77,18 +77,18 @@ fn openai_status(base: &str, installed: bool, absent: &str) -> EngineStatus {
     match get(&format!("{base}/v1/models")) {
         Some((200, body)) => EngineStatus {
             installed: true,
-            detail: "сервер отвечает".into(),
+            detail: bflink_i18n::tr("сервер отвечает").into(),
             health: Health::Ready,
             models: names(&body, "data", "id"),
         },
         Some((503, _)) => EngineStatus {
             installed: true,
-            detail: "загружается".into(),
+            detail: bflink_i18n::tr("загружается").into(),
             health: Health::Loading,
             models: Vec::new(),
         },
         Some((code, _)) => down(installed, format!("HTTP {code}")),
-        None if installed => down(true, "установлен, сервер не запущен"),
+        None if installed => down(true, bflink_i18n::tr("установлен, сервер не запущен")),
         None => down(false, absent),
     }
 }
@@ -113,7 +113,7 @@ impl Engine for LlamaCpp {
     }
     fn status(&self) -> EngineStatus {
         let installed = self.bin_dir.join("llama-server.exe").is_file();
-        openai_status(&self.endpoint(), installed, "llama-server.exe не найден")
+        openai_status(&self.endpoint(), installed, bflink_i18n::tr("llama-server.exe не найден"))
     }
 }
 
@@ -137,12 +137,12 @@ impl Engine for Ollama {
         match get(&format!("{}/api/tags", self.url)) {
             Some((200, body)) => EngineStatus {
                 installed: true,
-                detail: "сервер отвечает".into(),
+                detail: bflink_i18n::tr("сервер отвечает").into(),
                 health: Health::Ready,
                 models: names(&body, "models", "name"),
             },
-            _ if installed => down(true, "установлен, сервер не запущен"),
-            _ => down(false, "не найден"),
+            _ if installed => down(true, bflink_i18n::tr("установлен, сервер не запущен")),
+            _ => down(false, bflink_i18n::tr("не найден")),
         }
     }
 }
@@ -164,7 +164,7 @@ impl Engine for LmStudio {
     }
     fn status(&self) -> EngineStatus {
         let installed = self.cli.as_ref().is_some_and(|p| p.is_file());
-        openai_status(&self.url, installed, "не найден")
+        openai_status(&self.url, installed, bflink_i18n::tr("не найден"))
     }
 }
 
@@ -178,7 +178,7 @@ impl Engine for OpenAiCompatible {
         "openai"
     }
     fn title(&self) -> &'static str {
-        "Внешний OpenAI-совместимый"
+        bflink_i18n::tr("Внешний OpenAI-совместимый")
     }
     fn endpoint(&self) -> String {
         self.url
@@ -187,7 +187,7 @@ impl Engine for OpenAiCompatible {
             .to_string()
     }
     fn status(&self) -> EngineStatus {
-        openai_status(&self.endpoint(), false, "адрес не отвечает")
+        openai_status(&self.endpoint(), false, bflink_i18n::tr("адрес не отвечает"))
     }
 }
 

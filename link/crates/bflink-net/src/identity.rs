@@ -22,7 +22,7 @@ pub fn path() -> PathBuf {
 pub fn load_or_create(path: &Path) -> Result<Secret, String> {
     match bf_core::vault::load::<Secret>(path, LABEL).map_err(|e| e.to_string())? {
         Some(s) if s.0.len() == 32 && s.1.len() == 32 => Ok(s),
-        Some(_) => Err(format!("Повреждён ключ этого ПК: {}", path.display())),
+        Some(_) => Err(bflink_i18n::trs(format!("Повреждён ключ этого ПК: {}", path.display()))),
         None => {
             let s = bf_core::wire::generate().map_err(|e| e.to_string())?;
             bf_core::vault::save(path, LABEL, &s).map_err(|e| e.to_string())?;

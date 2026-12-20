@@ -16,7 +16,7 @@ pub fn problems(l: &LaunchConfig, pc: &PcConfig) -> Vec<String> {
     } else if runtimes::is_runtime(engine) {
         runtimes::problems(engine, l, pc)
     } else {
-        vec![format!("Неизвестный движок «{engine}».")]
+        vec![bflink_i18n::trs(format!("Неизвестный движок «{engine}»."))]
     }
 }
 

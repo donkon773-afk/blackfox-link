@@ -214,7 +214,7 @@ impl NodeHost for RealNodeHost {
     }
 
     fn spawn(&self, argv: &[String], cwd: Option<&Path>, log: &Path, env: Env) -> std::io::Result<u32> {
-        let mut cmd = command(argv, cwd, &env).ok_or_else(|| std::io::Error::other("пустая команда"))?;
+        let mut cmd = command(argv, cwd, &env).ok_or_else(|| std::io::Error::other(bflink_i18n::tr("пустая команда")))?;
         let f = std::fs::OpenOptions::new().create(true).append(true).open(log)?;
         cmd.stdin(Stdio::null())
             .stdout(Stdio::from(f.try_clone()?))
@@ -332,7 +332,7 @@ impl NodeHost for RealNodeHost {
             Ok("SetThreadExecutionState")
         }
         #[cfg(not(windows))]
-        Err("на этой системе удержание от сна не поддерживается".into())
+        Err(bflink_i18n::tr("на этой системе удержание от сна не поддерживается").into())
     }
 
     fn restart_self(&self, exe: &Path, args: &[String], env: &[(String, String)]) -> std::io::Result<()> {

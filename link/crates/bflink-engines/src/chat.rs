@@ -63,14 +63,14 @@ pub fn stream(
         .post(format!("{base}/v1/chat/completions"))
         .header("Content-Type", "application/json")
         .send(body.to_string())
-        .map_err(|e| format!("нет связи с моделью: {e}"))?;
+        .map_err(|e| bflink_i18n::trs(format!("нет связи с моделью: {e}")))?;
     let status = response.status().as_u16();
     if status != 200 {
         let text = response.body_mut().read_to_string().unwrap_or_default();
-        return Err(format!(
+        return Err(bflink_i18n::trs(format!(
             "сервер ответил HTTP {status}: {}",
             error_text(&text)
-        ));
+        )));
     }
     let mut summary = Summary::default();
     let mut pieces = 0u64;
@@ -79,7 +79,7 @@ pub fn stream(
             summary.cancelled = true;
             break;
         }
-        let line = line.map_err(|e| format!("ответ оборвался: {e}"))?;
+        let line = line.map_err(|e| bflink_i18n::trs(format!("ответ оборвался: {e}")))?;
         let Some(data) = line.strip_prefix("data:").map(str::trim) else {
             continue;
         };
@@ -90,7 +90,7 @@ pub fn stream(
             continue;
         };
         if let Some(e) = v.get("error") {
-            return Err(e["message"].as_str().unwrap_or("ошибка сервера").into());
+            return Err(e["message"].as_str().unwrap_or(bflink_i18n::tr("ошибка сервера")).into());
         }
         let delta = &v["choices"][0]["delta"];
         for (key, reasoning) in [("reasoning_content", true), ("content", false)] {

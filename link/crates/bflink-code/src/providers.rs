@@ -218,7 +218,7 @@ pub fn fetch_models(base_url: &str, api_key: Option<&str>, allow_remote: bool) -
     if let Some(k) = api_key.filter(|s| !s.is_empty()) {
         req = req.header("Authorization", &format!("Bearer {k}"));
     }
-    let mut resp = req.call().map_err(|e| format!("Не удалось получить список моделей: {e}"))?;
+    let mut resp = req.call().map_err(|e| bflink_i18n::trs(format!("Не удалось получить список моделей: {e}")))?;
     let status = resp.status().as_u16();
     let text = resp.body_mut().read_to_string().unwrap_or_default();
     if status != 200 {
@@ -243,15 +243,15 @@ pub fn sanitize_base(base_url: &str, allow_remote: bool) -> Result<String, Strin
         return Ok(local);
     }
     if !allow_remote {
-        return Err(format!(
+        return Err(bflink_i18n::trs(format!(
             "В локальном режиме разрешены только адреса на этом ПК (127.0.0.1 / localhost), а не {trimmed}"
-        ));
+        )));
     }
     if !trimmed.starts_with("http://") && !trimmed.starts_with("https://") {
-        return Err("Адрес облачного провайдера должен начинаться с https:// или http://".into());
+        return Err(bflink_i18n::tr("Адрес облачного провайдера должен начинаться с https:// или http://").into());
     }
     if trimmed.contains('@') {
-        return Err("Недопустимый URL (содержит '@')".into());
+        return Err(bflink_i18n::tr("Недопустимый URL (содержит '@')").into());
     }
     Ok(trimmed.to_string())
 }
@@ -308,7 +308,7 @@ pub fn stream_completion(
     }
     let mut resp = req
         .send(body.to_string())
-        .map_err(|e| format!("Нет связи с моделью {base}: {e}"))?;
+        .map_err(|e| bflink_i18n::trs(format!("Нет связи с моделью {base}: {e}")))?;
     let status = resp.status().as_u16();
     if status != 200 {
         let err_body = resp.body_mut().read_to_string().unwrap_or_default();
@@ -323,7 +323,7 @@ pub fn stream_completion(
         .to_ascii_lowercase();
     if content_type.contains("application/json") {
         let txt = resp.body_mut().read_to_string().unwrap_or_default();
-        let v: Value = serde_json::from_str(&txt).map_err(|e| format!("Ответ не JSON: {e}"))?;
+        let v: Value = serde_json::from_str(&txt).map_err(|e| bflink_i18n::trs(format!("Ответ не JSON: {e}")))?;
         let msg = &v["choices"][0]["message"];
         if let Some(r) = msg["reasoning_content"].as_str() {
             res.reasoning.push_str(r);
@@ -343,7 +343,7 @@ pub fn stream_completion(
             res.cancelled = true;
             break;
         }
-        let line = line.map_err(|e| format!("Поток прерван: {e}"))?;
+        let line = line.map_err(|e| bflink_i18n::trs(format!("Поток прерван: {e}")))?;
         let Some(data) = line.strip_prefix("data:").map(str::trim) else {
             continue;
         };
@@ -354,7 +354,7 @@ pub fn stream_completion(
             continue;
         };
         if let Some(err) = v.get("error") {
-            return Err(err["message"].as_str().unwrap_or("Ошибка модели").into());
+            return Err(err["message"].as_str().unwrap_or(bflink_i18n::tr("Ошибка модели")).into());
         }
         let delta = &v["choices"][0]["delta"];
         if let Some(r) = delta["reasoning_content"].as_str().filter(|s| !s.is_empty()) {
@@ -416,10 +416,10 @@ pub fn ssh_exec(profile: &SshProfile, command: &str, timeout_secs: u64, stop: Op
     args.push(full_cmd);
     let out = run_cmd("ssh", &args, None, None, Duration::from_secs(timeout_secs.max(5)), stop)?;
     if out.cancelled {
-        return Err("SSH-команда остановлена".into());
+        return Err(bflink_i18n::tr("SSH-команда остановлена").into());
     }
     if out.timed_out {
-        return Err(format!("SSH-команда не уложилась в {timeout_secs} с"));
+        return Err(bflink_i18n::trs(format!("SSH-команда не уложилась в {timeout_secs} с")));
     }
     Ok(format!("exit={}\n{}", out.code, out.combined()))
 }

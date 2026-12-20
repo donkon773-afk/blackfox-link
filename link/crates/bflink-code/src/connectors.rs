@@ -116,19 +116,19 @@ pub fn templates() -> Vec<ConnectorDef> {
     };
     let mut github = c(
         "github",
-        "GitHub REST API (токен — переменная окружения GITHUB_TOKEN)",
+        bflink_i18n::tr("GitHub REST API (токен — переменная окружения GITHUB_TOKEN)"),
         "https://api.github.com",
         vec![
-            with_params(ep("repo", "GET", "/repos/{{repo}}", "Сведения о репозитории"), &[("repo", "владелец/имя")], None),
+            with_params(ep("repo", "GET", "/repos/{{repo}}", bflink_i18n::tr("Сведения о репозитории")), &[("repo", bflink_i18n::tr("владелец/имя"))], None),
             with_params(
-                ep("issues", "GET", "/repos/{{repo}}/issues?state={{state}}&per_page=20", "Открытые задачи и PR"),
-                &[("repo", "владелец/имя"), ("state", "open, closed или all")],
+                ep("issues", "GET", "/repos/{{repo}}/issues?state={{state}}&per_page=20", bflink_i18n::tr("Открытые задачи и PR")),
+                &[("repo", bflink_i18n::tr("владелец/имя")), ("state", bflink_i18n::tr("open, closed или all"))],
                 None,
             ),
-            with_params(ep("search_code", "GET", "/search/code?q={{q}}", "Поиск кода"), &[("q", "запрос GitHub")], None),
+            with_params(ep("search_code", "GET", "/search/code?q={{q}}", bflink_i18n::tr("Поиск кода")), &[("q", bflink_i18n::tr("запрос GitHub"))], None),
             with_params(
-                ep("releases", "GET", "/repos/{{repo}}/releases?per_page=5", "Последние релизы"),
-                &[("repo", "владелец/имя")],
+                ep("releases", "GET", "/repos/{{repo}}/releases?per_page=5", bflink_i18n::tr("Последние релизы")),
+                &[("repo", bflink_i18n::tr("владелец/имя"))],
                 None,
             ),
         ],
@@ -142,57 +142,57 @@ pub fn templates() -> Vec<ConnectorDef> {
     vec![
         c(
             "llama",
-            "llama.cpp server на этом ПК",
+            bflink_i18n::tr("llama.cpp server на этом ПК"),
             "http://127.0.0.1:8080",
             vec![
-                ep("health", "GET", "/health", "Сервер готов?"),
-                ep("models", "GET", "/v1/models", "Загруженная модель"),
-                ep("props", "GET", "/props", "Параметры: контекст, шаблон чата, слоты"),
-                ep("slots", "GET", "/slots", "Занятость слотов"),
-                ep("metrics", "GET", "/metrics", "Метрики Prometheus (если включены)"),
+                ep("health", "GET", "/health", bflink_i18n::tr("Сервер готов?")),
+                ep("models", "GET", "/v1/models", bflink_i18n::tr("Загруженная модель")),
+                ep("props", "GET", "/props", bflink_i18n::tr("Параметры: контекст, шаблон чата, слоты")),
+                ep("slots", "GET", "/slots", bflink_i18n::tr("Занятость слотов")),
+                ep("metrics", "GET", "/metrics", bflink_i18n::tr("Метрики Prometheus (если включены)")),
                 with_params(
-                    ep("tokenize", "POST", "/tokenize", "Токены текста (сколько займёт в контексте)"),
-                    &[("text", "текст")],
+                    ep("tokenize", "POST", "/tokenize", bflink_i18n::tr("Токены текста (сколько займёт в контексте)")),
+                    &[("text", bflink_i18n::tr("текст"))],
                     Some(serde_json::json!({"content": "{{text}}"})),
                 ),
                 with_params(
-                    ep("complete", "POST", "/completion", "Короткое продолжение текста"),
-                    &[("prompt", "текст"), ("n", "сколько токенов")],
+                    ep("complete", "POST", "/completion", bflink_i18n::tr("Короткое продолжение текста")),
+                    &[("prompt", bflink_i18n::tr("текст")), ("n", bflink_i18n::tr("сколько токенов"))],
                     Some(serde_json::json!({"prompt": "{{prompt}}", "n_predict": "{{n}}"})),
                 ),
             ],
         ),
         c(
             "ollama",
-            "Ollama на этом ПК",
+            bflink_i18n::tr("Ollama на этом ПК"),
             "http://127.0.0.1:11434",
             vec![
-                ep("models", "GET", "/api/tags", "Скачанные модели"),
-                ep("running", "GET", "/api/ps", "Модели в памяти"),
-                ep("version", "GET", "/api/version", "Версия Ollama"),
+                ep("models", "GET", "/api/tags", bflink_i18n::tr("Скачанные модели")),
+                ep("running", "GET", "/api/ps", bflink_i18n::tr("Модели в памяти")),
+                ep("version", "GET", "/api/version", bflink_i18n::tr("Версия Ollama")),
                 with_params(
-                    ep("show", "POST", "/api/show", "Параметры и шаблон модели"),
-                    &[("model", "имя модели")],
+                    ep("show", "POST", "/api/show", bflink_i18n::tr("Параметры и шаблон модели")),
+                    &[("model", bflink_i18n::tr("имя модели"))],
                     Some(serde_json::json!({"model": "{{model}}"})),
                 ),
             ],
         ),
         c(
             "lmstudio",
-            "LM Studio (сервер OpenAI-совместимый)",
+            bflink_i18n::tr("LM Studio (сервер OpenAI-совместимый)"),
             "http://127.0.0.1:1234",
             vec![
-                ep("models", "GET", "/v1/models", "Доступные модели"),
-                ep("loaded", "GET", "/api/v0/models", "Модели с состоянием загрузки"),
+                ep("models", "GET", "/v1/models", bflink_i18n::tr("Доступные модели")),
+                ep("loaded", "GET", "/api/v0/models", bflink_i18n::tr("Модели с состоянием загрузки")),
             ],
         ),
         c(
             "searxng",
-            "SearXNG — свой метапоиск (поднять: docker run -p 8888:8080 searxng/searxng)",
+            bflink_i18n::tr("SearXNG — свой метапоиск (поднять: docker run -p 8888:8080 searxng/searxng)"),
             "http://127.0.0.1:8888",
             vec![with_params(
-                ep("search", "GET", "/search?q={{q}}&format=json&language=ru", "Поиск в интернете через свой SearXNG"),
-                &[("q", "запрос")],
+                ep("search", "GET", "/search?q={{q}}&format=json&language=ru", bflink_i18n::tr("Поиск в интернете через свой SearXNG")),
+                &[("q", bflink_i18n::tr("запрос"))],
                 None,
             )],
         ),
@@ -209,13 +209,13 @@ pub fn load_connectors(project_root: Option<&Path>) -> Vec<ConnectorDef> {
         .into_iter()
         .filter(|c| BUILTIN_ENABLED.contains(&c.name.as_str()))
         .map(|mut c| {
-            c.origin = "встроенный".into();
+            c.origin = bflink_i18n::tr("встроенный").into();
             c
         })
         .collect();
-    let mut sources = vec![(user_file(), "общий")];
+    let mut sources = vec![(user_file(), bflink_i18n::tr("общий"))];
     if let Some(p) = project_root {
-        sources.push((p.join(".bfcode").join("connectors.json"), "проект"));
+        sources.push((p.join(".bfcode").join("connectors.json"), bflink_i18n::tr("проект")));
     }
     for (path, origin) in sources {
         for mut c in read_file(&path) {
@@ -265,7 +265,7 @@ pub fn find<'a>(list: &'a [ConnectorDef], name: &str, endpoint: &str) -> Result<
         .find(|c| c.enabled && c.name.eq_ignore_ascii_case(name.trim()))
         .ok_or_else(|| {
             let names: Vec<&str> = list.iter().filter(|c| c.enabled).map(|c| c.name.as_str()).collect();
-            format!("Коннектор {name} не найден или выключен. Есть: {}", names.join(", "))
+            bflink_i18n::trs(format!("Коннектор {name} не найден или выключен. Есть: {}", names.join(", ")))
         })?;
     let e = c
         .endpoints
@@ -273,7 +273,7 @@ pub fn find<'a>(list: &'a [ConnectorDef], name: &str, endpoint: &str) -> Result<
         .find(|e| e.name.eq_ignore_ascii_case(endpoint.trim()))
         .ok_or_else(|| {
             let names: Vec<&str> = c.endpoints.iter().map(|e| e.name.as_str()).collect();
-            format!("У коннектора {} нет точки {endpoint}. Есть: {}", c.name, names.join(", "))
+            bflink_i18n::trs(format!("У коннектора {} нет точки {endpoint}. Есть: {}", c.name, names.join(", ")))
         })?;
     Ok((c, e))
 }

@@ -21,7 +21,7 @@ const HELLO_EVERY_S: u64 = 60;
 /// Заголовки подписи v2 узла хабу (направление n2h).
 fn n2h_headers(c: &Creds, path: &str, raw: &[u8]) -> Vec<(String, String)> {
     let h = bf_proto::sign_v2::sign_headers(&c.k_node, &c.node_id, c.kver, "POST", path, raw, bf_proto::sign_v2::Direction::N2h)
-        .expect("случайные байты");
+        .expect(bflink_i18n::tr("случайные байты"));
     vec![
         (bf_proto::sign_v2::HEADER_NODE.into(), h.node),
         (bf_proto::sign_v2::HEADER_KVER.into(), h.kver),
@@ -45,19 +45,19 @@ pub fn rotate_key(node: &HubNode, new_kver: Option<&Value>, k_node: Option<&Valu
         new_kver.and_then(super::py_int),
         hex::decode(super::py_str(k_node.unwrap_or(&Value::Null))),
     ) else {
-        return (false, "new_kver и k_node заданы неверно".into());
+        return (false, bflink_i18n::tr("new_kver и k_node заданы неверно").into());
     };
     let Some(cur) = node.creds() else {
-        return (false, "у узла нет личности v2".into());
+        return (false, bflink_i18n::tr("у узла нет личности v2").into());
     };
     if key.len() != 32 {
-        return (false, "k_node — 32 байта в hex".into());
+        return (false, bflink_i18n::tr("k_node — 32 байта в hex").into());
     }
     if kver == cur.kver && bf_proto::ct_eq(&key, &cur.k_node) {
         return (true, String::new());
     }
     if kver != cur.kver + 1 {
-        return (false, format!("ожидается версия ключа {}", cur.kver + 1));
+        return (false, bflink_i18n::trs(format!("ожидается версия ключа {}", cur.kver + 1)));
     }
     let updated = Creds {
         kver,
@@ -68,11 +68,11 @@ pub fn rotate_key(node: &HubNode, new_kver: Option<&Value>, k_node: Option<&Valu
     if node.creds_path.lock().unwrap().is_some()
         && let Err(e) = creds::save(&creds_path(node), &updated.to_value(), Some(&creds::restrict))
     {
-        return (false, format!("ключ не сохранён: {e}"));
+        return (false, bflink_i18n::trs(format!("ключ не сохранён: {e}")));
     }
     *node.creds.write().unwrap() = Some(updated);
     println!("[*] ключ узла сменён: версия {kver} (прежняя действует ещё сутки)");
-    node.audit(&format!("hub-node ключ узла сменён: версия {kver}"));
+    node.audit(&bflink_i18n::trs(format!("hub-node ключ узла сменён: версия {kver}")));
     (true, String::new())
 }
 
@@ -85,7 +85,7 @@ pub fn revoke_self(node: &HubNode, reason: &str) {
         "[!] узел отозван хабом{}: ключи стираются",
         if reason.is_empty() { String::new() } else { format!(" ({})", reason.chars().take(120).collect::<String>()) }
     );
-    node.audit(&format!("hub-node отозван хабом: {reason}"));
+    node.audit(&bflink_i18n::trs(format!("hub-node отозван хабом: {reason}")));
     if let Some(sd) = node.shield_dir.read().unwrap().clone() {
         ShieldFiles::new(&sd).clear();
     }
@@ -112,7 +112,7 @@ pub fn finalize_v2(node: &HubNode) -> Value {
     *node.creds.write().unwrap() = Some(c);
     *node.secret.write().unwrap() = String::new();
     println!("[*] миграция завершена: узел принимает только подпись своим ключом");
-    node.audit("hub-node миграция завершена: только подпись v2");
+    node.audit(bflink_i18n::tr("hub-node миграция завершена: только подпись v2"));
     json!({"ok": true, "output": {"node_id": id, "v1_disabled": true}})
 }
 
@@ -164,7 +164,7 @@ pub fn enroll_node(params: &EnrollParams, data_dir: &Path, hw: Value) -> Result<
     let url = params.shield.trim_end_matches('/').to_string();
     let host_port = url.strip_prefix("https://").map(|r| r.split('/').next().unwrap_or("").to_string());
     let Some(hp) = host_port.filter(|h| !h.is_empty()) else {
-        return Err(bad("bad_params", "нужен адрес контура хаба вида https://<хаб>:8767"));
+        return Err(bad("bad_params", bflink_i18n::tr("нужен адрес контура хаба вида https://<хаб>:8767")));
     };
     let (host, port) = match hp.rsplit_once(':') {
         Some((h, p)) if !h.ends_with(']') || h.starts_with('[') => (h.trim_matches(['[', ']']).to_string(), p.parse().unwrap_or(8767)),
@@ -172,20 +172,20 @@ pub fn enroll_node(params: &EnrollParams, data_dir: &Path, hw: Value) -> Result<
     };
     let pin = bf_proto::shield::normalise_pin(&params.ca_pin).unwrap_or_default();
     if pin.len() != 64 {
-        return Err(bad("ca_pin_required", "нужен полный отпечаток ЦС хаба (64 знака) из команды установки"));
+        return Err(bad("ca_pin_required", bflink_i18n::tr("нужен полный отпечаток ЦС хаба (64 знака) из команды установки")));
     }
     // fetch_info: без проверки канала — ответу не верят, пока отпечаток не сверен
     let unverified = sh::client_config(None, None).map_err(|e| bad("unreachable", &e))?;
     let (st, body) = sh::request(unverified, false, "GET", &format!("{url}/shield/info"), &[], b"", Duration::from_secs(10))
-        .map_err(|e| HubError { code: "unreachable".into(), message: format!("контур хаба {url} недоступен: {}", e.message), status: 0 })?;
+        .map_err(|e| HubError { code: "unreachable".into(), message: bflink_i18n::trs(format!("контур хаба {url} недоступен: {}", e.message)), status: 0 })?;
     let info: Value = serde_json::from_slice(&body).unwrap_or(json!({}));
     let ca_pem = info["ca_pem"].as_str().unwrap_or("").to_string();
     if st != 200 || !ca_pem.starts_with("-----BEGIN CERTIFICATE-----") {
-        return Err(bad("unreachable", "хаб не отдал сертификат ЦС (защищённый контур выключен?)"));
+        return Err(bad("unreachable", bflink_i18n::tr("хаб не отдал сертификат ЦС (защищённый контур выключен?)")));
     }
     let got = bf_proto::shield::cert_pin_pem(&ca_pem).unwrap_or_default();
     if !bf_proto::shield::pin_matches(&params.ca_pin, &got) {
-        return Err(bad("mitm_suspected", "отпечаток ЦС хаба не совпал с командой установки — подключение небезопасно, сообщите владельцу"));
+        return Err(bad("mitm_suspected", bflink_i18n::tr("отпечаток ЦС хаба не совпал с командой установки — подключение небезопасно, сообщите владельцу")));
     }
     let payload = json!({"code": params.code, "hostname": super::guard::hostname(),
         "platform": format!("{}-{}", if cfg!(windows) { "windows" } else { std::env::consts::OS }, if cfg!(target_arch = "x86_64") { "amd64" } else { std::env::consts::ARCH }),
@@ -198,7 +198,7 @@ pub fn enroll_node(params: &EnrollParams, data_dir: &Path, hw: Value) -> Result<
         || data["cert_pem"].as_str().unwrap_or("").is_empty()
         || data["key_pem_enc"].as_str().unwrap_or("").is_empty()
     {
-        return Err(bad("bad_reply", "хаб прислал неполный ответ или другой ЦС, чем проверенный"));
+        return Err(bad("bad_reply", bflink_i18n::tr("хаб прислал неполный ответ или другой ЦС, чем проверенный")));
     }
     let node_id = data["node_id"].as_str().unwrap_or("").to_string();
     let c = data["creds"].clone();
@@ -283,7 +283,7 @@ pub fn enroll_v2(node: &Arc<HubNode>, args: &Value, _peer: Option<std::net::IpAd
 /// Перезапуск bf-agent той же командой (новая копия найдёт личность и контур в папке сама).
 pub fn restart_self(node: &HubNode) {
     std::thread::sleep(Duration::from_secs(1));
-    node.audit("hub-node перезапуск агента");
+    node.audit(bflink_i18n::tr("hub-node перезапуск агента"));
     // секрет из окружения агент убрал у себя (H8: дочерние процессы его не наследуют) — новой копии его надо вернуть
     let secret = node.secret();
     let env: Vec<(String, String)> = if node.cfg.secret_from_env && !secret.is_empty() {
@@ -402,5 +402,5 @@ pub fn start_hello(node: &Arc<HubNode>) {
             }
             *g = false;
         })
-        .expect("поток hello");
+        .expect(bflink_i18n::tr("поток hello"));
 }

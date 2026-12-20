@@ -356,12 +356,12 @@ impl HubNode {
         audit: Option<Box<dyn Fn(&str) + Send + Sync>>,
     ) -> Result<Arc<Self>> {
         let (node, listener, shield_cfg, mux) = Self::prepare(cfg, host, audit, true)?;
-        let listener = listener.context("порт узла хаба")?;
+        let listener = listener.context(bflink_i18n::tr("порт узла хаба"))?;
         server::listen(&node, listener, mux);
         if let (Some(sc), false, Some(sd)) = (shield_cfg, mux, node.cfg.shield_dir.clone()) {
             let port = node.cfg.shield_port.unwrap_or(8768);
             let sl = TcpListener::bind(SocketAddr::new(node.cfg.bind, port))
-                .with_context(|| format!("порт контура {port}"))?;
+                .with_context(|| bflink_i18n::trs(format!("порт контура {port}")))?;
             *node.shield_addr.lock().unwrap() = Some(sl.local_addr()?);
             let _ = (sc, sd);
             server::listen_shield(&node, sl);
@@ -372,7 +372,7 @@ impl HubNode {
         if node.cfg.hello && node.creds.read().unwrap().is_some() && node.cfg.shield_dir.is_some() {
             enroll::start_hello(&node);
         }
-        node.audit(&format!("hub-node старт {}", node.addr));
+        node.audit(&bflink_i18n::trs(format!("hub-node старт {}", node.addr)));
         Ok(node)
     }
 
@@ -432,7 +432,7 @@ impl HubNode {
         let listener = if listen {
             Some(
                 TcpListener::bind(SocketAddr::new(bind, cfg.port))
-                    .with_context(|| format!("порт узла хаба {}:{}", bind, cfg.port))?,
+                    .with_context(|| bflink_i18n::trs(format!("порт узла хаба {}:{}", bind, cfg.port)))?,
             )
         } else {
             None

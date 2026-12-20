@@ -342,7 +342,7 @@ impl Upload<'_> {
             self.mxfp4[0]
         } else {
             *self.mul.get(&ggml_type).ok_or_else(|| {
-                EngineError::Unsupported(format!("на видеокарте нет ядра для типа {ggml_type}"))
+                EngineError::Unsupported(bflink_i18n::trs(format!("на видеокарте нет ядра для типа {ggml_type}")))
             })?
         };
         let data = self.arena.borrow_mut().take(self.device, bytes.len())?;
@@ -597,7 +597,7 @@ impl Gpu {
         let positions = positions.clamp(1, MAX_POSITIONS);
         if c.head_dim > 512 {
             return Err(EngineError::Unsupported(
-                "слишком широкая голова внимания".into(),
+                bflink_i18n::tr("слишком широкая голова внимания").into(),
             ));
         }
         let device = Device::open()?;
@@ -622,11 +622,11 @@ impl Gpu {
         let cache = 2 * own * positions * c.n_kv_head * c.head_dim * 4;
         let free = device.free_memory()?;
         let Some(room) = free.checked_sub(fixed + cache + RESERVE) else {
-            return Err(EngineError::Unsupported(format!(
+            return Err(EngineError::Unsupported(bflink_i18n::trs(format!(
                 "не хватает видеопамяти: нужно {:.1} ГБ, свободно {:.1} ГБ",
                 (fixed + cache + RESERVE) as f64 / 1e9,
                 free as f64 / 1e9
-            )));
+            ))));
         };
         // эксперты — на скольких слоях хватит
         let place = |mut room: usize| -> (Vec<bool>, usize) {
@@ -940,7 +940,7 @@ impl Gpu {
             .iter()
             .zip(p.seconds)
             .filter(|(_, t)| *t > 0.0)
-            .map(|(name, t)| format!("{name} {:.0} мс", t * 1e3))
+            .map(|(name, t)| bflink_i18n::trs(format!("{name} {:.0} мс", t * 1e3)))
             .collect();
         eprintln!(
             "bfmoe профиль: {} токенов, {:.0} мс: {}",
@@ -1293,7 +1293,7 @@ impl Gpu {
                     }
                     None if tokens >= GUEST_MIN && self.guest_load(index)? => {
                         self.mark(4)?;
-                        let guest = self.guest.as_ref().expect("guest_load проверил");
+                        let guest = self.guest.as_ref().expect(bflink_i18n::tr("guest_load проверил"));
                         let table = Slice {
                             ptr: guest.table.ptr,
                             bytes: on_cpu.len() * EXPERT_ROW * 8,
@@ -1313,7 +1313,7 @@ impl Gpu {
                 self.add(s.x.ptr, s.y.ptr, n, n)
             }
             (GpuBlock::Moe { .. }, Block::Dense(_)) => Err(EngineError::Model(
-                "слои на карте и в модели не совпадают".into(),
+                bflink_i18n::tr("слои на карте и в модели не совпадают").into(),
             )),
         }
     }
@@ -1328,10 +1328,10 @@ impl Gpu {
     ) -> Result<Vec<f32>, EngineError> {
         let c = &model.config;
         if past + tokens.len() > self.positions {
-            return Err(EngineError::Request(format!(
+            return Err(EngineError::Request(bflink_i18n::trs(format!(
                 "диалог длиннее {} позиций KV-кэша на видеокарте",
                 self.positions
-            )));
+            ))));
         }
         self.device.current()?;
         let mut past = past;
@@ -1373,7 +1373,7 @@ impl Gpu {
     ) -> Result<(), EngineError> {
         for i in range {
             let layer = self.layers[i].as_ref().ok_or_else(|| {
-                EngineError::Request(format!("слой {i} не загружен на эту видеокарту"))
+                EngineError::Request(bflink_i18n::trs(format!("слой {i} не загружен на эту видеокарту")))
             })?;
             self.layer(model, i, layer, &model.layers[i], past, n, pool)?;
         }
@@ -1385,7 +1385,7 @@ impl Gpu {
         let output = self
             .output
             .as_ref()
-            .ok_or_else(|| EngineError::Request("у воркера нет выходной матрицы".into()))?;
+            .ok_or_else(|| EngineError::Request(bflink_i18n::tr("у воркера нет выходной матрицы").into()))?;
         let s = &self.scratch;
         self.norm(last, &self.output_norm, s.last.ptr, 1, c.rms_eps)?;
         self.mul(output, s.last.ptr, s.logits.ptr, 1, STORE)?;
@@ -1405,10 +1405,10 @@ impl Gpu {
         let c = &model.config;
         let n = x.len() / c.n_embd;
         if past + n > self.positions {
-            return Err(EngineError::Request(format!(
+            return Err(EngineError::Request(bflink_i18n::trs(format!(
                 "диалог длиннее {} позиций KV-кэша на видеокарте",
                 self.positions
-            )));
+            ))));
         }
         self.device.current()?;
         let mut past = past;

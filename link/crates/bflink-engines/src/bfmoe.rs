@@ -76,44 +76,44 @@ pub fn workers(launch: &LaunchConfig, pc: &PcConfig) -> Vec<String> {
 pub fn problems(launch: &LaunchConfig, pc: &PcConfig) -> Vec<String> {
     let mut errs = Vec::new();
     if exe().is_none() {
-        errs.push(format!(
+        errs.push(bflink_i18n::trs(format!(
             "Рядом с программой нет {EXE}: соберите всё командой cargo build --release."
-        ));
+        )));
     }
     let model = Path::new(&launch.model);
     if launch.model.is_empty() {
-        errs.push("Не выбрана модель.".into());
+        errs.push(bflink_i18n::tr("Не выбрана модель.").into());
     } else if !model.is_file() {
-        errs.push(format!("Файл модели не найден: {}", launch.model));
+        errs.push(bflink_i18n::trs(format!("Файл модели не найден: {}", launch.model)));
     } else if let Err(e) = bflink_engine::serve::check_model(model) {
-        errs.push(format!("bfmoe эту модель не откроет — {e}."));
+        errs.push(bflink_i18n::trs(format!("bfmoe эту модель не откроет — {e}.")));
     }
     if pc.server_port == 0 {
-        errs.push("Порт сервера должен быть от 1 до 65535.".into());
+        errs.push(bflink_i18n::tr("Порт сервера должен быть от 1 до 65535.").into());
     }
     for worker in workers(launch, pc) {
         if let Err(e) = bflink_engine::wire::parse_remote(&worker) {
-            errs.push(format!("Кластер: {e}."));
+            errs.push(bflink_i18n::trs(format!("Кластер: {e}.")));
         }
     }
     let key = params::get(launch, pc, "cluster_key_file").as_text();
     if !key.trim().is_empty() && !Path::new(key.trim()).is_file() {
-        errs.push(format!("Кластер: файл ключа не найден: {}", key.trim()));
+        errs.push(bflink_i18n::trs(format!("Кластер: файл ключа не найден: {}", key.trim())));
     }
     if launch.ctx < 256 {
-        errs.push("Контекст слишком мал (минимум 256).".into());
+        errs.push(bflink_i18n::tr("Контекст слишком мал (минимум 256).").into());
     }
     if !["auto", "cuda", "cpu"].contains(&launch.bfmoe_device.as_str()) {
-        errs.push("Устройство bfmoe: auto, cuda или cpu.".into());
+        errs.push(bflink_i18n::tr("Устройство bfmoe: auto, cuda или cpu.").into());
     }
     if launch.threads == 0 {
-        errs.push("Потоков должно быть не меньше 1.".into());
+        errs.push(bflink_i18n::tr("Потоков должно быть не меньше 1.").into());
     }
     if launch.bfmoe_device == "cuda" && launch.ctx > GPU_CTX_LIMIT {
-        errs.push(format!(
+        errs.push(bflink_i18n::trs(format!(
             "На видеокарте bfmoe держит не больше {GPU_CTX_LIMIT} токенов контекста: \
              уменьшите контекст или выберите «авто»/«процессор»."
-        ));
+        )));
     }
     errs
 }

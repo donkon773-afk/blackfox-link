@@ -79,14 +79,14 @@ pub fn start(app: &mut App, without_missing: bool) {
         let run = || -> Outcome {
             let managed = managed(&launch.engine);
             if running_any(&paths::home_dir()).is_some() {
-                return Outcome::Failed("Модель уже запущена.".into());
+                return Outcome::Failed(bflink_i18n::tr("Модель уже запущена.").into());
             }
             if !bflink_sys::port_free(&pc.server_host, pc.server_port) {
-                return Outcome::Failed(format!(
+                return Outcome::Failed(bflink_i18n::trs(format!(
                     "Порт {} занят: возможно, модель запущена не этой программой. \
                      Остановите её там, где запускали, или смените порт.",
                     pc.server_port
-                ));
+                )));
             }
             let (ready, missing): (Vec<_>, Vec<_>) = nodes.into_iter().partition(|(_, n)| {
                 n.addr.rsplit_once(':').is_some_and(|(host, port)| {
@@ -108,7 +108,7 @@ pub fn start(app: &mut App, without_missing: bool) {
             let cmd = command(&launch, &pc, &ready, flags.as_ref());
             let pid = match managed.start(&cmd) {
                 Ok(pid) => pid,
-                Err(e) => return Outcome::Failed(format!("Не удалось запустить: {e}")),
+                Err(e) => return Outcome::Failed(bflink_i18n::trs(format!("Не удалось запустить: {e}"))),
             };
             // неверные ключи или модель валят процесс сразу
             std::thread::sleep(Duration::from_millis(1500));
@@ -136,7 +136,7 @@ pub fn stop(app: &mut App) {
     app.tx.spawn(move |tx| {
         let outcome = match managed(&engine).stop() {
             Ok(stopped) => Outcome::Stopped(stopped),
-            Err(e) => Outcome::Failed(format!("Не удалось остановить: {e}")),
+            Err(e) => Outcome::Failed(bflink_i18n::trs(format!("Не удалось остановить: {e}"))),
         };
         tx.send(Msg::Server(outcome));
     });
@@ -147,21 +147,21 @@ pub fn on_outcome(app: &mut App, outcome: Outcome) {
     match outcome {
         Outcome::Started(pid) => {
             app.server.started = Some(Instant::now());
-            app.log(format!(
+            app.log(bflink_i18n::trs(format!(
                 "Сервер модели запущен, PID {pid}. Идёт загрузка модели."
-            ));
+            )));
         }
         Outcome::MissingRpc(names) => app.server.missing = names,
         Outcome::Stopped(stopped) => {
             app.server.started = None;
             app.log(if stopped {
-                "Модель остановлена."
+                bflink_i18n::tr("Модель остановлена.")
             } else {
-                "Останавливать было нечего."
+                bflink_i18n::tr("Останавливать было нечего.")
             });
         }
         Outcome::Exited(log) => {
-            explain_exit(app, "сразу завершился", &log);
+            explain_exit(app, bflink_i18n::tr("сразу завершился"), &log);
             app.server.stopping = false;
         }
         Outcome::Failed(e) => {
@@ -181,7 +181,7 @@ pub fn on_poll(app: &mut App, taken: Instant, was_running: bool, is_running: boo
     let started_before = app.server.started.is_some_and(|t| taken > t);
     if (was_running || started_before) && !app.server.stopping && !app.server.busy {
         let log = managed(&app.cfg.launch.engine).log_tail(200);
-        explain_exit(app, "больше не работает", &log);
+        explain_exit(app, bflink_i18n::tr("больше не работает"), &log);
         app.server.started = None;
     }
     app.server.stopping = false;
@@ -191,20 +191,20 @@ pub fn on_poll(app: &mut App, taken: Instant, was_running: bool, is_running: boo
 fn explain_exit(app: &mut App, what: &str, log: &str) {
     match server_exit(log, &app.cfg.launch, &app.cfg.machines) {
         Some(d) => {
-            app.server.note = format!("Сервер модели {what}. {}", d.reason);
+            app.server.note = bflink_i18n::trs(format!("Сервер модели {what}. {}", d.reason));
             app.server.fixes = d.fixes;
-            app.log(format!("Сервер модели {what}: {}", d.reason));
+            app.log(bflink_i18n::trs(format!("Сервер модели {what}: {}", d.reason)));
         }
         None => {
             let lines: Vec<&str> = log.lines().collect();
-            app.server.note = format!(
+            app.server.note = bflink_i18n::trs(format!(
                 "Сервер модели {what} (завершился или остановлен не из этой программы):\n{}",
                 lines[lines.len().saturating_sub(8)..].join("\n")
-            );
-            app.server.fixes.clear();
-            app.log(format!(
-                "Сервер модели {what}, подробности в логе на вкладке «Запуск»."
             ));
+            app.server.fixes.clear();
+            app.log(bflink_i18n::trs(format!(
+                "Сервер модели {what}, подробности в логе на вкладке «Запуск»."
+            )));
         }
     }
 }
@@ -227,13 +227,13 @@ pub fn controls(app: &mut App, ui: &mut Ui) {
     let port = app.cfg.pc.server_port;
     card(ui, |ui| {
         ui.horizontal(|ui| {
-            section(ui, "Модель");
+            section(ui, bflink_i18n::tr("Модель"));
             match (&ours, &health) {
-                (Some(_), Health::Ready) => pill(ui, theme::OK, "готова к работе"),
-                (Some(_), _) => pill(ui, theme::WARN, "загружается"),
-                (None, Health::Ready) => pill(ui, theme::SIGNAL, "запущена не этой программой"),
-                (None, Health::Loading) => pill(ui, theme::WARN, "чужой сервер загружается"),
-                (None, Health::Down) => pill(ui, theme::TEXT3, "не запущена"),
+                (Some(_), Health::Ready) => pill(ui, theme::OK, bflink_i18n::tr("готова к работе")),
+                (Some(_), _) => pill(ui, theme::WARN, bflink_i18n::tr("загружается")),
+                (None, Health::Ready) => pill(ui, theme::SIGNAL, bflink_i18n::tr("запущена не этой программой")),
+                (None, Health::Loading) => pill(ui, theme::WARN, bflink_i18n::tr("чужой сервер загружается")),
+                (None, Health::Down) => pill(ui, theme::TEXT3, bflink_i18n::tr("не запущена")),
             }
             if app.server.busy {
                 ui.spinner();
@@ -242,45 +242,45 @@ pub fn controls(app: &mut App, ui: &mut Ui) {
         if let Some(r) = &ours {
             muted(
                 ui,
-                format!(
+                bflink_i18n::trs(format!(
                     "{}, PID {}, порт {}, работает {}",
                     r.name,
                     r.pid,
                     r.port().unwrap_or(port),
                     uptime(r.uptime_secs())
-                ),
+                )),
             );
         }
         let external = ours.is_none() && health != Health::Down;
         if external {
             muted(
                 ui,
-                format!(
+                bflink_i18n::trs(format!(
                     "На порту {port} уже отвечает сервер. Остановить его можно там, где запускали."
-                ),
+                )),
             );
         }
         ui.horizontal(|ui| {
             if ours.is_some() {
                 if ui
-                    .add_enabled(!app.server.busy, egui::Button::new("■  Остановить"))
+                    .add_enabled(!app.server.busy, egui::Button::new(bflink_i18n::tr("■  Остановить")))
                     .clicked()
                 {
                     stop(app);
                 }
-            } else if primary(ui, !app.server.busy && !external, "Запустить").clicked() {
+            } else if primary(ui, !app.server.busy && !external, bflink_i18n::tr("Запустить")).clicked() {
                 start(app, false);
             }
         });
         if !app.server.missing.is_empty() {
             ui.colored_label(
                 theme::WARN,
-                format!(
+                bflink_i18n::trs(format!(
                     "RPC-сервер не отвечает: {}. Запустите его на вкладке «Машины».",
                     app.server.missing.join(", ")
-                ),
+                )),
             );
-            if ui.button("Запустить без этих машин").clicked() {
+            if ui.button(bflink_i18n::tr("Запустить без этих машин")).clicked() {
                 start(app, true);
             }
         }
@@ -307,10 +307,10 @@ pub fn controls(app: &mut App, ui: &mut Ui) {
 /// Хвост лога сервера модели, читается только пока раскрыт.
 pub fn log_card(ui: &mut Ui, engine: &str) {
     card(ui, |ui| {
-        ui.collapsing("Лог сервера модели", |ui| {
+        ui.collapsing(bflink_i18n::tr("Лог сервера модели"), |ui| {
             let text = managed(engine).log_tail(60);
             if text.is_empty() {
-                muted(ui, "Лог пуст.");
+                muted(ui, bflink_i18n::tr("Лог пуст."));
             } else {
                 ui.add(egui::Label::new(egui::RichText::new(text).monospace().small()).wrap());
             }

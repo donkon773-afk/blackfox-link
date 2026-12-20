@@ -251,7 +251,7 @@ pub fn glob_regex(pattern: &str) -> std::result::Result<Regex, String> {
     RegexBuilder::new(&re)
         .case_insensitive(true)
         .build()
-        .map_err(|e| format!("Неверный шаблон: {e}"))
+        .map_err(|e| bflink_i18n::trs(format!("Неверный шаблон: {e}")))
 }
 
 fn bool_arg(req: &Value, key: &str) -> bool {
@@ -278,12 +278,12 @@ pub(crate) fn project_tool(p: &Project, action: &str, req: &Value, base: &Path) 
         "tree" => tree(p, req, base),
         "outline" => outline(p, base),
         "file_info" => file_info(p, base),
-        _ => Err(bad("Неизвестное действие")),
+        _ => Err(bad(bflink_i18n::tr("Неизвестное действие"))),
     }
 }
 
 fn glob(p: &Project, req: &Value, base: &Path) -> Result<String> {
-    let pattern = str_arg(req, &["pattern"]).ok_or_else(|| bad("Нужен pattern, например \"**/*.rs\""))?;
+    let pattern = str_arg(req, &["pattern"]).ok_or_else(|| bad(bflink_i18n::tr("Нужен pattern, например \"**/*.rs\"")))?;
     let re = glob_regex(pattern).map_err(bad)?;
     // без «/» — по имени файла в любой папке: "*.rs" находит и src/a.rs
     let by_name = !pattern.contains('/') && !pattern.contains('\\');
@@ -292,7 +292,7 @@ fn glob(p: &Project, req: &Value, base: &Path) -> Result<String> {
     let mut total = 0usize;
     let mut seen = 0;
     if !base.is_dir() {
-        return Err(bad("path должен быть папкой"));
+        return Err(bad(bflink_i18n::tr("path должен быть папкой")));
     }
     walk(base, 0, 64, &mut seen, &mut |path, is_dir, _| {
         if is_dir && !dirs_too {
@@ -313,18 +313,18 @@ fn glob(p: &Project, req: &Value, base: &Path) -> Result<String> {
         true
     });
     if hits.is_empty() {
-        return Ok(format!("Нет файлов по шаблону {pattern}"));
+        return Ok(bflink_i18n::trs(format!("Нет файлов по шаблону {pattern}")));
     }
     let more = if total > hits.len() {
-        format!("\n… и ещё {} (уточните шаблон)", total - hits.len())
+        bflink_i18n::trs(format!("\n… и ещё {} (уточните шаблон)", total - hits.len()))
     } else {
         String::new()
     };
-    Ok(format!("{total} совпадений:\n{}{more}", hits.join("\n")))
+    Ok(bflink_i18n::trs(format!("{total} совпадений:\n{}{more}", hits.join("\n"))))
 }
 
 fn grep(p: &Project, req: &Value, base: &Path) -> Result<String> {
-    let pattern = str_arg(req, &["pattern"]).ok_or_else(|| bad("Нужен pattern (регулярное выражение)"))?;
+    let pattern = str_arg(req, &["pattern"]).ok_or_else(|| bad(bflink_i18n::tr("Нужен pattern (регулярное выражение)")))?;
     let literal = bool_arg(req, "literal");
     // «умный регистр»: шаблон без заглавных — без учёта регистра
     let ignore_case = match &req["ignore_case"] {
@@ -336,7 +336,7 @@ fn grep(p: &Project, req: &Value, base: &Path) -> Result<String> {
         .case_insensitive(ignore_case)
         .size_limit(1 << 20)
         .build()
-        .map_err(|e| bad(format!("Неверное регулярное выражение: {e}. Для обычного текста добавьте \"literal\":true")))?;
+        .map_err(|e| bad(bflink_i18n::trs(format!("Неверное регулярное выражение: {e}. Для обычного текста добавьте \"literal\":true"))))?;
     let filter = match str_arg(req, &["glob", "include", "files"]) {
         Some(g) => Some(glob_regex(g).map_err(bad)?),
         None => None,
@@ -392,22 +392,22 @@ fn grep(p: &Project, req: &Value, base: &Path) -> Result<String> {
         walk(base, 0, 64, &mut seen, &mut |path, is_dir, _| is_dir || scan(path));
     }
     if hits == 0 {
-        return Ok(format!("Нет совпадений для /{pattern}/"));
+        return Ok(bflink_i18n::trs(format!("Нет совпадений для /{pattern}/")));
     }
     let tail = if hits >= GREP_HITS {
-        format!("\n… показаны первые {GREP_HITS} совпадений, уточните pattern или glob")
+        bflink_i18n::trs(format!("\n… показаны первые {GREP_HITS} совпадений, уточните pattern или glob"))
     } else {
         String::new()
     };
-    Ok(format!(
+    Ok(bflink_i18n::trs(format!(
         "{hits} совпадений в {files_hit} файлах:\n{}{tail}",
         clip_chars(&out.join("\n"), 9000)
-    ))
+    )))
 }
 
 fn tree(p: &Project, req: &Value, base: &Path) -> Result<String> {
     if !base.is_dir() {
-        return Err(bad("path должен быть папкой"));
+        return Err(bad(bflink_i18n::tr("path должен быть папкой")));
     }
     let depth = crate::number_arg(req, "depth", 3)?.clamp(1, 8) as usize;
     let mut rows = vec![format!("{}/", if p.relative(base).is_empty() { ".".into() } else { p.relative(base) })];
@@ -428,17 +428,17 @@ fn tree(p: &Project, req: &Value, base: &Path) -> Result<String> {
         rows.len() < TREE_ROWS
     });
     if !complete {
-        rows.push("… (дерево обрезано: уменьшите depth или укажите вложенную папку)".into());
+        rows.push(bflink_i18n::tr("… (дерево обрезано: уменьшите depth или укажите вложенную папку)").into());
     }
-    rows.push(format!("Итого: папок {dirs}, файлов {files}, {}", human(bytes)));
+    rows.push(bflink_i18n::trs(format!("Итого: папок {dirs}, файлов {files}, {}", human(bytes))));
     Ok(rows.join("\n"))
 }
 
 fn human(bytes: u64) -> String {
     match bytes {
-        b if b < 1024 => format!("{b} Б"),
-        b if b < 1024 * 1024 => format!("{:.1} КБ", b as f64 / 1024.0),
-        b => format!("{:.1} МБ", b as f64 / 1_048_576.0),
+        b if b < 1024 => bflink_i18n::trs(format!("{b} Б")),
+        b if b < 1024 * 1024 => bflink_i18n::trs(format!("{:.1} КБ", b as f64 / 1024.0)),
+        b => bflink_i18n::trs(format!("{:.1} МБ", b as f64 / 1_048_576.0)),
     }
 }
 
@@ -475,14 +475,14 @@ fn outline_rules(ext: &str) -> Option<Vec<&'static str>> {
 
 fn outline(p: &Project, base: &Path) -> Result<String> {
     if !base.is_file() {
-        return Err(bad("outline работает с файлом: укажите path к файлу"));
+        return Err(bad(bflink_i18n::tr("outline работает с файлом: укажите path к файлу")));
     }
     let ext = base
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .unwrap_or_default();
     let rules = outline_rules(&ext).ok_or_else(|| {
-        bad(format!("Для .{ext} оглавления нет — используйте grep или read"))
+        bad(bflink_i18n::trs(format!("Для .{ext} оглавления нет — используйте grep или read")))
     })?;
     let res: Vec<Regex> = rules.iter().filter_map(|r| Regex::new(r).ok()).collect();
     let skip = Regex::new(r"^\s*(?:if|for|while|switch|return|else|catch|do|using|new|delete|throw)\b").ok();
@@ -495,16 +495,16 @@ fn outline(p: &Project, base: &Path) -> Result<String> {
         if res.iter().any(|r| r.is_match(line)) {
             rows.push(format!("{:>5}: {}", i + 1, clip_chars(line.trim(), 160)));
             if rows.len() >= 300 {
-                rows.push("… (обрезано)".into());
+                rows.push(bflink_i18n::tr("… (обрезано)").into());
                 break;
             }
         }
     }
     let total = text.lines().count();
     if rows.is_empty() {
-        return Ok(format!("{}: {total} строк, заголовков не найдено", p.relative(base)));
+        return Ok(bflink_i18n::trs(format!("{}: {total} строк, заголовков не найдено", p.relative(base))));
     }
-    Ok(format!("{} — {total} строк, {} заголовков:\n{}", p.relative(base), rows.len(), rows.join("\n")))
+    Ok(bflink_i18n::trs(format!("{} — {total} строк, {} заголовков:\n{}", p.relative(base), rows.len(), rows.join("\n"))))
 }
 
 fn file_info(p: &Project, base: &Path) -> Result<String> {
@@ -526,24 +526,24 @@ fn file_info(p: &Project, base: &Path) -> Result<String> {
             }
             true
         });
-        return Ok(format!(
+        return Ok(bflink_i18n::trs(format!(
             "{rel}/ — папка: файлов {files}{}, {}; изменена {modified}",
-            if complete { "" } else { "+ (подсчёт остановлен)" },
+            if complete { "" } else { bflink_i18n::tr("+ (подсчёт остановлен)") },
             human(bytes)
-        ));
+        )));
     }
-    let mut out = format!("{rel} — {} ({} байт); изменён {modified}", human(meta.len()), meta.len());
+    let mut out = bflink_i18n::trs(format!("{rel} — {} ({} байт); изменён {modified}", human(meta.len()), meta.len()));
     match read_file(base) {
         Ok(text) => {
             let eol = if text.contains("\r\n") { "CRLF" } else { "LF" };
-            out.push_str(&format!(
+            out.push_str(&bflink_i18n::trs(format!(
                 "\nтекст UTF-8, строк {}, слов {}, символов {}, переводы строк {eol}",
                 text.lines().count(),
                 text.split_whitespace().count(),
                 text.chars().count()
-            ));
+            )));
         }
-        Err(e) => out.push_str(&format!("\nне текст: {e}")),
+        Err(e) => out.push_str(&bflink_i18n::trs(format!("\nне текст: {e}"))),
     }
     Ok(out)
 }
@@ -565,10 +565,10 @@ pub fn calc(expr: &str) -> std::result::Result<String, String> {
     let mut p = Calc { s: &src, i: 0 };
     let v = p.expr()?;
     if p.i != src.len() {
-        return Err(format!("Непонятно с позиции {}: «{}»", p.i + 1, src[p.i..].iter().collect::<String>()));
+        return Err(bflink_i18n::trs(format!("Непонятно с позиции {}: «{}»", p.i + 1, src[p.i..].iter().collect::<String>())));
     }
     if !v.is_finite() {
-        return Err("Результат не число (деление на ноль или вне области определения)".into());
+        return Err(bflink_i18n::tr("Результат не число (деление на ноль или вне области определения)").into());
     }
     Ok(fmt_number(v))
 }
@@ -658,7 +658,7 @@ impl Calc<'_> {
                 self.i += 1;
                 let v = self.expr()?;
                 if self.peek() != Some(')') {
-                    return Err("Не хватает «)»".into());
+                    return Err(bflink_i18n::tr("Не хватает «)»").into());
                 }
                 self.i += 1;
                 Ok(v)
@@ -678,7 +678,7 @@ impl Calc<'_> {
                     }
                 }
                 let text: String = self.s[start..self.i].iter().collect();
-                text.parse::<f64>().map_err(|_| format!("Не число: {text}"))
+                text.parse::<f64>().map_err(|_| bflink_i18n::trs(format!("Не число: {text}")))
             }
             Some(c) if c.is_alphabetic() => {
                 let start = self.i;
@@ -692,7 +692,7 @@ impl Calc<'_> {
                     _ => {}
                 }
                 if self.peek() != Some('(') {
-                    return Err(format!("Неизвестное имя {name}"));
+                    return Err(bflink_i18n::trs(format!("Неизвестное имя {name}")));
                 }
                 self.i += 1;
                 let mut args = vec![self.expr()?];
@@ -701,7 +701,7 @@ impl Calc<'_> {
                     args.push(self.expr()?);
                 }
                 if self.peek() != Some(')') {
-                    return Err(format!("{name}(: не хватает «)» (аргументы разделяйте «;»)"));
+                    return Err(bflink_i18n::trs(format!("{name}(: не хватает «)» (аргументы разделяйте «;»)")));
                 }
                 self.i += 1;
                 let a = args[0];
@@ -731,11 +731,11 @@ impl Calc<'_> {
                     ("max", Some(b)) => args.iter().copied().fold(a.max(b), f64::max),
                     ("pow", Some(b)) => a.powf(b),
                     ("hypot", Some(b)) => a.hypot(b),
-                    _ => return Err(format!("Неизвестная функция {name} с {} аргументами", args.len())),
+                    _ => return Err(bflink_i18n::trs(format!("Неизвестная функция {name} с {} аргументами", args.len()))),
                 })
             }
-            Some(c) => Err(format!("Неожиданный символ «{c}»")),
-            None => Err("Выражение оборвалось".into()),
+            Some(c) => Err(bflink_i18n::trs(format!("Неожиданный символ «{c}»"))),
+            None => Err(bflink_i18n::tr("Выражение оборвалось").into()),
         }
     }
 }
@@ -758,7 +758,7 @@ pub fn now() -> String {
             t
         };
         let utc = format_ts(crate::util::now_unix());
-        return format!(
+        return bflink_i18n::trs(format!(
             "{:04}-{:02}-{:02} {:02}:{:02}:{:02}, {} (местное время; UTC {utc})",
             t.wYear,
             t.wMonth,
@@ -767,7 +767,7 @@ pub fn now() -> String {
             t.wMinute,
             t.wSecond,
             DAYS[usize::from(t.wDayOfWeek) % 7]
-        );
+        ));
     }
     #[allow(unreachable_code)]
     {
@@ -808,7 +808,7 @@ pub fn env_info(work_dir: &Path) -> String {
                         Ok(o) if o.success() => {
                             o.combined().lines().find(|l| !l.trim().is_empty()).unwrap_or("").trim().to_string()
                         }
-                        _ => "нет".to_string(),
+                        _ => bflink_i18n::tr("нет").to_string(),
                     };
                     format!("{name}: {}", clip_chars(&text, 120))
                 })
@@ -821,12 +821,12 @@ pub fn env_info(work_dir: &Path) -> String {
             .join("\n")
     });
     let cpus = std::thread::available_parallelism().map_or(0, |n| n.get());
-    format!(
+    bflink_i18n::trs(format!(
         "ОС: {} {}, логических ЦП: {cpus}\nПапка работы: {}\nОболочка команд: PowerShell (действие shell)\n{tools}",
         std::env::consts::OS,
         std::env::consts::ARCH,
         work_dir.display()
-    )
+    ))
 }
 
 // ------------------------------------------------------------ JSON
@@ -847,7 +847,7 @@ pub fn json_query(doc: &Value, query: &str) -> std::result::Result<Value, String
             }
             rest = &rest[i..];
             while let Some(stripped) = rest.strip_prefix('[') {
-                let end = stripped.find(']').ok_or("Не хватает «]»")?;
+                let end = stripped.find(']').ok_or(bflink_i18n::tr("Не хватает «]»"))?;
                 tokens.push(format!("[{}]", &stripped[..end]));
                 rest = &stripped[end + 1..];
             }
@@ -862,7 +862,7 @@ pub fn json_query(doc: &Value, query: &str) -> std::result::Result<Value, String
                 match (idx, &v) {
                     ("*", Value::Array(a)) => next.extend(a.iter().cloned()),
                     (n, Value::Array(a)) => {
-                        let n: i64 = n.trim().parse().map_err(|_| format!("Индекс не число: {n}"))?;
+                        let n: i64 = n.trim().parse().map_err(|_| bflink_i18n::trs(format!("Индекс не число: {n}")))?;
                         let i = if n < 0 { a.len() as i64 + n } else { n };
                         if let Some(x) = usize::try_from(i).ok().and_then(|i| a.get(i)) {
                             next.push(x.clone());
@@ -905,11 +905,11 @@ pub fn json_shape(v: &Value) -> String {
             .map(|(k, x)| format!("{k}: {}", type_name(x)))
             .collect::<Vec<_>>()
             .join("\n"),
-        Value::Array(a) => format!(
+        Value::Array(a) => bflink_i18n::trs(format!(
             "массив из {} элементов; первый: {}",
             a.len(),
             a.first().map(type_name).unwrap_or_default()
-        ),
+        )),
         other => type_name(other),
     }
 }
@@ -965,7 +965,7 @@ pub fn http_call(
     timeout: Duration,
 ) -> std::result::Result<HttpReply, String> {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
-        return Err("Нужен адрес http:// или https://".into());
+        return Err(bflink_i18n::tr("Нужен адрес http:// или https://").into());
     }
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
@@ -1003,9 +1003,9 @@ pub fn http_call(
             }
             rq.send(body.unwrap_or("").to_string())
         }
-        other => return Err(format!("Метод {other} не поддерживается")),
+        other => return Err(bflink_i18n::trs(format!("Метод {other} не поддерживается"))),
     };
-    let mut resp = sent.map_err(|e| format!("Запрос не удался: {e}"))?;
+    let mut resp = sent.map_err(|e| bflink_i18n::trs(format!("Запрос не удался: {e}")))?;
     let status = resp.status().as_u16();
     let content_type = resp
         .headers()
@@ -1018,7 +1018,7 @@ pub fn http_call(
         .with_config()
         .limit(limit)
         .read_to_string()
-        .unwrap_or_else(|e| format!("(тело не прочитано: {e})"));
+        .unwrap_or_else(|e| bflink_i18n::trs(format!("(тело не прочитано: {e})")));
     Ok(HttpReply { status, content_type, body })
 }
 
@@ -1118,7 +1118,7 @@ pub fn render_reply(r: &HttpReply, max_chars: usize) -> String {
     };
     let clipped = clip_chars(&body, max_chars);
     let more = if clipped.len() < body.len() {
-        format!("\n… (обрезано: показано {max_chars} из {} символов)", body.chars().count())
+        bflink_i18n::trs(format!("\n… (обрезано: показано {max_chars} из {} символов)", body.chars().count()))
     } else {
         String::new()
     };
@@ -1199,17 +1199,17 @@ pub fn catalog() -> &'static [ToolDoc] {
 pub fn tool_help(name: Option<&str>) -> String {
     if let Some(n) = name.map(|n| alias(&n.trim().to_lowercase()).to_string()) {
         if let Some(d) = CATALOG.iter().find(|d| d.name == n) {
-            return format!(
+            return bflink_i18n::trs(format!(
                 "{} ({}{}): {}\nПример: {}",
                 d.name,
                 d.group,
-                if d.read_only { ", только чтение" } else { ", с подтверждением" },
+                if d.read_only { bflink_i18n::tr(", только чтение") } else { bflink_i18n::tr(", с подтверждением") },
                 d.summary,
                 d.example
-            );
+            ));
         }
     }
-    let mut out = String::from("Действия BFCode (tool_help name=… — подробно):\n");
+    let mut out = String::from(bflink_i18n::tr("Действия BFCode (tool_help name=… — подробно):\n"));
     let mut group = "";
     for d in CATALOG.iter() {
         if d.group != group {

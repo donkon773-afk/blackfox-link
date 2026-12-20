@@ -34,6 +34,7 @@ fn window_icon() -> Option<eframe::egui::IconData> {
 }
 
 fn main() -> eframe::Result {
+    bflink_i18n::init();
     let args: Vec<String> = std::env::args().collect();
     let value = |name: &str| {
         args.iter()

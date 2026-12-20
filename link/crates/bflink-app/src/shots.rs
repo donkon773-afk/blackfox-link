@@ -58,7 +58,7 @@ impl Shots {
         // окно «?» у параметра и вкладка «Запуск» для своего движка
         steps.push_back(act(|app| {
             if let Some(p) = bflink_engines::params::find("n_cpu_moe") {
-                crate::widgets::open_help(&app.tx.ctx, p.label, p.help);
+                crate::widgets::open_help(&app.tx.ctx, bflink_i18n::tr(p.label), bflink_i18n::tr(p.help));
             }
         }));
         steps.push_back(Step::Shot(Tab::Launch, "launch-help", PER_TAB));
@@ -137,7 +137,7 @@ impl Shots {
                     },
                     // первый запуск RustingStrata компилирует ядра CUDA несколько минут
                     Duration::from_secs(360),
-                    "модель не стала готовой",
+                    bflink_i18n::tr("модель не стала готовой"),
                 ),
                 act(move |app| {
                     app.tab = Tab::Chat;
@@ -147,7 +147,7 @@ impl Shots {
                 Step::Until(
                     |a| !a.chat.busy,
                     Duration::from_secs(180),
-                    "нет ответа в чате",
+                    bflink_i18n::tr("нет ответа в чате"),
                 ),
                 Step::Shot(Tab::Chat, "chat-answer", PER_TAB),
                 Step::Shot(Tab::Launch, "launch-running", PER_TAB),
@@ -155,7 +155,7 @@ impl Shots {
                 Step::Until(
                     |a| !a.server.busy && a.poll.server.is_none(),
                     Duration::from_secs(30),
-                    "сервер не остановился",
+                    bflink_i18n::tr("сервер не остановился"),
                 ),
                 Step::Shot(Tab::Overview, "overview-stopped", WARMUP / 2),
             ]);
@@ -197,7 +197,7 @@ impl Shots {
                     self.steps.push_back(Step::Until(
                         |a| !a.server.busy,
                         Duration::from_secs(30),
-                        "остановка",
+                        bflink_i18n::tr("остановка"),
                     ));
                     self.since = Instant::now();
                 }

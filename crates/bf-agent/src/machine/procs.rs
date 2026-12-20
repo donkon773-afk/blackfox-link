@@ -105,10 +105,10 @@ impl Managed {
 
     pub fn start(&mut self, cmd: &[String], cwd: Option<&Path>) -> std::io::Result<u32> {
         if self.running() {
-            return Err(std::io::Error::other("Уже запущено — сначала остановите."));
+            return Err(std::io::Error::other(bflink_i18n::tr("Уже запущено — сначала остановите.")));
         }
         if cmd.is_empty() {
-            return Err(std::io::Error::other("пустая команда"));
+            return Err(std::io::Error::other(bflink_i18n::tr("пустая команда")));
         }
         let log_path = self.log_path();
         if let Some(dir) = log_path.parent() {

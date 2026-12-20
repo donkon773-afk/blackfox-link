@@ -33,7 +33,7 @@ pub fn probe(base: &str, timeout: Duration) -> Result<(), String> {
         .post(format!("{base}/v1/chat/completions"))
         .header("Content-Type", "application/json")
         .send(body.to_string())
-        .map_err(|e| format!("нет ответа: {e}"))?;
+        .map_err(|e| bflink_i18n::trs(format!("нет ответа: {e}")))?;
     let status = response.status().as_u16();
     let text = response.body_mut().read_to_string().unwrap_or_default();
     let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
@@ -45,12 +45,12 @@ pub fn probe(base: &str, timeout: Duration) -> Result<(), String> {
         return Err(format!("HTTP {status}: {why}"));
     }
     if let Some(e) = v.get("error") {
-        return Err(e["message"].as_str().unwrap_or("ошибка сервера").into());
+        return Err(e["message"].as_str().unwrap_or(bflink_i18n::tr("ошибка сервера")).into());
     }
     if v["choices"].as_array().is_some_and(|c| !c.is_empty()) {
         Ok(())
     } else {
-        Err("в ответе нет choices".into())
+        Err(bflink_i18n::tr("в ответе нет choices").into())
     }
 }
 
@@ -88,7 +88,7 @@ impl ReadyGate {
             Ok(()) => self.confirmed = Some(pid),
             Err(e) => {
                 status.health = Health::Loading;
-                status.detail = format!("порт открыт, модель ещё не отвечает ({e})");
+                status.detail = bflink_i18n::trs(format!("порт открыт, модель ещё не отвечает ({e})"));
             }
         }
     }

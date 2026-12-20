@@ -283,35 +283,35 @@ pub fn load_subagents(project_root: &Path, include_claude: bool) -> Vec<Subagent
     let mut out = vec![
         SubagentDef {
             name: "explore".into(),
-            description: "Быстрый исследователь кода и документов (только чтение)".into(),
+            description: bflink_i18n::tr("Быстрый исследователь кода и документов (только чтение)").into(),
             system_prompt: "You are a read-only research subagent. Find exact files, symbols, and facts concisely.".into(),
             read_only: true,
             source: "builtin".into(),
         },
         SubagentDef {
             name: "reviewer".into(),
-            description: "Ревьюер кода и безопасности".into(),
+            description: bflink_i18n::tr("Ревьюер кода и безопасности").into(),
             system_prompt: "You are a strict code and security reviewer. Focus on real bugs, edge cases, and regressions.".into(),
             read_only: true,
             source: "builtin".into(),
         },
         SubagentDef {
             name: "writer".into(),
-            description: "Редактор и автор текстов/документации".into(),
+            description: bflink_i18n::tr("Редактор и автор текстов/документации").into(),
             system_prompt: "You are a skilled editor and technical writer. Produce clear, engaging, well-structured prose.".into(),
             read_only: false,
             source: "builtin".into(),
         },
         SubagentDef {
             name: "doc-editor".into(),
-            description: "Специалист по DOCX/XLSX/PDF/PPTX и таблицам".into(),
+            description: bflink_i18n::tr("Специалист по DOCX/XLSX/PDF/PPTX и таблицам").into(),
             system_prompt: "You specialize in documents, spreadsheets, PDFs, presentations, and archives.".into(),
             read_only: false,
             source: "builtin".into(),
         },
         SubagentDef {
             name: "analyst".into(),
-            description: "Аналитик данных, CSV/XLSX и отчётов".into(),
+            description: bflink_i18n::tr("Аналитик данных, CSV/XLSX и отчётов").into(),
             system_prompt: "Analyze structured data carefully, verify totals and anomalies, and summarize concisely.".into(),
             read_only: true,
             source: "builtin".into(),
@@ -434,8 +434,8 @@ impl HooksConfig {
                 None,
             );
             match out {
-                Ok(r) => logs.push(format!("Хук {event} (exit={}): {}", r.code, r.combined().trim())),
-                Err(e) => logs.push(format!("Хук {event}: ошибка {e}")),
+                Ok(r) => logs.push(bflink_i18n::trs(format!("Хук {event} (exit={}): {}", r.code, r.combined().trim()))),
+                Err(e) => logs.push(bflink_i18n::trs(format!("Хук {event}: ошибка {e}"))),
             }
         }
         logs
@@ -508,7 +508,7 @@ impl McpRegistry {
         let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
         let v: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
         let Some(map) = v["mcpServers"].as_object() else {
-            return Err("В файле нет ключа mcpServers".into());
+            return Err(bflink_i18n::tr("В файле нет ключа mcpServers").into());
         };
         let mut count = 0;
         for (name, cfg) in map {
@@ -561,7 +561,7 @@ pub fn mcp_stdio_request(
     configure_no_window(&mut cmd);
     let mut child = cmd
         .spawn()
-        .map_err(|e| format!("MCP {}: не удалось запустить {}: {e}", server.name, server.command))?;
+        .map_err(|e| bflink_i18n::trs(format!("MCP {}: не удалось запустить {}: {e}", server.name, server.command)))?;
     let res = mcp_exchange(&mut child, method, params);
     let _ = child.kill();
     let _ = child.wait();
@@ -569,8 +569,8 @@ pub fn mcp_stdio_request(
 }
 
 fn mcp_exchange(child: &mut Child, method: &str, params: Value) -> Result<Value, String> {
-    let mut stdin = child.stdin.take().ok_or("MCP stdin недоступен")?;
-    let stdout = child.stdout.take().ok_or("MCP stdout недоступен")?;
+    let mut stdin = child.stdin.take().ok_or(bflink_i18n::tr("MCP stdin недоступен"))?;
+    let stdout = child.stdout.take().ok_or(bflink_i18n::tr("MCP stdout недоступен"))?;
     let mut reader = BufReader::new(stdout);
     let init = json!({
         "jsonrpc": "2.0",
@@ -599,7 +599,7 @@ fn read_jsonrpc_id(reader: &mut BufReader<std::process::ChildStdout>, id: u64) -
         line.clear();
         let n = reader.read_line(&mut line).map_err(|e| e.to_string())?;
         if n == 0 {
-            return Err("MCP-сервер закрыл соединение".into());
+            return Err(bflink_i18n::tr("MCP-сервер закрыл соединение").into());
         }
         let Ok(v) = serde_json::from_str::<Value>(line.trim()) else {
             continue;
@@ -611,7 +611,7 @@ fn read_jsonrpc_id(reader: &mut BufReader<std::process::ChildStdout>, id: u64) -
             return Ok(v["result"].clone());
         }
     }
-    Err("MCP не ответил на запрос".into())
+    Err(bflink_i18n::tr("MCP не ответил на запрос").into())
 }
 
 pub fn mcp_list_tools(server: &McpServerConfig) -> Result<Vec<McpToolInfo>, String> {

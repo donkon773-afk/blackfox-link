@@ -165,7 +165,7 @@ impl Conn {
                 Some(d) => {
                     let now = Instant::now();
                     if now >= d || cancel() {
-                        return Err(io::Error::new(io::ErrorKind::TimedOut, "срок чтения запроса истёк"));
+                        return Err(io::Error::new(io::ErrorKind::TimedOut, bflink_i18n::tr("срок чтения запроса истёк")));
                     }
                     (d - now).min(self.poll).max(Duration::from_millis(1))
                 }
@@ -249,7 +249,7 @@ impl Conn {
     pub fn read_body(&mut self, n: usize) -> io::Result<Vec<u8>> {
         while self.buf.len() < n {
             if self.fill(&|| false)? == 0 {
-                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "обрыв тела"));
+                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, bflink_i18n::tr("обрыв тела")));
             }
         }
         Ok(self.buf.drain(..n).collect())

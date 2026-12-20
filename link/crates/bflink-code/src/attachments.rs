@@ -54,12 +54,12 @@ impl AttachmentKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            AttachmentKind::Text => "Текст/Код",
-            AttachmentKind::Image => "Изображение",
-            AttachmentKind::Document => "Документ",
-            AttachmentKind::Spreadsheet => "Таблица",
-            AttachmentKind::Archive => "Архив",
-            AttachmentKind::Binary => "Двоичный",
+            AttachmentKind::Text => bflink_i18n::tr("Текст/Код"),
+            AttachmentKind::Image => bflink_i18n::tr("Изображение"),
+            AttachmentKind::Document => bflink_i18n::tr("Документ"),
+            AttachmentKind::Spreadsheet => bflink_i18n::tr("Таблица"),
+            AttachmentKind::Archive => bflink_i18n::tr("Архив"),
+            AttachmentKind::Binary => bflink_i18n::tr("Двоичный"),
         }
     }
 }
@@ -154,16 +154,16 @@ pub struct SheetPreview {
 
 /// Копирует прикреплённый файл в папку вложений сессии и собирает метаданные.
 pub fn ingest_attachment(src: &Path, session_dir: &Path) -> Result<AttachmentRef, String> {
-    let meta = fs::metadata(src).map_err(|e| format!("Не удалось открыть файл: {e}"))?;
+    let meta = fs::metadata(src).map_err(|e| bflink_i18n::trs(format!("Не удалось открыть файл: {e}")))?;
     if !meta.is_file() {
-        return Err("Нужен обычный файл, а не папка".into());
+        return Err(bflink_i18n::tr("Нужен обычный файл, а не папка").into());
     }
     if meta.len() > MAX_ATTACHMENT_BYTES {
-        return Err(format!(
+        return Err(bflink_i18n::trs(format!(
             "Файл слишком большой ({}, лимит {})",
             fmt_bytes(meta.len()),
             fmt_bytes(MAX_ATTACHMENT_BYTES)
-        ));
+        )));
     }
     let name = src
         .file_name()
@@ -171,14 +171,14 @@ pub fn ingest_attachment(src: &Path, session_dir: &Path) -> Result<AttachmentRef
         .unwrap_or_else(|| "file".into());
     let (kind, mime) = classify(src);
     let attach_dir = session_dir.join(".bfcode_attachments");
-    fs::create_dir_all(&attach_dir).map_err(|e| format!("Не удалось создать папку вложений: {e}"))?;
+    fs::create_dir_all(&attach_dir).map_err(|e| bflink_i18n::trs(format!("Не удалось создать папку вложений: {e}")))?;
     let id = new_id("att");
     let safe_name: String = name
         .chars()
         .map(|c| if matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c })
         .collect();
     let dst = attach_dir.join(format!("{id}_{safe_name}"));
-    fs::copy(src, &dst).map_err(|e| format!("Не удалось скопировать вложение: {e}"))?;
+    fs::copy(src, &dst).map_err(|e| bflink_i18n::trs(format!("Не удалось скопировать вложение: {e}")))?;
 
     let mut width = None;
     let mut height = None;
@@ -189,30 +189,30 @@ pub fn ingest_attachment(src: &Path, session_dir: &Path) -> Result<AttachmentRef
                 height = Some(h);
                 format!("{w}×{h} px · {}", fmt_bytes(meta.len()))
             } else {
-                format!("Изображение · {}", fmt_bytes(meta.len()))
+                bflink_i18n::trs(format!("Изображение · {}", fmt_bytes(meta.len())))
             }
         }
         AttachmentKind::Archive => match list_archive(&dst) {
-            Ok(entries) => format!("{} файлов · {}", entries.len(), fmt_bytes(meta.len())),
-            Err(_) => format!("Архив · {}", fmt_bytes(meta.len())),
+            Ok(entries) => bflink_i18n::trs(format!("{} файлов · {}", entries.len(), fmt_bytes(meta.len()))),
+            Err(_) => bflink_i18n::trs(format!("Архив · {}", fmt_bytes(meta.len()))),
         },
         AttachmentKind::Spreadsheet => match read_spreadsheet_preview(&dst, None, 10) {
-            Ok(sh) => format!(
+            Ok(sh) => bflink_i18n::trs(format!(
                 "{} строк · {} · {}",
                 sh.total_rows,
-                if sh.sheets.is_empty() { "лист 1".into() } else { format!("{} лист(ов)", sh.sheets.len()) },
+                if sh.sheets.is_empty() { bflink_i18n::tr("лист 1").into() } else { bflink_i18n::trs(format!("{} лист(ов)", sh.sheets.len())) },
                 fmt_bytes(meta.len())
-            ),
-            Err(_) => format!("Таблица · {}", fmt_bytes(meta.len())),
+            )),
+            Err(_) => bflink_i18n::trs(format!("Таблица · {}", fmt_bytes(meta.len()))),
         },
         AttachmentKind::Document => match extract_document_text(&dst, 200) {
             Ok(t) => format!("{} · {}", clip_chars(t.replace('\n', " ").trim(), 80), fmt_bytes(meta.len())),
-            Err(_) => format!("Документ · {}", fmt_bytes(meta.len())),
+            Err(_) => bflink_i18n::trs(format!("Документ · {}", fmt_bytes(meta.len()))),
         },
         AttachmentKind::Text => match fs::read(&dst) {
             Ok(b) => {
                 let s = decode_text_bytes(&b);
-                format!("{} строк · {}", s.lines().count(), fmt_bytes(meta.len()))
+                bflink_i18n::trs(format!("{} строк · {}", s.lines().count(), fmt_bytes(meta.len())))
             }
             Err(_) => fmt_bytes(meta.len()),
         },
@@ -236,7 +236,7 @@ pub fn ingest_attachment(src: &Path, session_dir: &Path) -> Result<AttachmentRef
 pub fn attachment_context_text(att: &AttachmentRef, max_chars: usize) -> String {
     let path = Path::new(&att.path);
     let body = match att.kind.as_str() {
-        "image" => format!(
+        "image" => bflink_i18n::trs(format!(
             "Изображение {} ({}x{}, {}, mime={}). Путь: {}",
             att.name,
             att.width.unwrap_or(0),
@@ -244,7 +244,7 @@ pub fn attachment_context_text(att: &AttachmentRef, max_chars: usize) -> String 
             fmt_bytes(att.size_bytes),
             att.mime,
             att.path
-        ),
+        )),
         "archive" => match list_archive(path) {
             Ok(entries) => {
                 let list: Vec<String> = entries
@@ -258,45 +258,45 @@ pub fn attachment_context_text(att: &AttachmentRef, max_chars: usize) -> String 
                         }
                     })
                     .collect();
-                format!(
+                bflink_i18n::trs(format!(
                     "Архив {} ({} записей):\n{}",
                     att.name,
                     entries.len(),
                     list.join("\n")
-                )
+                ))
             }
-            Err(e) => format!("Архив {} (ошибка чтения: {e})", att.name),
+            Err(e) => bflink_i18n::trs(format!("Архив {} (ошибка чтения: {e})", att.name)),
         },
         "spreadsheet" => match read_spreadsheet_preview(path, None, 120) {
             Ok(sh) => {
-                let mut lines = vec![format!(
+                let mut lines = vec![bflink_i18n::trs(format!(
                     "Таблица {} (листы: {}; строк: {}):",
                     att.name,
                     sh.sheets.join(", "),
                     sh.total_rows
-                )];
+                ))];
                 for row in sh.rows.iter().take(120) {
                     lines.push(row.join(" | "));
                 }
                 if sh.truncated {
-                    lines.push("... (показаны первые строки)".into());
+                    lines.push(bflink_i18n::tr("... (показаны первые строки)").into());
                 }
                 lines.join("\n")
             }
-            Err(e) => format!("Таблица {} (ошибка чтения: {e})", att.name),
+            Err(e) => bflink_i18n::trs(format!("Таблица {} (ошибка чтения: {e})", att.name)),
         },
         "document" => match extract_document_text(path, max_chars) {
-            Ok(t) => format!("Документ {}:\n{t}", att.name),
-            Err(e) => format!("Документ {} (ошибка чтения: {e})", att.name),
+            Ok(t) => bflink_i18n::trs(format!("Документ {}:\n{t}", att.name)),
+            Err(e) => bflink_i18n::trs(format!("Документ {} (ошибка чтения: {e})", att.name)),
         },
         "text" => match fs::read(path) {
             Ok(b) => {
                 let text = decode_text_bytes(&b);
-                format!("Файл {}:\n{}", att.name, clip_chars(&text, max_chars))
+                bflink_i18n::trs(format!("Файл {}:\n{}", att.name, clip_chars(&text, max_chars)))
             }
-            Err(e) => format!("Файл {} (ошибка чтения: {e})", att.name),
+            Err(e) => bflink_i18n::trs(format!("Файл {} (ошибка чтения: {e})", att.name)),
         },
-        _ => format!("Двоичный файл {} ({})", att.name, fmt_bytes(att.size_bytes)),
+        _ => bflink_i18n::trs(format!("Двоичный файл {} ({})", att.name, fmt_bytes(att.size_bytes))),
     };
     clip_chars(&body, max_chars).to_string()
 }
@@ -323,7 +323,7 @@ pub fn image_dimensions(path: &Path) -> Result<(u32, u32), String> {
             }
         }
     }
-    Err("Не удалось определить размеры изображения".into())
+    Err(bflink_i18n::tr("Не удалось определить размеры изображения").into())
 }
 
 /// Декодирует изображение в RGBA с уменьшением до `max_side` для превью в `egui`.
@@ -349,9 +349,9 @@ pub fn decode_image_preview(path: &Path, max_side: u32) -> Result<DecodedImage, 
             None,
         )?;
         if !out.success() {
-            return Err(format!("Не удалось открыть изображение: {}", out.stderr.trim()));
+            return Err(bflink_i18n::trs(format!("Не удалось открыть изображение: {}", out.stderr.trim())));
         }
-        image::open(&tmp_path).map_err(|e| format!("Ошибка декодирования изображения: {e}"))?
+        image::open(&tmp_path).map_err(|e| bflink_i18n::trs(format!("Ошибка декодирования изображения: {e}")))?
     };
     let img = if max_side > 0 && (img.width() > max_side || img.height() > max_side) {
         img.resize(max_side, max_side, FilterType::Triangle)
@@ -377,7 +377,7 @@ pub fn image_to_data_uri(path: &Path, max_side: u32) -> Result<String, String> {
     let decoded = decode_image_preview(path, max_side.max(1024))?;
     let mut buf = Cursor::new(Vec::new());
     let img = image::RgbaImage::from_raw(decoded.width, decoded.height, decoded.rgba)
-        .ok_or_else(|| "Ошибка буфера изображения".to_string())?;
+        .ok_or_else(|| bflink_i18n::tr("Ошибка буфера изображения").to_string())?;
     image::DynamicImage::ImageRgba8(img)
         .write_to(&mut buf, image::ImageFormat::Png)
         .map_err(|e| e.to_string())?;
@@ -386,7 +386,7 @@ pub fn image_to_data_uri(path: &Path, max_side: u32) -> Result<String, String> {
 
 /// Базовые правки изображения (ресайз, поворот, отражение, ч/б, конвертация формата).
 pub fn edit_image(src: &Path, dst: &Path, ops: &Value) -> Result<String, String> {
-    let mut img = image::open(src).map_err(|e| format!("Не удалось открыть изображение: {e}"))?;
+    let mut img = image::open(src).map_err(|e| bflink_i18n::trs(format!("Не удалось открыть изображение: {e}")))?;
     if let (Some(w), Some(h)) = (ops["width"].as_u64(), ops["height"].as_u64()) {
         if w > 0 && h > 0 && w <= 8192 && h <= 8192 {
             img = img.resize_exact(w as u32, h as u32, FilterType::Lanczos3);
@@ -416,13 +416,13 @@ pub fn edit_image(src: &Path, dst: &Path, ops: &Value) -> Result<String, String>
     if let Some(parent) = dst.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    img.save(dst).map_err(|e| format!("Не удалось сохранить изображение: {e}"))?;
-    Ok(format!(
+    img.save(dst).map_err(|e| bflink_i18n::trs(format!("Не удалось сохранить изображение: {e}")))?;
+    Ok(bflink_i18n::trs(format!(
         "Сохранено изображение {} ({}×{})",
         dst.display(),
         img.width(),
         img.height()
-    ))
+    )))
 }
 
 /// Читает изображение из буфера обмена Windows в PNG-файл через PowerShell/Pillow.
@@ -456,7 +456,7 @@ else:
         None,
     )?;
     if !out.success() {
-        return Err(format!("Буфер обмена: {}", out.stderr.trim()));
+        return Err(bflink_i18n::trs(format!("Буфер обмена: {}", out.stderr.trim())));
     }
     Ok(out.stdout.trim().starts_with("OK:"))
 }
@@ -513,7 +513,7 @@ pub fn write_document(path: &Path, title: &str, content: &str) -> Result<String,
     match ext.as_str() {
         "txt" | "md" | "markdown" | "html" | "htm" => {
             fs::write(path, content.as_bytes()).map_err(|e| e.to_string())?;
-            Ok(format!("Записан документ {}", path.display()))
+            Ok(bflink_i18n::trs(format!("Записан документ {}", path.display())))
         }
         "docx" | "pptx" | "pdf" => {
             let payload = json!({
@@ -524,7 +524,7 @@ pub fn write_document(path: &Path, title: &str, content: &str) -> Result<String,
             let out = run_doc_bridge("doc_write", &payload)?;
             Ok(out)
         }
-        _ => Err("Поддерживаемые форматы документов: .md, .txt, .html, .docx, .pptx, .pdf".into()),
+        _ => Err(bflink_i18n::tr("Поддерживаемые форматы документов: .md, .txt, .html, .docx, .pptx, .pdf").into()),
     }
 }
 
@@ -547,8 +547,8 @@ pub fn read_spreadsheet_preview(
         let total = all_rows.len();
         let truncated = total > max_rows;
         return Ok(SheetPreview {
-            sheets: vec!["Лист1".into()],
-            active_sheet: "Лист1".into(),
+            sheets: vec![bflink_i18n::tr("Лист1").into()],
+            active_sheet: bflink_i18n::tr("Лист1").into(),
             rows: all_rows.into_iter().take(max_rows).collect(),
             total_rows: total,
             truncated,
@@ -603,7 +603,7 @@ pub fn read_spreadsheet_preview(
             truncated: false,
         });
     }
-    Err(format!("Неподдерживаемый формат таблицы: .{ext}"))
+    Err(bflink_i18n::trs(format!("Неподдерживаемый формат таблицы: .{ext}")))
 }
 
 /// Записывает таблицу (`.csv`, `.tsv` или `.xlsx` через `openpyxl`).
@@ -639,7 +639,7 @@ pub fn write_spreadsheet(
                 out.push('\n');
             }
             fs::write(path, out.as_bytes()).map_err(|e| e.to_string())?;
-            Ok(format!("Записана таблица {} ({} строк)", path.display(), rows.len()))
+            Ok(bflink_i18n::trs(format!("Записана таблица {} ({} строк)", path.display(), rows.len())))
         }
         "xlsx" => {
             let payload = json!({
@@ -649,7 +649,7 @@ pub fn write_spreadsheet(
             });
             run_doc_bridge("sheet_write", &payload)
         }
-        _ => Err("Поддерживаемые форматы таблиц: .csv, .tsv, .xlsx".into()),
+        _ => Err(bflink_i18n::tr("Поддерживаемые форматы таблиц: .csv, .tsv, .xlsx").into()),
     }
 }
 
@@ -663,7 +663,7 @@ pub fn list_archive(path: &Path) -> Result<Vec<ArchiveEntry>, String> {
     let lower = path.to_string_lossy().to_ascii_lowercase();
     if ext == "zip" || ext == "docx" || ext == "xlsx" || ext == "pptx" || ext == "odt" || ext == "epub" {
         let f = File::open(path).map_err(|e| e.to_string())?;
-        let mut zip = ZipArchive::new(f).map_err(|e| format!("Некорректный ZIP: {e}"))?;
+        let mut zip = ZipArchive::new(f).map_err(|e| bflink_i18n::trs(format!("Некорректный ZIP: {e}")))?;
         let mut out = Vec::new();
         for i in 0..zip.len().min(MAX_ARCHIVE_FILES) {
             if let Ok(entry) = zip.by_index(i) {
@@ -703,7 +703,7 @@ pub fn list_archive(path: &Path) -> Result<Vec<ArchiveEntry>, String> {
             })
             .collect());
     }
-    Err(format!("Формат архива не поддерживается: {}", path.display()))
+    Err(bflink_i18n::trs(format!("Формат архива не поддерживается: {}", path.display())))
 }
 
 /// Проверяет, что имя внутри архива не выходит за пределы папки (защита от zip-slip).
@@ -733,15 +733,15 @@ pub fn extract_archive(path: &Path, dst_dir: &Path) -> Result<usize, String> {
     fs::create_dir_all(dst_dir).map_err(|e| e.to_string())?;
     if ext == "zip" {
         let f = File::open(path).map_err(|e| e.to_string())?;
-        let mut zip = ZipArchive::new(f).map_err(|e| format!("Некорректный ZIP: {e}"))?;
+        let mut zip = ZipArchive::new(f).map_err(|e| bflink_i18n::trs(format!("Некорректный ZIP: {e}")))?;
         if zip.len() > MAX_ARCHIVE_FILES {
-            return Err(format!("В архиве больше {MAX_ARCHIVE_FILES} файлов"));
+            return Err(bflink_i18n::trs(format!("В архиве больше {MAX_ARCHIVE_FILES} файлов")));
         }
         let mut count = 0usize;
         let mut total_bytes = 0u64;
         for i in 0..zip.len() {
             let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
-            let name = entry.name().map_err(|e| format!("Некорректное имя в архиве: {e}"))?.into_owned();
+            let name = entry.name().map_err(|e| bflink_i18n::trs(format!("Некорректное имя в архиве: {e}")))?.into_owned();
             if entry.is_dir() {
                 if let Some(rel) = safe_archive_rel(&name) {
                     let _ = fs::create_dir_all(dst_dir.join(rel));
@@ -749,7 +749,7 @@ pub fn extract_archive(path: &Path, dst_dir: &Path) -> Result<usize, String> {
                 continue;
             }
             let Some(rel) = safe_archive_rel(&name) else {
-                return Err(format!("Опасный путь в архиве: {name}"));
+                return Err(bflink_i18n::trs(format!("Опасный путь в архиве: {name}")));
             };
             let target = dst_dir.join(rel);
             if let Some(parent) = target.parent() {
@@ -760,7 +760,7 @@ pub fn extract_archive(path: &Path, dst_dir: &Path) -> Result<usize, String> {
             let n = std::io::copy(&mut limited, &mut out).map_err(|e| e.to_string())?;
             total_bytes = total_bytes.saturating_add(n);
             if total_bytes > MAX_ARCHIVE_EXTRACT_BYTES {
-                return Err("Превышен лимит размера распаковки (128 МиБ)".into());
+                return Err(bflink_i18n::tr("Превышен лимит размера распаковки (128 МиБ)").into());
             }
             count += 1;
         }
@@ -771,7 +771,7 @@ pub fn extract_archive(path: &Path, dst_dir: &Path) -> Result<usize, String> {
         // Сначала проверяем все пути против zip-slip.
         for e in list_archive(path)? {
             if !e.is_dir && safe_archive_rel(&e.name).is_none() {
-                return Err(format!("Опасный путь в архиве: {}", e.name));
+                return Err(bflink_i18n::trs(format!("Опасный путь в архиве: {}", e.name)));
             }
         }
         let out = run_cmd(
@@ -792,7 +792,7 @@ pub fn extract_archive(path: &Path, dst_dir: &Path) -> Result<usize, String> {
         }
         return Ok(list_archive(path)?.len());
     }
-    Err("Поддерживается распаковка ZIP и TAR/TAR.GZ".into())
+    Err(bflink_i18n::tr("Поддерживается распаковка ZIP и TAR/TAR.GZ").into())
 }
 
 /// Создаёт ZIP-архив из списка файлов/папок относительно `base`.
@@ -819,7 +819,7 @@ fn add_path_to_zip(
     count: &mut usize,
 ) -> Result<(), String> {
     if *count >= MAX_ARCHIVE_FILES {
-        return Err(format!("Лимит архива: {MAX_ARCHIVE_FILES} файлов"));
+        return Err(bflink_i18n::trs(format!("Лимит архива: {MAX_ARCHIVE_FILES} файлов")));
     }
     let meta = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
     if meta.file_type().is_symlink() {
@@ -847,7 +847,7 @@ fn add_path_to_zip(
 
 fn extract_zip_xml_text(path: &Path, members: &[&str], max_chars: usize) -> Result<String, String> {
     let f = File::open(path).map_err(|e| e.to_string())?;
-    let mut zip = ZipArchive::new(f).map_err(|e| format!("Некорректный Office ZIP: {e}"))?;
+    let mut zip = ZipArchive::new(f).map_err(|e| bflink_i18n::trs(format!("Некорректный Office ZIP: {e}")))?;
     let mut out = String::new();
     for m in members {
         if let Ok(mut entry) = zip.by_name(m) {
@@ -862,7 +862,7 @@ fn extract_zip_xml_text(path: &Path, members: &[&str], max_chars: usize) -> Resu
 
 fn extract_pptx_xml_text(path: &Path, max_chars: usize) -> Result<String, String> {
     let f = File::open(path).map_err(|e| e.to_string())?;
-    let mut zip = ZipArchive::new(f).map_err(|e| format!("Некорректный PPTX: {e}"))?;
+    let mut zip = ZipArchive::new(f).map_err(|e| bflink_i18n::trs(format!("Некорректный PPTX: {e}")))?;
     let mut slide_names: Vec<String> = Vec::new();
     for i in 0..zip.len() {
         if let Ok(entry) = zip.by_index(i) {
@@ -880,7 +880,7 @@ fn extract_pptx_xml_text(path: &Path, max_chars: usize) -> Result<String, String
         if let Ok(mut entry) = zip.by_name(name) {
             let mut xml = String::new();
             let _ = (&mut entry).take(1024 * 1024).read_to_string(&mut xml);
-            out.push_str(&format!("--- Слайд {} ---\n{}\n", idx + 1, strip_xml_tags(&xml)));
+            out.push_str(&bflink_i18n::trs(format!("--- Слайд {} ---\n{}\n", idx + 1, strip_xml_tags(&xml))));
         }
     }
     Ok(clip_chars(out.trim(), max_chars).to_string())

@@ -94,7 +94,7 @@ pub fn code(ui: &mut Ui, text: &str) {
 }
 
 pub fn gb(bytes: u64) -> String {
-    format!("{:.1} ГБ", bytes as f64 / (1u64 << 30) as f64)
+    bflink_i18n::trs(format!("{:.1} ГБ", bytes as f64 / (1u64 << 30) as f64))
 }
 
 /// Какое окно справки открыто: `(заголовок, текст)`. Одно на всё приложение.
@@ -116,7 +116,7 @@ pub fn help(ui: &mut Ui, title: &str, text: &str) -> egui::Response {
         .min_size(egui::vec2(18.0, 18.0));
     let response = ui
         .add(button)
-        .on_hover_text("Что это? Нажмите для объяснения");
+        .on_hover_text(bflink_i18n::tr("Что это? Нажмите для объяснения"));
     if response.clicked() {
         open_help(ui.ctx(), title, text);
     }
@@ -147,7 +147,7 @@ pub fn help_window(ctx: &egui::Context) {
             ui.set_max_width(440.0);
             ui.add(egui::Label::new(RichText::new(&text).size(14.5).color(theme::TEXT)).wrap());
             ui.add_space(8.0);
-            if ui.button("Понятно").clicked() {
+            if ui.button(bflink_i18n::tr("Понятно")).clicked() {
                 close = true;
             }
         });

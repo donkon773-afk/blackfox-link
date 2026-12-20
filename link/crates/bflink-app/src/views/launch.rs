@@ -139,7 +139,7 @@ pub fn tune_downloaded(app: &mut App, path: &std::path::Path) {
         .find(|r| r.path == path)
         .and_then(|r| r.facts.clone())
     else {
-        app.log("Автоподбор: заголовок модели не читается.");
+        app.log(bflink_i18n::tr("Автоподбор: заголовок модели не читается."));
         return;
     };
     let hw = hardware(app);
@@ -154,10 +154,10 @@ pub fn tune_downloaded(app: &mut App, path: &std::path::Path) {
             store_auto(app, &model, &t);
         }
     }
-    app.log(format!(
+    app.log(bflink_i18n::trs(format!(
         "Автоподбор для {}: параметры сохранены как набор «Автоподбор» (вкладка «Запуск»).",
         file_name(&model)
-    ));
+    )));
     app.save();
 }
 
@@ -178,7 +178,7 @@ fn tune_current(app: &mut App, apply: bool) {
         let (l, pc) = (&mut app.cfg.launch, &mut app.cfg.pc);
         t.apply(l, pc);
         store_auto(app, &model, &t);
-        app.log(format!("Автоподбор для {} применён.", file_name(&model)));
+        app.log(bflink_i18n::trs(format!("Автоподбор для {} применён.", file_name(&model))));
         app.save();
     }
     app.launch.last_tuning = Some((model, t));
@@ -203,7 +203,7 @@ fn apply_preset(app: &mut App, p: &Preset) {
     }
     let (l, pc) = (&mut app.cfg.launch, &mut app.cfg.pc);
     params::apply(l, pc, &p.values);
-    app.log(format!("Применён набор «{}».", p.name));
+    app.log(bflink_i18n::trs(format!("Применён набор «{}».", p.name)));
     app.save();
 }
 
@@ -220,23 +220,23 @@ fn engine_card(app: &mut App, ui: &mut Ui) -> bool {
     let mut changed = false;
     let models = local_models(app);
     card(ui, |ui| {
-        section(ui, "Модель и движок");
+        section(ui, bflink_i18n::tr("Модель и движок"));
         egui::Grid::new("engine-pick")
             .num_columns(2)
             .spacing([16.0, 8.0])
             .min_col_width(320.0)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Движок");
+                    ui.label(bflink_i18n::tr("Движок"));
                     help(
                         ui,
-                        "Движок",
-                        "Программа, которая считает модель. llama.cpp — проверенный движок: \
+                        bflink_i18n::tr("Движок"),
+                        bflink_i18n::tr("Программа, которая считает модель. llama.cpp — проверенный движок: \
                          понимает почти любые модели GGUF и раскладывает модель по нескольким \
                          машинам. ik_llama.cpp — его форк с быстрыми квантами и MoE на \
                          процессоре. RustingStrata и QuestWend — для свежих Qwen3/3.5, \
                          ExLlamaV3 — для моделей EXL3 на видеокарте NVIDIA. bfmoe — наш \
-                         собственный движок. Ollama и LM Studio запускаются своими программами.",
+                         собственный движок. Ollama и LM Studio запускаются своими программами."),
                     );
                 });
                 let found: Vec<bool> = runtimes::ALL
@@ -245,7 +245,7 @@ fn engine_card(app: &mut App, ui: &mut Ui) -> bool {
                     .collect();
                 let l = &mut app.cfg.launch;
                 let list: Vec<(&str, &str, bool)> =
-                    [(LLAMA, "llama.cpp", true), (BFMOE, "bfmoe (свой)", true)]
+                    [(LLAMA, "llama.cpp", true), (BFMOE, bflink_i18n::tr("bfmoe (свой)"), true)]
                         .into_iter()
                         .chain(
                             runtimes::ALL
@@ -266,12 +266,12 @@ fn engine_card(app: &mut App, ui: &mut Ui) -> bool {
                             let text = if *ok {
                                 RichText::new(*label).color(theme::TEXT)
                             } else {
-                                RichText::new(format!("{label} — не найден")).color(theme::TEXT3)
+                                RichText::new(bflink_i18n::trs(format!("{label} — не найден"))).color(theme::TEXT3)
                             };
                             let mut r = ui.selectable_label(l.engine == *value, text);
                             if !ok {
                                 r = r.on_hover_text(
-                                    "Программа движка не найдена — укажите её на вкладке «Движки».",
+                                    bflink_i18n::tr("Программа движка не найдена — укажите её на вкладке «Движки»."),
                                 );
                             }
                             if r.clicked() {
@@ -283,28 +283,28 @@ fn engine_card(app: &mut App, ui: &mut Ui) -> bool {
                 ui.end_row();
 
                 ui.horizontal(|ui| {
-                    ui.label("Модель");
+                    ui.label(bflink_i18n::tr("Модель"));
                     help(
                         ui,
-                        "Модель",
-                        "Файл нейросети в формате GGUF. В списке — модели из папок вкладки \
+                        bflink_i18n::tr("Модель"),
+                        bflink_i18n::tr("Файл нейросети в формате GGUF. В списке — модели из папок вкладки \
                          «Модели». Серым помечены модели, которые выбранный движок не откроет. \
                          Скачать новые можно на вкладке «Модели» с Hugging Face: после загрузки \
-                         параметры для них подберутся автоматически.",
+                         параметры для них подберутся автоматически."),
                     );
                 });
                 let engine = app.cfg.launch.engine.clone();
                 if engine == EXL3 {
                     muted(
                         ui,
-                        "у ExLlamaV3 модель — папка EXL3, её путь ниже в «Основном»",
+                        bflink_i18n::tr("у ExLlamaV3 модель — папка EXL3, её путь ниже в «Основном»"),
                     );
                     ui.end_row();
                     return;
                 }
                 let current = &mut app.cfg.launch.model;
                 let shown = if current.is_empty() {
-                    "не выбрана".to_string()
+                    bflink_i18n::tr("не выбрана").to_string()
                 } else {
                     file_name(current)
                 };
@@ -321,7 +321,7 @@ fn engine_card(app: &mut App, ui: &mut Ui) -> bool {
                             });
                             let mut r = ui.selectable_label(*current == m.path, text);
                             if !ok {
-                                r = r.on_hover_text("Этот движок модель не откроет.");
+                                r = r.on_hover_text(bflink_i18n::tr("Этот движок модель не откроет."));
                             }
                             if r.clicked() {
                                 *current = m.path.clone();
@@ -334,9 +334,9 @@ fn engine_card(app: &mut App, ui: &mut Ui) -> bool {
         if app.cfg.launch.engine == BFMOE {
             muted(
                 ui,
-                "bfmoe — наш собственный движок: только этот ПК (видеокарта NVIDIA или \
+                bflink_i18n::tr("bfmoe — наш собственный движок: только этот ПК (видеокарта NVIDIA или \
                  процессор), модели Qwen и gpt-oss. В режиме «авто» при нехватке видеопамяти \
-                 считает процессор.",
+                 считает процессор."),
             );
         } else if let Some(r) = runtimes::get(&app.cfg.launch.engine) {
             muted(ui, r.about);
@@ -366,19 +366,19 @@ fn presets_card(app: &mut App, ui: &mut Ui) {
     let mut remove = None;
     card(ui, |ui| {
         ui.horizontal(|ui| {
-            section(ui, "Готовые наборы");
+            section(ui, bflink_i18n::tr("Готовые наборы"));
             help(
                 ui,
-                "Готовые наборы",
-                "Набор — сразу несколько настроенных параметров под задачу или модель. Показаны \
+                bflink_i18n::tr("Готовые наборы"),
+                bflink_i18n::tr("Набор — сразу несколько настроенных параметров под задачу или модель. Показаны \
                  только наборы выбранного движка и только для моделей, которые есть на этом ПК \
                  и открываются этим движком. «Применить» меняет лишь параметры набора (и при \
                  необходимости выбирает его модель), остальное остаётся как было. Потом любой \
-                 параметр можно поправить вручную и сохранить как свой набор.",
+                 параметр можно поправить вручную и сохранить как свой набор."),
             );
         });
         if all.is_empty() {
-            muted(ui, "Для этого движка и моделей на диске наборов нет.");
+            muted(ui, bflink_i18n::tr("Для этого движка и моделей на диске наборов нет."));
         }
         egui::Grid::new("presets")
             .num_columns(4)
@@ -394,18 +394,18 @@ fn presets_card(app: &mut App, ui: &mut Ui) {
                         ui.add(egui::Label::new(text).truncate());
                     });
                     let kind = match (builtin, p.auto) {
-                        (true, _) => "встроенный",
-                        (false, true) => "автоподбор",
-                        (false, false) => "свой",
+                        (true, _) => bflink_i18n::tr("встроенный"),
+                        (false, true) => bflink_i18n::tr("автоподбор"),
+                        (false, false) => bflink_i18n::tr("свой"),
                     };
                     ui.horizontal(|ui| {
                         help(ui, &p.name, &preset_text(p, &models));
                         muted(ui, kind);
                     });
-                    if ui.button("Применить").clicked() {
+                    if ui.button(bflink_i18n::tr("Применить")).clicked() {
                         apply = Some(p.clone());
                     }
-                    if !builtin && ui.small_button("Удалить").clicked() {
+                    if !builtin && ui.small_button(bflink_i18n::tr("Удалить")).clicked() {
                         remove = Some(i);
                     } else if *builtin {
                         ui.label("");
@@ -417,24 +417,24 @@ fn presets_card(app: &mut App, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut app.launch.preset_name)
-                    .hint_text("имя своего набора")
+                    .hint_text(bflink_i18n::tr("имя своего набора"))
                     .desired_width(220.0),
             );
-            ui.checkbox(&mut app.launch.preset_for_model, "только для этой модели");
+            ui.checkbox(&mut app.launch.preset_for_model, bflink_i18n::tr("только для этой модели"));
             let name = app.launch.preset_name.trim().to_string();
             if ui
-                .add_enabled(!name.is_empty(), egui::Button::new("Сохранить текущие"))
+                .add_enabled(!name.is_empty(), egui::Button::new(bflink_i18n::tr("Сохранить текущие")))
                 .clicked()
             {
                 save_own(app, &name, &engine);
             }
             help(
                 ui,
-                "Свой набор",
-                "Запоминает текущие значения всех параметров выбранного движка под вашим \
+                bflink_i18n::tr("Свой набор"),
+                bflink_i18n::tr("Запоминает текущие значения всех параметров выбранного движка под вашим \
                  именем, чтобы вернуть их одной кнопкой. С галочкой «только для этой модели» \
                  набор показан, пока модель есть на диске, и при применении выбирает её. Набор \
-                 с тем же именем заменяется.",
+                 с тем же именем заменяется."),
             );
         });
     });
@@ -465,11 +465,11 @@ fn save_own(app: &mut App, name: &str, engine: &str) {
         model,
         family: String::new(),
         values: params::snapshot(&app.cfg.launch, &app.cfg.pc, engine),
-        note: "Свой набор: значения параметров на момент сохранения.".into(),
+        note: bflink_i18n::tr("Свой набор: значения параметров на момент сохранения.").into(),
         auto: false,
     });
     app.launch.preset_name.clear();
-    app.log(format!("Набор «{name}» сохранён."));
+    app.log(bflink_i18n::trs(format!("Набор «{name}» сохранён.")));
     app.save();
 }
 
@@ -477,7 +477,7 @@ fn save_own(app: &mut App, name: &str, engine: &str) {
 fn preset_text(p: &Preset, models: &[LocalModel]) -> String {
     let mut out = p.note.clone();
     if let Some(m) = presets::target(p, models) {
-        out.push_str(&format!("\n\nМодель: {}", file_name(&m.path)));
+        out.push_str(&bflink_i18n::trs(format!("\n\nМодель: {}", file_name(&m.path))));
     }
     let values: Vec<String> = p
         .values
@@ -485,11 +485,11 @@ fn preset_text(p: &Preset, models: &[LocalModel]) -> String {
         .filter_map(|(id, v)| {
             let param = params::find(id)?;
             let val = Val::from_json(v, param.kind)?;
-            Some(format!("• {}: {}", param.label, shown(param, &val)))
+            Some(format!("• {}: {}", bflink_i18n::tr(param.label), shown(param, &val)))
         })
         .collect();
     if !values.is_empty() {
-        out.push_str("\n\nЧто меняет:\n");
+        out.push_str(bflink_i18n::tr("\n\nЧто меняет:\n"));
         out.push_str(&values.join("\n"));
     }
     out
@@ -498,14 +498,14 @@ fn preset_text(p: &Preset, models: &[LocalModel]) -> String {
 /// Значение для человека: у списков — подпись, у флажков — да/нет.
 fn shown(p: &Param, v: &Val) -> String {
     match p.kind {
-        Kind::Bool => if v.as_bool() { "да" } else { "нет" }.into(),
+        Kind::Bool => if v.as_bool() { bflink_i18n::tr("да") } else { bflink_i18n::tr("нет") }.into(),
         Kind::Choice(list) => {
             let t = v.as_text();
             list.iter()
                 .find(|(value, _)| *value == t)
-                .map_or(t, |(_, label)| label.to_string())
+                .map_or(t, |(_, label)| bflink_i18n::tr(label).to_string())
         }
-        Kind::Text(_) if v.as_text().is_empty() => "не задано".into(),
+        Kind::Text(_) if v.as_text().is_empty() => bflink_i18n::tr("не задано").into(),
         _ => v.as_text(),
     }
 }
@@ -522,44 +522,44 @@ fn tune_card(app: &mut App, ui: &mut Ui) {
     let mut run = false;
     card(ui, |ui| {
         ui.horizontal(|ui| {
-            section(ui, "Автоподбор");
+            section(ui, bflink_i18n::tr("Автоподбор"));
             help(
                 ui,
-                "Подобрать автоматически",
-                "Программа читает из файла модели её размер, число слоёв и экспертов MoE, \
+                bflink_i18n::tr("Подобрать автоматически"),
+                bflink_i18n::tr("Программа читает из файла модели её размер, число слоёв и экспертов MoE, \
                  размер кэша на один токен, смотрит, сколько сейчас свободно видеопамяти, \
                  оперативной памяти и ядер процессора, и вычисляет контекст, сколько слоёв или \
                  экспертов положить на видеокарту, потоки, сжатие кэша и рекомендуемую \
                  температуру. Результат сразу применяется и запоминается как набор \
                  «Автоподбор» этой модели; для только что скачанных моделей подбор делается \
                  сам. Если видеопамять занята игрой или другой моделью, закройте их и \
-                 подберите заново.",
+                 подберите заново."),
             );
-            if primary(ui, has_facts, "Подобрать автоматически").clicked() {
+            if primary(ui, has_facts, bflink_i18n::tr("Подобрать автоматически")).clicked() {
                 run = true;
             }
         });
         if !has_facts {
-            muted(ui, "Выберите модель, заголовок которой читается.");
+            muted(ui, bflink_i18n::tr("Выберите модель, заголовок которой читается."));
         }
         let hw = hardware(app);
         muted(
             ui,
-            format!(
+            bflink_i18n::trs(format!(
                 "Этот ПК: видеокарта {} (свободно {}), ОЗУ {:.0} ГБ, ядер {} / потоков {}.",
                 if hw.vram_total_mb == 0 {
-                    "не найдена".to_string()
+                    bflink_i18n::tr("не найдена").to_string()
                 } else {
-                    format!("{:.1} ГБ", hw.vram_total_mb as f64 / 1024.0)
+                    bflink_i18n::trs(format!("{:.1} ГБ", hw.vram_total_mb as f64 / 1024.0))
                 },
-                hw.vram_free_mb.map_or("?".to_string(), |mb| format!(
+                hw.vram_free_mb.map_or("?".to_string(), |mb| bflink_i18n::trs(format!(
                     "{:.1} ГБ",
                     mb as f64 / 1024.0
-                )),
+                ))),
                 hw.ram_total_gb,
                 hw.cores(),
                 hw.cpu_threads
-            ),
+            )),
         );
         if let Some((m, t)) = &app.launch.last_tuning {
             if *m == model && t.engine == app.cfg.launch.engine {
@@ -599,7 +599,7 @@ fn control(ui: &mut Ui, p: &Param, v: &mut Val) -> bool {
         (Kind::Choice(list), Val::Text(t)) if list.len() <= 4 => {
             let mut changed = false;
             for (value, label) in list {
-                if ui.selectable_label(t == value, *label).clicked() {
+                if ui.selectable_label(t == value, bflink_i18n::tr(label)).clicked() {
                     *t = value.to_string();
                     changed = true;
                 }
@@ -611,13 +611,13 @@ fn control(ui: &mut Ui, p: &Param, v: &mut Val) -> bool {
             let label = list
                 .iter()
                 .find(|(value, _)| value == t)
-                .map_or(t.clone(), |(_, l)| l.to_string());
+                .map_or(t.clone(), |(_, l)| bflink_i18n::tr(l).to_string());
             egui::ComboBox::from_id_salt(p.id)
                 .selected_text(label)
                 .width(200.0)
                 .show_ui(ui, |ui| {
                     for (value, l) in list {
-                        if ui.selectable_label(t == value, *l).clicked() {
+                        if ui.selectable_label(t == value, bflink_i18n::tr(l)).clicked() {
                             *t = value.to_string();
                             changed = true;
                         }
@@ -628,7 +628,7 @@ fn control(ui: &mut Ui, p: &Param, v: &mut Val) -> bool {
         (Kind::Text(hint), Val::Text(t)) => ui
             .add(
                 egui::TextEdit::singleline(t)
-                    .hint_text(hint)
+                    .hint_text(bflink_i18n::tr(hint))
                     .desired_width(320.0),
             )
             .changed(),
@@ -641,8 +641,8 @@ fn param_row(app: &mut App, ui: &mut Ui, p: &Param) -> bool {
     let engine = app.cfg.launch.engine.clone();
     let ok = !runtimes::llama_like(&engine) || supported(p, app.llama_flags.as_ref());
     ui.horizontal(|ui| {
-        ui.label(RichText::new(p.label).color(if ok { theme::TEXT } else { theme::TEXT3 }));
-        help(ui, p.label, p.help);
+        ui.label(RichText::new(bflink_i18n::tr(p.label)).color(if ok { theme::TEXT } else { theme::TEXT3 }));
+        help(ui, bflink_i18n::tr(p.label), bflink_i18n::tr(p.help));
     });
     let mut v = params::get(&app.cfg.launch, &app.cfg.pc, p.id);
     let default = p.default.val();
@@ -654,24 +654,24 @@ fn param_row(app: &mut App, ui: &mut Ui, p: &Param) -> bool {
         if ok
             && v != default
             && ui
-                .small_button("сброс")
-                .on_hover_text(format!("Вернуть по умолчанию: {}", shown(p, &default)))
+                .small_button(bflink_i18n::tr("сброс"))
+                .on_hover_text(bflink_i18n::trs(format!("Вернуть по умолчанию: {}", shown(p, &default))))
                 .clicked()
         {
             v = default.clone();
             changed = true;
         }
         if !ok {
-            ui.colored_label(theme::WARN, "нет в этой сборке llama.cpp")
-                .on_hover_text(format!(
+            ui.colored_label(theme::WARN, bflink_i18n::tr("нет в этой сборке llama.cpp"))
+                .on_hover_text(bflink_i18n::trs(format!(
                     "Найденный llama-server не знает ключ {}.",
                     p.emit.flag().unwrap_or("")
-                ));
+                )));
         }
         if p.id == "ctx" && engine == BFMOE && app.cfg.launch.bfmoe_device != "cpu" {
             muted(
                 ui,
-                format!("на видеокарте не больше {}", bfmoe::GPU_CTX_LIMIT),
+                bflink_i18n::trs(format!("на видеокарте не больше {}", bfmoe::GPU_CTX_LIMIT)),
             );
         }
     });
@@ -707,22 +707,22 @@ fn params_card(app: &mut App, ui: &mut Ui) -> bool {
                 LLAMA => "llama.cpp",
                 other => runtimes::get(other).map_or(other, |r| r.title),
             };
-            section(ui, &format!("Параметры {name}"));
+            section(ui, &bflink_i18n::trs(format!("Параметры {name}")));
             help(
                 ui,
-                "Параметры",
-                "Все настройки выбранного движка по группам, у каждой — «?» с объяснением. \
+                bflink_i18n::tr("Параметры"),
+                bflink_i18n::tr("Все настройки выбранного движка по группам, у каждой — «?» с объяснением. \
                  «Основное» и «Память и видеокарта» нужны чаще всего; остальные группы \
                  свёрнуты — откройте их для тонкой настройки. Кнопка «сброс» возвращает значение по \
                  умолчанию. Параметры, которые сейчас не действуют (например, число слоёв в \
-                 режиме «авто»), скрыты.",
+                 режиме «авто»), скрыты."),
             );
         });
         if runtimes::llama_like(&engine) && app.llama_flags.is_none() {
             muted(
                 ui,
-                "Сборка llama-server не проверена (файла нет или он ещё читается) — ключи не \
-                 сверяются.",
+                bflink_i18n::tr("Сборка llama-server не проверена (файла нет или он ещё читается) — ключи не \
+                 сверяются."),
             );
         }
         for group in Group::ALL {
@@ -744,8 +744,8 @@ fn params_card(app: &mut App, ui: &mut Ui) -> bool {
                         if list.is_empty() {
                             muted(
                                 ui,
-                                "Пока пусто: параметры работы bfmoe на нескольких машинах \
-                                 появятся здесь, когда движок их получит.",
+                                bflink_i18n::tr("Пока пусто: параметры работы bfmoe на нескольких машинах \
+                                 появятся здесь, когда движок их получит."),
                             );
                         } else {
                             changed |= group_grid(app, ui, group, &list);
@@ -763,8 +763,8 @@ fn params_card(app: &mut App, ui: &mut Ui) -> bool {
 pub fn show(app: &mut App, ui: &mut Ui) {
     title(
         ui,
-        "Запуск",
-        "Модель, движок и все его настройки. У каждого параметра есть «?» с объяснением.",
+        bflink_i18n::tr("Запуск"),
+        bflink_i18n::tr("Модель, движок и все его настройки. У каждого параметра есть «?» с объяснением."),
     );
     let named = nodes(app);
     let list: Vec<RpcNode> = named.iter().map(|(_, n)| n.clone()).collect();
@@ -787,9 +787,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let own_split = params::get(l, &app.cfg.pc, "tensor_split").as_text();
     if rpc && l.use_rpc && l.mode == "manual" && !list.is_empty() && own_split.trim().is_empty() {
         card(ui, |ui| {
-            section(ui, "Доли модели (-ts)");
+            section(ui, bflink_i18n::tr("Доли модели (-ts)"));
             let shares = tensor_split(l.split_pc_percent, &list);
-            let names = std::iter::once("Этот ПК").chain(named.iter().map(|(n, _)| n.as_str()));
+            let names = std::iter::once(bflink_i18n::tr("Этот ПК")).chain(named.iter().map(|(n, _)| n.as_str()));
             for (name, share) in names.zip(shares) {
                 ui.horizontal(|ui| {
                     cell(ui, 220.0, |ui| {
@@ -807,20 +807,20 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
             muted(
                 ui,
-                "Остаток после доли ПК делится пропорционально свободной видеопамяти машин.",
+                bflink_i18n::tr("Остаток после доли ПК делится пропорционально свободной видеопамяти машин."),
             );
         });
     }
 
     card(ui, |ui| {
         ui.horizontal(|ui| {
-            section(ui, "Команда");
+            section(ui, bflink_i18n::tr("Команда"));
             help(
                 ui,
-                "Команда",
-                "Так программа запустит движок с текущими настройками. Её можно скопировать и \
+                bflink_i18n::tr("Команда"),
+                bflink_i18n::tr("Так программа запустит движок с текущими настройками. Её можно скопировать и \
                  выполнить вручную в терминале. Параметры, равные умолчаниям самого движка, в \
-                 команду не попадают — движок и так возьмёт эти значения.",
+                 команду не попадают — движок и так возьмёт эти значения."),
             );
         });
         let key = format!("{:?}", (l, &app.cfg.pc, &list, app.llama_flags.is_some()));
@@ -842,7 +842,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             });
         }
         let Some(c) = &app.launch.command else {
-            muted(ui, "Проверяю настройки…");
+            muted(ui, bflink_i18n::tr("Проверяю настройки…"));
             return;
         };
         for e in &c.errors {
@@ -852,7 +852,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             ui.colored_label(theme::TEXT2, n);
         }
         code(ui, &c.text);
-        if ui.button("Копировать").clicked() {
+        if ui.button(bflink_i18n::tr("Копировать")).clicked() {
             ui.ctx().copy_text(c.text.clone());
         }
     });

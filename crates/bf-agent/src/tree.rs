@@ -29,7 +29,7 @@ pub fn copy(node: &Node, peer: Peer, local: String, remote: String, upload: bool
         };
         for (child, folder) in rows {
             let path = Path::new(&child);
-            let name = path.file_name().context("Некорректное имя файла")?;
+            let name = path.file_name().context(bflink_i18n::tr("Некорректное имя файла"))?;
             ensure!(
                 path.parent() == Some(Path::new(parent)) && !name.to_string_lossy().contains(':'),
                 "Недопустимый дочерний путь"
@@ -57,5 +57,5 @@ pub fn copy(node: &Node, peer: Peer, local: String, remote: String, upload: bool
             }
         }
     }
-    Ok(Reply::Ok(format!("Скопировано файлов: {count}")))
+    Ok(Reply::Ok(bflink_i18n::trs(format!("Скопировано файлов: {count}"))))
 }

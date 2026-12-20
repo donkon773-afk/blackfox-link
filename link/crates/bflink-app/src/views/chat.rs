@@ -36,7 +36,7 @@ pub fn send(app: &mut App) {
         .find(|e| e.distributed && e.status.health == Health::Ready)
         .map(|e| e.endpoint.clone())
     else {
-        app.chat.note = "Модель ещё не готова: запустите её и дождитесь «готова к работе».".into();
+        app.chat.note = bflink_i18n::tr("Модель ещё не готова: запустите её и дождитесь «готова к работе».").into();
         return;
     };
     app.chat.input.clear();
@@ -91,8 +91,8 @@ pub fn on_done(app: &mut App, done: Result<Summary, String>) {
         app.chat.input = question.content;
     }
     app.chat.note = match done {
-        Ok(s) if s.cancelled => "Остановлено.".into(),
-        Ok(s) if s.tokens > 0 => format!(
+        Ok(s) if s.cancelled => bflink_i18n::tr("Остановлено.").into(),
+        Ok(s) if s.tokens > 0 => bflink_i18n::trs(format!(
             "{:.1} ток/с · {} токенов · до первого слова {:.1} с{}",
             s.tokens_per_second,
             s.tokens,
@@ -100,12 +100,12 @@ pub fn on_done(app: &mut App, done: Result<Summary, String>) {
             if answered {
                 ""
             } else {
-                " · текста ответа нет, поднимите максимум токенов"
+                bflink_i18n::tr(" · текста ответа нет, поднимите максимум токенов")
             }
-        ),
-        Ok(_) => "Модель вернула пустой ответ.".into(),
+        )),
+        Ok(_) => bflink_i18n::tr("Модель вернула пустой ответ.").into(),
         Err(e) => {
-            app.log(format!("Чат: {e}"));
+            app.log(bflink_i18n::trs(format!("Чат: {e}")));
             e
         }
     };
@@ -113,9 +113,9 @@ pub fn on_done(app: &mut App, done: Result<Summary, String>) {
 
 fn settings(app: &mut App, ui: &mut Ui) {
     let mut save = false;
-    ui.collapsing("Настройки", |ui| {
+    ui.collapsing(bflink_i18n::tr("Настройки"), |ui| {
         let c = &mut app.cfg.chat;
-        ui.label("Системная инструкция");
+        ui.label(bflink_i18n::tr("Системная инструкция"));
         save |= ui
             .add(
                 egui::TextEdit::multiline(&mut c.system)
@@ -124,10 +124,10 @@ fn settings(app: &mut App, ui: &mut Ui) {
             )
             .lost_focus();
         ui.horizontal(|ui| {
-            ui.label("Температура");
+            ui.label(bflink_i18n::tr("Температура"));
             let t = ui.add(egui::Slider::new(&mut c.temperature, 0.0..=2.0));
             save |= t.drag_stopped() || t.lost_focus();
-            ui.label("Максимум токенов");
+            ui.label(bflink_i18n::tr("Максимум токенов"));
             let m = ui.add(
                 egui::DragValue::new(&mut c.max_tokens)
                     .range(16..=32768)
@@ -148,7 +148,7 @@ fn message(ui: &mut Ui, who: &str, color: egui::Color32, text: &str) {
 }
 
 pub fn show(app: &mut App, ui: &mut Ui) {
-    title(ui, "Чат", "");
+    title(ui, bflink_i18n::tr("Чат"), "");
     settings(app, ui);
     egui::Panel::bottom("chat-input")
         .frame(egui::Frame::new().fill(theme::BG))
@@ -162,21 +162,21 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 egui::TextEdit::multiline(&mut app.chat.input)
                     .desired_rows(3)
                     .desired_width(f32::INFINITY)
-                    .hint_text("Сообщение модели. Ctrl+Enter — отправить."),
+                    .hint_text(bflink_i18n::tr("Сообщение модели. Ctrl+Enter — отправить.")),
             );
             ui.horizontal(|ui| {
                 let ready = !app.chat.busy && !app.chat.input.trim().is_empty();
-                if primary(ui, ready, "Отправить").clicked() || (enter && ready) {
+                if primary(ui, ready, bflink_i18n::tr("Отправить")).clicked() || (enter && ready) {
                     send(app);
                 }
                 if ui
-                    .add_enabled(app.chat.busy, egui::Button::new("Остановить"))
+                    .add_enabled(app.chat.busy, egui::Button::new(bflink_i18n::tr("Остановить")))
                     .clicked()
                 {
                     app.chat.cancel.store(true, Ordering::Relaxed);
                 }
                 if ui
-                    .add_enabled(!app.chat.busy, egui::Button::new("Очистить"))
+                    .add_enabled(!app.chat.busy, egui::Button::new(bflink_i18n::tr("Очистить")))
                     .clicked()
                 {
                     app.chat.history.clear();
@@ -196,7 +196,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 if app.chat.history.is_empty() && !app.chat.busy {
                     muted(
                         ui,
-                        "Переписка пуста. Она не сохраняется после закрытия программы.",
+                        bflink_i18n::tr("Переписка пуста. Она не сохраняется после закрытия программы."),
                     );
                 }
                 let thinking = |ui: &mut Ui| {
@@ -220,16 +220,16 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                         thinking(ui);
                     }
                     if m.role == "user" {
-                        message(ui, "Вы", theme::ACCENT, &m.content);
+                        message(ui, bflink_i18n::tr("Вы"), theme::ACCENT, &m.content);
                     } else {
-                        message(ui, "Модель", theme::SIGNAL, &m.content);
+                        message(ui, bflink_i18n::tr("Модель"), theme::SIGNAL, &m.content);
                     }
                 }
                 if answer.is_none() {
                     thinking(ui);
                 }
                 if !app.chat.reply.is_empty() {
-                    message(ui, "Модель", theme::SIGNAL, &app.chat.reply);
+                    message(ui, bflink_i18n::tr("Модель"), theme::SIGNAL, &app.chat.reply);
                 }
             });
         });

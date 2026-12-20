@@ -9,7 +9,7 @@ use crate::worker::MachineState;
 pub fn hardware(ui: &mut Ui, s: &Snapshot) {
     meter(
         ui,
-        "Процессор",
+        bflink_i18n::tr("Процессор"),
         s.cpu_load,
         100.0,
         format!("{:.0}%  {}", s.cpu_load, s.cpu_name),
@@ -17,10 +17,10 @@ pub fn hardware(ui: &mut Ui, s: &Snapshot) {
     let used = s.ram.total_gb - s.ram.free_gb;
     meter(
         ui,
-        "ОЗУ",
+        bflink_i18n::tr("ОЗУ"),
         used,
         s.ram.total_gb,
-        format!("{used:.1} из {:.1} ГБ", s.ram.total_gb),
+        bflink_i18n::trs(format!("{used:.1} из {:.1} ГБ", s.ram.total_gb)),
     );
     for g in &s.gpus {
         let (used, total) = (g.mem_used_mb.unwrap_or(0.0), g.mem_total_mb.unwrap_or(0.0));
@@ -31,29 +31,29 @@ pub fn hardware(ui: &mut Ui, s: &Snapshot) {
             &name,
             used,
             total,
-            format!("{:.1} из {:.1} ГБ{temp}", used / 1024.0, total / 1024.0),
+            bflink_i18n::trs(format!("{:.1} из {:.1} ГБ{temp}", used / 1024.0, total / 1024.0)),
         );
     }
 }
 
 pub fn state_pill(ui: &mut Ui, state: Option<&MachineState>) {
     match state {
-        None => pill(ui, theme::TEXT3, "опрос…"),
-        Some(MachineState::Online(_, ms)) => pill(ui, theme::OK, &format!("на связи, {ms:.0} мс")),
-        Some(MachineState::NeedPairing) => pill(ui, theme::WARN, "нужно сопряжение"),
-        Some(MachineState::Error(_)) => pill(ui, theme::WARN, "агент отвечает ошибкой"),
-        Some(MachineState::Offline) => pill(ui, theme::ERR, "нет связи"),
+        None => pill(ui, theme::TEXT3, bflink_i18n::tr("опрос…")),
+        Some(MachineState::Online(_, ms)) => pill(ui, theme::OK, &bflink_i18n::trs(format!("на связи, {ms:.0} мс"))),
+        Some(MachineState::NeedPairing) => pill(ui, theme::WARN, bflink_i18n::tr("нужно сопряжение")),
+        Some(MachineState::Error(_)) => pill(ui, theme::WARN, bflink_i18n::tr("агент отвечает ошибкой")),
+        Some(MachineState::Offline) => pill(ui, theme::ERR, bflink_i18n::tr("нет связи")),
     }
 }
 
 pub fn show(app: &mut App, ui: &mut Ui) {
-    title(ui, "Обзор", "Этот ПК, подключённые машины и модель.");
+    title(ui, bflink_i18n::tr("Обзор"), bflink_i18n::tr("Этот ПК, подключённые машины и модель."));
 
     crate::views::server::controls(app, ui);
 
     card(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Этот ПК").strong());
+            ui.label(RichText::new(bflink_i18n::tr("Этот ПК")).strong());
             muted(ui, app.poll.pc.host.clone());
         });
         hardware(ui, &app.poll.pc);
@@ -61,8 +61,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
     if app.cfg.machines.is_empty() {
         card(ui, |ui| {
-            ui.label("Других машин пока нет.");
-            if ui.button("Добавить машину…").clicked() {
+            ui.label(bflink_i18n::tr("Других машин пока нет."));
+            if ui.button(bflink_i18n::tr("Добавить машину…")).clicked() {
                 app.tab = Tab::Machines;
                 crate::views::machines::open_wizard(app);
             }
@@ -76,23 +76,23 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 muted(ui, &m.host);
                 state_pill(ui, state);
                 if !m.enabled {
-                    pill(ui, theme::TEXT3, "не в схеме");
+                    pill(ui, theme::TEXT3, bflink_i18n::tr("не в схеме"));
                 }
             });
             if let Some(MachineState::Online(s, _)) = state {
                 hardware(ui, &s.system);
                 muted(
                     ui,
-                    format!(
+                    bflink_i18n::trs(format!(
                         "RPC-сервер: {}",
                         if s.rpc.running {
-                            "запущен"
+                            bflink_i18n::tr("запущен")
                         } else if s.rpc.port_open {
-                            "работает (запущен не агентом)"
+                            bflink_i18n::tr("работает (запущен не агентом)")
                         } else {
-                            "не запущен"
+                            bflink_i18n::tr("не запущен")
                         }
-                    ),
+                    )),
                 );
             }
         });

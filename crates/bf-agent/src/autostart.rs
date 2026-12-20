@@ -28,7 +28,7 @@ pub fn task_xml(exe: &Path, profile: &str, user: &str) -> String {
     task_xml_with(
         exe,
         &format!("--auto --profile {profile}"),
-        "OnePC Plus: узел запускается при входе пользователя и показывает окно.",
+        bflink_i18n::tr("OnePC Plus: узел запускается при входе пользователя и показывает окно."),
         user,
     )
 }

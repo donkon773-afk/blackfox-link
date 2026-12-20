@@ -40,7 +40,7 @@ fn parse_serve(mut args: impl Iterator<Item = String>) -> Result<serve::Options,
     };
     let mut key_file = None;
     while let Some(a) = args.next() {
-        let mut value = || args.next().ok_or(format!("у {a} нет значения"));
+        let mut value = || args.next().ok_or(bflink_i18n::trs(format!("у {a} нет значения")));
         let bad = |e: &dyn std::fmt::Display| format!("{a}: {e}");
         match a.as_str() {
             "--host" => o.host = value()?,
@@ -56,12 +56,12 @@ fn parse_serve(mut args: impl Iterator<Item = String>) -> Result<serve::Options,
                 let gb: f64 = value()?.parse().map_err(|e| bad(&e))?;
                 o.memory_limit = (gb * 1e9) as u64;
             }
-            _ if a.starts_with('-') => return Err(format!("неизвестный параметр {a}")),
+            _ if a.starts_with('-') => return Err(bflink_i18n::trs(format!("неизвестный параметр {a}"))),
             _ => o.model = PathBuf::from(a),
         }
     }
     if o.model.as_os_str().is_empty() {
-        return Err("нужна модель".into());
+        return Err(bflink_i18n::tr("нужна модель").into());
     }
     o.cluster_key = wire::load_key(key_file.as_deref())?;
     Ok(o)
@@ -77,7 +77,7 @@ fn worker(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let (mut ctx, mut threads, mut gpu_experts, mut max_gb) = (4096, threads(), usize::MAX, 0.0);
     let mut key_file = None;
     while let Some(a) = args.next() {
-        let mut value = || args.next().ok_or(format!("у {a} нет значения"));
+        let mut value = || args.next().ok_or(bflink_i18n::trs(format!("у {a} нет значения")));
         let bad = |e: &dyn std::fmt::Display| format!("{a}: {e}");
         match a.as_str() {
             "--listen" => listen = value()?,
@@ -87,20 +87,20 @@ fn worker(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             "--gpu-experts" => gpu_experts = value()?.parse().map_err(|e| bad(&e))?,
             "--max-gb" => max_gb = value()?.parse().map_err(|e| bad(&e))?,
             "--key-file" => key_file = Some(PathBuf::from(value()?)),
-            _ if a.starts_with('-') => return Err(format!("неизвестный параметр {a}")),
+            _ if a.starts_with('-') => return Err(bflink_i18n::trs(format!("неизвестный параметр {a}"))),
             _ => model = PathBuf::from(a),
         }
     }
     if model.as_os_str().is_empty() {
-        return Err("нужна модель".into());
+        return Err(bflink_i18n::tr("нужна модель").into());
     }
     let key = wire::load_key(key_file.as_deref())?;
     let listener = std::net::TcpListener::bind(&listen).map_err(|e| format!("{listen}: {e}"))?;
     let local = listener.local_addr().map_err(|e| e.to_string())?;
     if !local.ip().is_loopback() && key.is_none() {
-        return Err(format!(
+        return Err(bflink_i18n::trs(format!(
             "воркер на {local} доступен из сети: задайте ключ кластера (--key-file или BFMOE_KEY)"
-        ));
+        )));
     }
     let limit = if max_gb > 0.0 {
         (max_gb * 1e9) as u64
@@ -158,7 +158,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args, String> {
     };
     let mut args = args.peekable();
     while let Some(a) = args.next() {
-        let mut value = || args.next().ok_or(format!("у {a} нет значения"));
+        let mut value = || args.next().ok_or(bflink_i18n::trs(format!("у {a} нет значения")));
         let bad = |e: &dyn std::fmt::Display| format!("{a}: {e}");
         match a.as_str() {
             "--tokens" => {
@@ -173,12 +173,12 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args, String> {
             "--device" => out.gpu = value()?.parse::<serve::Device>()? != serve::Device::Cpu,
             "--max-gb" => out.max_gb = value()?.parse().map_err(|e| bad(&e))?,
             "--gpu-experts" => out.gpu_experts = value()?.parse().map_err(|e| bad(&e))?,
-            _ if a.starts_with('-') => return Err(format!("неизвестный параметр {a}")),
+            _ if a.starts_with('-') => return Err(bflink_i18n::trs(format!("неизвестный параметр {a}"))),
             _ => out.model = PathBuf::from(a),
         }
     }
     if out.model.as_os_str().is_empty() || out.tokens.is_empty() {
-        return Err("нужны модель и --tokens".into());
+        return Err(bflink_i18n::tr("нужны модель и --tokens").into());
     }
     Ok(out)
 }

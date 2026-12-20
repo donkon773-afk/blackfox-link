@@ -172,7 +172,7 @@ fn needs_approval(action: &str, external_ro: bool, mode: PermissionMode, plan_ap
         return Ok(false);
     }
     if mode == PermissionMode::Plan && !plan_approved {
-        return Err("Режим «План»: сначала сформируйте план действием plan и дождитесь утверждения пользователем.".into());
+        return Err(bflink_i18n::tr("Режим «План»: сначала сформируйте план действием plan и дождитесь утверждения пользователем.").into());
     }
     if mode == PermissionMode::Bypass {
         return Ok(false);
@@ -203,7 +203,7 @@ pub fn run_agent_turn(
     let work_dir = session.working_dir();
     let _ = fs::create_dir_all(&work_dir);
     let mut project = Project::new(&work_dir)
-        .map_err(|e| format!("Рабочая папка: {e}"))?
+        .map_err(|e| bflink_i18n::trs(format!("Рабочая папка: {e}")))?
         .stop_with(std::sync::Arc::new(AtomicBool::new(false)));
 
     let instructions = InstructionsBundle::load(&work_dir, input.settings.include_claude_files);
@@ -230,7 +230,7 @@ pub fn run_agent_turn(
     let skill_note = match chosen {
         Some((s, auto)) => {
             if auto {
-                emit(AgentEvent::Step(format!("Скилл /{} подобран к задаче", s.name)));
+                emit(AgentEvent::Step(bflink_i18n::trs(format!("Скилл /{} подобран к задаче", s.name))));
             }
             format!("\n[Active Skill /{}]\n{}\n", s.name, s.instructions)
         }
@@ -315,14 +315,14 @@ pub fn run_agent_turn(
     let mut user_body = input.user_text.clone();
     for mention in crate::mentions(&input.user_text) {
         if let Ok(text) = project.execute(&json!({"action": "read", "path": mention}), &mut |_, _| false, true) {
-            emit(AgentEvent::Step(format!("Подставлен @{mention}")));
+            emit(AgentEvent::Step(bflink_i18n::trs(format!("Подставлен @{mention}"))));
             user_body.push_str(&format!("\n\n[@{mention}]\n{text}"));
         }
     }
     let mut images = Vec::new();
     for att in &input.attachments {
         let ctx_text = attachment_context_text(att, 8000);
-        user_body.push_str(&format!("\n\n[Вложение]\n{ctx_text}"));
+        user_body.push_str(&bflink_i18n::trs(format!("\n\n[Вложение]\n{ctx_text}")));
         if att.kind == "image" {
             if let Ok(uri) = image_to_data_uri(Path::new(&att.path), 1024) {
                 images.push(uri);
@@ -332,12 +332,12 @@ pub fn run_agent_turn(
     if want_workflow {
         emit(AgentEvent::Chapter("Workflow (ultracode)".into()));
         emit(AgentEvent::Tasks(vec![
-            TaskItem { title: "Исследование".into(), status: TaskStatus::InProgress },
-            TaskItem { title: "Реализация".into(), status: TaskStatus::Pending },
-            TaskItem { title: "Ревью".into(), status: TaskStatus::Pending },
-            TaskItem { title: "Проверка".into(), status: TaskStatus::Pending },
+            TaskItem { title: bflink_i18n::tr("Исследование").into(), status: TaskStatus::InProgress },
+            TaskItem { title: bflink_i18n::tr("Реализация").into(), status: TaskStatus::Pending },
+            TaskItem { title: bflink_i18n::tr("Ревью").into(), status: TaskStatus::Pending },
+            TaskItem { title: bflink_i18n::tr("Проверка").into(), status: TaskStatus::Pending },
         ]));
-        user_body.push_str("\n\n[Workflow Mode Active: work in clear stages using chapter/tasks actions: Исследование -> Реализация -> Ревью -> Проверка.]");
+        user_body.push_str(bflink_i18n::tr("\n\n[Workflow Mode Active: work in clear stages using chapter/tasks actions: Исследование -> Реализация -> Ревью -> Проверка.]"));
     }
     messages.push(RichMessage {
         role: "user",
@@ -366,7 +366,7 @@ pub fn run_agent_turn(
     for step in 1..=max_steps {
         if stop.load(Ordering::Relaxed) {
             return Ok(AgentOutcome {
-                final_text: "Остановлено пользователем.".into(),
+                final_text: bflink_i18n::tr("Остановлено пользователем.").into(),
                 files_changed,
                 cancelled: true,
                 needs_plan_approval: false,
@@ -399,7 +399,7 @@ pub fn run_agent_turn(
         });
         if res.cancelled || stop.load(Ordering::Relaxed) {
             return Ok(AgentOutcome {
-                final_text: "Остановлено пользователем.".into(),
+                final_text: bflink_i18n::tr("Остановлено пользователем.").into(),
                 files_changed,
                 cancelled: true,
                 needs_plan_approval: false,
@@ -435,7 +435,7 @@ pub fn run_agent_turn(
                 .as_str()
                 .or_else(|| req["answer"].as_str())
                 .or_else(|| req["value"].as_str())
-                .unwrap_or("Готово.")
+                .unwrap_or(bflink_i18n::tr("Готово."))
                 .to_string();
             if let Some(ins) = req["insight"].as_str().filter(|s| !s.trim().is_empty()) {
                 emit(AgentEvent::Insight(ins.trim().to_string()));
@@ -521,10 +521,10 @@ pub fn run_agent_turn(
             Err(e) if e.starts_with("__PLAN__:") => {
                 let md = e.trim_start_matches("__PLAN__:").to_string();
                 let ns = NextStepBox {
-                    summary: "План готов и ждёт вашего утверждения.".into(),
+                    summary: bflink_i18n::tr("План готов и ждёт вашего утверждения.").into(),
                     actions: vec![
-                        NextStepAction { label: "Утвердить план".into(), prompt: "!approve_plan".into() },
-                        NextStepAction { label: "Уточнить план".into(), prompt: "Уточни план: ".into() },
+                        NextStepAction { label: bflink_i18n::tr("Утвердить план").into(), prompt: "!approve_plan".into() },
+                        NextStepAction { label: bflink_i18n::tr("Уточнить план").into(), prompt: bflink_i18n::tr("Уточни план: ").into() },
                     ],
                 };
                 emit(AgentEvent::NextSteps(ns.clone()));
@@ -555,7 +555,7 @@ pub fn run_agent_turn(
     }
 
     let _ = total_tool_calls;
-    Err(format!("Достигнут лимит {max_steps} шагов. Уточните задачу или увеличьте Effort."))
+    Err(bflink_i18n::trs(format!("Достигнут лимит {max_steps} шагов. Уточните задачу или увеличьте Effort.")))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -580,7 +580,7 @@ fn execute_extended_action(
             return Ok(());
         }
         if stop.load(Ordering::Relaxed) || !approve(title, detail) {
-            Err("__DENIED__:Действие отклонено пользователем.".into())
+            Err(bflink_i18n::tr("__DENIED__:Действие отклонено пользователем.").into())
         } else {
             Ok(())
         }
@@ -632,9 +632,9 @@ fn execute_extended_action(
             }
         }
         "delete" => {
-            let rel = req["path"].as_str().ok_or("Нужен path")?;
+            let rel = req["path"].as_str().ok_or(bflink_i18n::tr("Нужен path"))?;
             let path = project.path(rel).map_err(|e| e.to_string())?;
-            gate("Удалить файл?", &format!("{}", path.display()))?;
+            gate(bflink_i18n::tr("Удалить файл?"), &format!("{}", path.display()))?;
             if path.is_file() {
                 fs::remove_file(&path).map_err(|e| e.to_string())?;
                 emit(AgentEvent::FileChanged(FileChange {
@@ -643,48 +643,48 @@ fn execute_extended_action(
                     diff: format!("--- a/{rel}\n+++ /dev/null\n"),
                     timestamp: now_unix(),
                 }));
-                Ok(format!("Удалён {rel}"))
+                Ok(bflink_i18n::trs(format!("Удалён {rel}")))
             } else {
-                Err("Файл не найден".into())
+                Err(bflink_i18n::tr("Файл не найден").into())
             }
         }
         "doc_read" => {
-            let rel = req["path"].as_str().ok_or("Нужен path")?;
+            let rel = req["path"].as_str().ok_or(bflink_i18n::tr("Нужен path"))?;
             let p = project.path(rel).map_err(|e| e.to_string())?;
             extract_document_text(&p, 16_000)
         }
         "doc_write" => {
-            let rel = req["path"].as_str().ok_or("Нужен path")?;
+            let rel = req["path"].as_str().ok_or(bflink_i18n::tr("Нужен path"))?;
             let title = req["title"].as_str().unwrap_or("");
-            let content = req["content"].as_str().ok_or("Нужен content")?;
+            let content = req["content"].as_str().ok_or(bflink_i18n::tr("Нужен content"))?;
             let p = project.path(rel).map_err(|e| e.to_string())?;
-            gate("Записать документ?", &format!("{}\n\n{}", p.display(), clip_chars(content, 1000)))?;
+            gate(bflink_i18n::tr("Записать документ?"), &format!("{}\n\n{}", p.display(), clip_chars(content, 1000)))?;
             let out = write_document(&p, title, content)?;
             files_changed.push(rel.into());
             emit(AgentEvent::FileChanged(FileChange {
                 path: rel.into(),
                 action: "doc_write".into(),
-                diff: format!("+++ {rel} (документ, {} символов)", content.chars().count()),
+                diff: bflink_i18n::trs(format!("+++ {rel} (документ, {} символов)", content.chars().count())),
                 timestamp: now_unix(),
             }));
             Ok(out)
         }
         "sheet_read" => {
-            let rel = req["path"].as_str().ok_or("Нужен path")?;
+            let rel = req["path"].as_str().ok_or(bflink_i18n::tr("Нужен path"))?;
             let p = project.path(rel).map_err(|e| e.to_string())?;
             let sh = read_spreadsheet_preview(&p, req["sheet"].as_str(), 120)?;
-            let mut lines = vec![format!("Листы: {} | Всего строк: {}", sh.sheets.join(", "), sh.total_rows)];
+            let mut lines = vec![bflink_i18n::trs(format!("Листы: {} | Всего строк: {}", sh.sheets.join(", "), sh.total_rows))];
             for r in sh.rows {
                 lines.push(r.join(" | "));
             }
             Ok(lines.join("\n"))
         }
         "sheet_write" => {
-            let rel = req["path"].as_str().ok_or("Нужен path")?;
-            let sheet = req["sheet"].as_str().unwrap_or("Лист1");
+            let rel = req["path"].as_str().ok_or(bflink_i18n::tr("Нужен path"))?;
+            let sheet = req["sheet"].as_str().unwrap_or(bflink_i18n::tr("Лист1"));
             let rows: Vec<Vec<String>> = req["rows"]
                 .as_array()
-                .ok_or("Нужен массив rows")?
+                .ok_or(bflink_i18n::tr("Нужен массив rows"))?
                 .iter()
                 .map(|r| {
                     r.as_array()
@@ -701,72 +701,72 @@ fn execute_extended_action(
                 })
                 .collect();
             let p = project.path(rel).map_err(|e| e.to_string())?;
-            gate("Записать таблицу?", &format!("{} ({} строк)", p.display(), rows.len()))?;
+            gate(bflink_i18n::tr("Записать таблицу?"), &bflink_i18n::trs(format!("{} ({} строк)", p.display(), rows.len())))?;
             let out = write_spreadsheet(&p, sheet, &rows)?;
             files_changed.push(rel.into());
             emit(AgentEvent::FileChanged(FileChange {
                 path: rel.into(),
                 action: "sheet_write".into(),
-                diff: format!("+++ {rel} ({} строк)", rows.len()),
+                diff: bflink_i18n::trs(format!("+++ {rel} ({} строк)", rows.len())),
                 timestamp: now_unix(),
             }));
             Ok(out)
         }
         "archive_list" => {
-            let rel = req["path"].as_str().ok_or("Нужен path")?;
+            let rel = req["path"].as_str().ok_or(bflink_i18n::tr("Нужен path"))?;
             let p = project.path(rel).map_err(|e| e.to_string())?;
             let entries = list_archive(&p)?;
             Ok(entries
                 .iter()
-                .map(|e| format!("{} ({} Б)", e.name, e.size))
+                .map(|e| bflink_i18n::trs(format!("{} ({} Б)", e.name, e.size)))
                 .collect::<Vec<_>>()
                 .join("\n"))
         }
         "archive_extract" => {
-            let rel = req["path"].as_str().ok_or("Нужен path")?;
+            let rel = req["path"].as_str().ok_or(bflink_i18n::tr("Нужен path"))?;
             let dest = req["dest"].as_str().unwrap_or("extracted");
             let p = project.path(rel).map_err(|e| e.to_string())?;
             let dst = project.path(dest).map_err(|e| e.to_string())?;
-            gate("Распаковать архив?", &format!("{} -> {}", p.display(), dst.display()))?;
+            gate(bflink_i18n::tr("Распаковать архив?"), &format!("{} -> {}", p.display(), dst.display()))?;
             let n = extract_archive(&p, &dst)?;
-            Ok(format!("Распаковано {n} файлов в {dest}"))
+            Ok(bflink_i18n::trs(format!("Распаковано {n} файлов в {dest}")))
         }
         "archive_create" => {
-            let rel = req["path"].as_str().ok_or("Нужен path")?;
+            let rel = req["path"].as_str().ok_or(bflink_i18n::tr("Нужен path"))?;
             let dst = project.path(rel).map_err(|e| e.to_string())?;
             let items: Vec<std::path::PathBuf> = req["entries"]
                 .as_array()
-                .ok_or("Нужен массив entries")?
+                .ok_or(bflink_i18n::tr("Нужен массив entries"))?
                 .iter()
                 .filter_map(|v| v.as_str())
                 .filter_map(|s| project.path(s).ok())
                 .collect();
-            gate("Создать архив?", &format!("{} ({} элементов)", dst.display(), items.len()))?;
+            gate(bflink_i18n::tr("Создать архив?"), &bflink_i18n::trs(format!("{} ({} элементов)", dst.display(), items.len())))?;
             let n = create_zip(work_dir, &items, &dst)?;
-            Ok(format!("Создан архив {rel} ({n} файлов)"))
+            Ok(bflink_i18n::trs(format!("Создан архив {rel} ({n} файлов)")))
         }
         "image_info" => {
-            let rel = req["path"].as_str().ok_or("Нужен path")?;
+            let rel = req["path"].as_str().ok_or(bflink_i18n::tr("Нужен path"))?;
             let p = project.path(rel).map_err(|e| e.to_string())?;
             let (w, h) = image_dimensions(&p)?;
             let len = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
-            Ok(format!("{rel}: {w}×{h} px, {len} Б"))
+            Ok(bflink_i18n::trs(format!("{rel}: {w}×{h} px, {len} Б")))
         }
         "image_edit" => {
-            let rel = req["path"].as_str().ok_or("Нужен path")?;
+            let rel = req["path"].as_str().ok_or(bflink_i18n::tr("Нужен path"))?;
             let out_rel = req["out"].as_str().unwrap_or(rel);
             let src = project.path(rel).map_err(|e| e.to_string())?;
             let dst = project.path(out_rel).map_err(|e| e.to_string())?;
-            gate("Изменить изображение?", &format!("{} -> {}", src.display(), dst.display()))?;
+            gate(bflink_i18n::tr("Изменить изображение?"), &format!("{} -> {}", src.display(), dst.display()))?;
             edit_image(&src, &dst, req)
         }
         "shell" => {
-            let cmd = req["command"].as_str().ok_or("Нужен command")?;
+            let cmd = req["command"].as_str().ok_or(bflink_i18n::tr("Нужен command"))?;
             if let Some(ssh) = &input.ssh_profile {
-                gate("Выполнить команду по SSH?", &format!("{}@{}\n{cmd}", ssh.user, ssh.host))?;
+                gate(bflink_i18n::tr("Выполнить команду по SSH?"), &format!("{}@{}\n{cmd}", ssh.user, ssh.host))?;
                 return ssh_exec(ssh, cmd, 60, Some(stop));
             }
-            gate("Выполнить команду в терминале?", &format!("{}\n\n{cmd}", work_dir.display()))?;
+            gate(bflink_i18n::tr("Выполнить команду в терминале?"), &format!("{}\n\n{cmd}", work_dir.display()))?;
             let out = run_cmd(
                 "powershell",
                 &["-NoProfile".into(), "-Command".into(), cmd.into()],
@@ -778,35 +778,35 @@ fn execute_extended_action(
             Ok(format!("exit={}\n{}", out.code, clip_chars(&out.combined(), 6000)))
         }
         "terminal_read" => Ok(if input.terminal_tail.trim().is_empty() {
-            "Терминал пуст.".into()
+            bflink_i18n::tr("Терминал пуст.").into()
         } else {
             clip_chars(&input.terminal_tail, 6000).to_string()
         }),
         "git_status" => {
             let st = git_ops::status(work_dir);
             if !st.is_repo {
-                return Ok("Папка не является git-репозиторием.".into());
+                return Ok(bflink_i18n::tr("Папка не является git-репозиторием.").into());
             }
             let files: Vec<String> = st.files.iter().map(|f| format!("{} {}", f.code, f.path)).collect();
             Ok(format!("branch={} (+{}/-{})\n{}", st.branch, st.ahead, st.behind, files.join("\n")))
         }
         "git_diff" => git_ops::diff(work_dir, false).map(|d| clip_chars(&d, 8000).to_string()),
         "git_branch" => {
-            let name = req["name"].as_str().ok_or("Нужен name")?;
-            gate("Создать/переключить ветку?", name)?;
+            let name = req["name"].as_str().ok_or(bflink_i18n::tr("Нужен name"))?;
+            gate(bflink_i18n::tr("Создать/переключить ветку?"), name)?;
             git_ops::create_branch(work_dir, name)
         }
         "git_commit" => {
-            let msg = req["message"].as_str().ok_or("Нужен message")?;
-            gate("Сделать git commit?", msg)?;
+            let msg = req["message"].as_str().ok_or(bflink_i18n::tr("Нужен message"))?;
+            gate(bflink_i18n::tr("Сделать git commit?"), msg)?;
             git_ops::stage_and_commit(work_dir, msg)
         }
         "git_push" => {
-            gate("Выполнить git push?", &format!("{}", work_dir.display()))?;
+            gate(bflink_i18n::tr("Выполнить git push?"), &format!("{}", work_dir.display()))?;
             git_ops::push(work_dir, None)
         }
         "browser_open" => {
-            let url = req["url"].as_str().ok_or("Нужен url")?;
+            let url = req["url"].as_str().ok_or(bflink_i18n::tr("Нужен url"))?;
             let snap = capture_browser(url, Viewport::Desktop, true)?;
             Ok(format!(
                 "Title: {}\nNetwork: {}\nDOM:\n{}",
@@ -826,59 +826,59 @@ fn execute_extended_action(
         "screen_shot" => {
             let rel = req["out"].as_str().unwrap_or("screenshot.png");
             let dst = project.path(rel).map_err(|e| e.to_string())?;
-            gate("Сделать скриншот экрана?", &format!("{}", dst.display()))?;
+            gate(bflink_i18n::tr("Сделать скриншот экрана?"), &format!("{}", dst.display()))?;
             capture_screen(&dst)?;
-            Ok(format!("Скриншот сохранён в {rel}"))
+            Ok(bflink_i18n::trs(format!("Скриншот сохранён в {rel}")))
         }
         "computer_click" => {
-            let x = req["x"].as_i64().ok_or("Нужен x")? as i32;
-            let y = req["y"].as_i64().ok_or("Нужен y")? as i32;
+            let x = req["x"].as_i64().ok_or(bflink_i18n::tr("Нужен x"))? as i32;
+            let y = req["y"].as_i64().ok_or(bflink_i18n::tr("Нужен y"))? as i32;
             let proc_name = req["process"].as_str().unwrap_or("unknown.exe");
-            gate("Клик мышью (Computer Use)?", &format!("{proc_name} @ ({x}, {y})"))?;
+            gate(bflink_i18n::tr("Клик мышью (Computer Use)?"), &format!("{proc_name} @ ({x}, {y})"))?;
             computer_click(x, y, proc_name, computer_policy)
         }
         "computer_type" => {
-            let text = req["text"].as_str().ok_or("Нужен text")?;
+            let text = req["text"].as_str().ok_or(bflink_i18n::tr("Нужен text"))?;
             let proc_name = req["process"].as_str().unwrap_or("unknown.exe");
-            gate("Ввод текста (Computer Use)?", &format!("{proc_name}: {text}"))?;
+            gate(bflink_i18n::tr("Ввод текста (Computer Use)?"), &format!("{proc_name}: {text}"))?;
             computer_type(text, proc_name, computer_policy)
         }
         "memory_write" => {
-            let key = req["key"].as_str().ok_or("Нужен key")?.to_string();
-            let val = req["value"].as_str().ok_or("Нужен value")?.to_string();
+            let key = req["key"].as_str().ok_or(bflink_i18n::tr("Нужен key"))?.to_string();
+            let val = req["value"].as_str().ok_or(bflink_i18n::tr("Нужен value"))?.to_string();
             let mut store = MemoryStore::load(work_dir);
             store.upsert(key.clone(), val.clone());
             store.save(work_dir)?;
             emit(AgentEvent::MemoryUpdated { key, value: val });
-            Ok("Заметка сохранена в память проекта.".into())
+            Ok(bflink_i18n::tr("Заметка сохранена в память проекта.").into())
         }
         "artifact_save" => {
-            let title = req["title"].as_str().unwrap_or("Артефакт");
+            let title = req["title"].as_str().unwrap_or(bflink_i18n::tr("Артефакт"));
             let ext = req["ext"].as_str().unwrap_or("html");
-            let content = req["content"].as_str().ok_or("Нужен content")?;
+            let content = req["content"].as_str().ok_or(bflink_i18n::tr("Нужен content"))?;
             let art = save_artifact(&session.id, title, ext, content)?;
             emit(AgentEvent::ArtifactCreated(art.clone()));
-            Ok(format!("Артефакт сохранён: {} ({})", art.title, art.path))
+            Ok(bflink_i18n::trs(format!("Артефакт сохранён: {} ({})", art.title, art.path)))
         }
         "mcp_call" => {
-            let srv_name = req["server"].as_str().ok_or("Нужен server")?;
-            let tool = req["tool"].as_str().ok_or("Нужен tool")?;
+            let srv_name = req["server"].as_str().ok_or(bflink_i18n::tr("Нужен server"))?;
+            let tool = req["tool"].as_str().ok_or(bflink_i18n::tr("Нужен tool"))?;
             let args = req["args"].clone();
             let server = mcp
                 .servers
                 .iter()
                 .find(|s| s.name == srv_name && s.enabled)
-                .ok_or_else(|| format!("MCP-сервер {srv_name} не найден или отключён"))?;
+                .ok_or_else(|| bflink_i18n::trs(format!("MCP-сервер {srv_name} не найден или отключён")))?;
             if !session.mcp_enabled.get(srv_name).copied().unwrap_or(true) {
-                return Err(format!("MCP-сервер {srv_name} выключен для этой сессии"));
+                return Err(bflink_i18n::trs(format!("MCP-сервер {srv_name} выключен для этой сессии")));
             }
-            gate("Вызвать MCP инструмент?", &format!("{srv_name}::{tool}\n{args}"))?;
+            gate(bflink_i18n::tr("Вызвать MCP инструмент?"), &format!("{srv_name}::{tool}\n{args}"))?;
             let res = mcp_stdio_request(server, "tools/call", json!({ "name": tool, "arguments": args }))?;
             Ok(clip_chars(&res.to_string(), 6000).to_string())
         }
         // --- утилиты для локальных моделей: точный счёт, время, среда, JSON, справка ---
         "calc" => {
-            let expr = req["expr"].as_str().ok_or("Нужен expr — выражение, например (2+3)*4")?;
+            let expr = req["expr"].as_str().ok_or(bflink_i18n::tr("Нужен expr — выражение, например (2+3)*4"))?;
             tools::calc(expr).map(|r| format!("{expr} = {r}"))
         }
         "now" => Ok(tools::now()),
@@ -888,16 +888,16 @@ fn execute_extended_action(
             let doc: Value = if let Some(rel) = req["path"].as_str() {
                 let p = project.path(rel).map_err(|e| e.to_string())?;
                 let raw = fs::read_to_string(&p).map_err(|e| format!("{rel}: {e}"))?;
-                serde_json::from_str(raw.trim_start_matches('\u{feff}')).map_err(|e| format!("{rel}: не JSON ({e})"))?
+                serde_json::from_str(raw.trim_start_matches('\u{feff}')).map_err(|e| bflink_i18n::trs(format!("{rel}: не JSON ({e})")))?
             } else if let Some(s) = req["text"].as_str() {
-                serde_json::from_str(s).map_err(|e| format!("text: не JSON ({e})"))?
+                serde_json::from_str(s).map_err(|e| bflink_i18n::trs(format!("text: не JSON ({e})")))?
             } else {
-                return Err("Нужен path (JSON-файл) или text".into());
+                return Err(bflink_i18n::tr("Нужен path (JSON-файл) или text").into());
             };
             match req["query"].as_str().filter(|q| !q.trim().is_empty()) {
                 Some(q) => tools::json_query(&doc, q)
                     .map(|v| clip_chars(&serde_json::to_string_pretty(&v).unwrap_or_default(), 8000).to_string()),
-                None => Ok(format!("Структура: {}", tools::json_shape(&doc))),
+                None => Ok(bflink_i18n::trs(format!("Структура: {}", tools::json_shape(&doc)))),
             }
         }
         "skill_list" => {
@@ -909,18 +909,18 @@ fn execute_extended_action(
                 .join("\n"))
         }
         "skill_load" => {
-            let name = req["name"].as_str().ok_or("Нужен name скилла (список — skill_list)")?;
+            let name = req["name"].as_str().ok_or(bflink_i18n::tr("Нужен name скилла (список — skill_list)"))?;
             let skills = load_skills(work_dir, input.settings.include_claude_files);
             let s = skills
                 .iter()
                 .find(|s| s.name.eq_ignore_ascii_case(name.trim().trim_start_matches('/')))
-                .ok_or_else(|| format!("Скилл {name} не найден (список — skill_list)"))?;
-            emit(AgentEvent::Step(format!("Загружен скилл /{}", s.name)));
+                .ok_or_else(|| bflink_i18n::trs(format!("Скилл {name} не найден (список — skill_list)")))?;
+            emit(AgentEvent::Step(bflink_i18n::trs(format!("Загружен скилл /{}", s.name))));
             Ok(format!("[Skill /{}]\n{}", s.name, s.instructions))
         }
         // --- сеть ---
         "web_fetch" | "http" => {
-            let url = req["url"].as_str().ok_or("Нужен url")?;
+            let url = req["url"].as_str().ok_or(bflink_i18n::tr("Нужен url"))?;
             let method = if action == "web_fetch" { "GET" } else { req["method"].as_str().unwrap_or("GET") };
             let headers: Vec<(String, String)> = req["headers"]
                 .as_object()
@@ -934,7 +934,7 @@ fn execute_extended_action(
             };
             // в интернет — только с подтверждением (кроме режима Bypass): локальная модель не уходит в сеть сама
             gate(
-                if tools::is_local_url(url) { "Запрос к локальному адресу?" } else { "Запрос в интернет?" },
+                if tools::is_local_url(url) { bflink_i18n::tr("Запрос к локальному адресу?") } else { bflink_i18n::tr("Запрос в интернет?") },
                 &format!("{method} {url}{}", body.as_deref().map(|b| format!("\n\n{}", clip_chars(b, 600))).unwrap_or_default()),
             )?;
             let max = req["max_chars"].as_u64().unwrap_or(8000).clamp(500, 30_000) as usize;
@@ -943,12 +943,12 @@ fn execute_extended_action(
         }
         // --- расширения: инструменты плагинов и коннекторы ---
         "tool" => {
-            let name = req["name"].as_str().ok_or("Нужен name — плагин/инструмент")?;
+            let name = req["name"].as_str().ok_or(bflink_i18n::tr("Нужен name — плагин/инструмент"))?;
             let list = plugins::load_plugins(Some(work_dir));
             let (plugin, tool) = plugins::find_tool(&list, name)?;
             let args = if req["args"].is_object() { req["args"].clone() } else { json!({}) };
             gate(
-                "Запустить инструмент плагина?",
+                bflink_i18n::tr("Запустить инструмент плагина?"),
                 &format!(
                     "{}/{} — {}\n{} {}\n{args}{}",
                     plugin.id,
@@ -956,33 +956,33 @@ fn execute_extended_action(
                     tool.description,
                     tool.command,
                     tool.args.join(" "),
-                    if plugin.trusted { "" } else { "\n(плагин не отмечен как доверенный)" }
+                    if plugin.trusted { "" } else { bflink_i18n::tr("\n(плагин не отмечен как доверенный)") }
                 ),
             )?;
-            emit(AgentEvent::Step(format!("Плагин {}/{}", plugin.id, tool.name)));
+            emit(AgentEvent::Step(bflink_i18n::trs(format!("Плагин {}/{}", plugin.id, tool.name))));
             plugins::run_tool(plugin, tool, &args, work_dir, stop)
         }
         "connector" => {
-            let name = req["name"].as_str().ok_or("Нужен name коннектора")?;
-            let endpoint = req["endpoint"].as_str().ok_or("Нужен endpoint")?;
+            let name = req["name"].as_str().ok_or(bflink_i18n::tr("Нужен name коннектора"))?;
+            let endpoint = req["endpoint"].as_str().ok_or(bflink_i18n::tr("Нужен endpoint"))?;
             let list = connectors::load_connectors(Some(work_dir));
             let (c, e) = connectors::find(&list, name, endpoint)?;
             let args = if req["args"].is_object() { req["args"].clone() } else { json!({}) };
             gate(
-                "Вызвать коннектор?",
+                bflink_i18n::tr("Вызвать коннектор?"),
                 &format!("{}.{} — {} {}\n{args}", c.name, e.name, e.method, connectors::call_url(c, e, &args)),
             )?;
             connectors::call(c, e, &args, Duration::from_secs(30))
         }
         "chapter" => {
-            let title = req["title"].as_str().unwrap_or("Этап");
+            let title = req["title"].as_str().unwrap_or(bflink_i18n::tr("Этап"));
             emit(AgentEvent::Chapter(title.into()));
-            Ok(format!("Глава «{title}» добавлена."))
+            Ok(bflink_i18n::trs(format!("Глава «{title}» добавлена.")))
         }
         "tasks" => {
             let items: Vec<TaskItem> = req["items"]
                 .as_array()
-                .ok_or("Нужен массив items")?
+                .ok_or(bflink_i18n::tr("Нужен массив items"))?
                 .iter()
                 .filter_map(|i| {
                     let title = i["title"].as_str()?.to_string();
@@ -996,43 +996,43 @@ fn execute_extended_action(
                 })
                 .collect();
             emit(AgentEvent::Tasks(items));
-            Ok("Список задач обновлён.".into())
+            Ok(bflink_i18n::tr("Список задач обновлён.").into())
         }
         "plan" => {
-            let md = req["markdown"].as_str().or_else(|| req["message"].as_str()).ok_or("Нужен markdown")?;
+            let md = req["markdown"].as_str().or_else(|| req["message"].as_str()).ok_or(bflink_i18n::tr("Нужен markdown"))?;
             emit(AgentEvent::Plan(md.into()));
             if session.permission_mode == PermissionMode::Plan && !input.plan_approved {
                 return Err(format!("__PLAN__:{md}"));
             }
-            Ok("План сохранён.".into())
+            Ok(bflink_i18n::tr("План сохранён.").into())
         }
         "side_session" => {
             let card = SideSessionCard {
                 id: new_id("side"),
-                title: req["title"].as_str().unwrap_or("Побочная задача").into(),
-                prompt: req["prompt"].as_str().ok_or("Нужен prompt")?.into(),
+                title: req["title"].as_str().unwrap_or(bflink_i18n::tr("Побочная задача")).into(),
+                prompt: req["prompt"].as_str().ok_or(bflink_i18n::tr("Нужен prompt"))?.into(),
                 reason: req["reason"].as_str().unwrap_or("").into(),
                 spawned_session_id: None,
                 status: "suggested".into(),
                 report: None,
             };
             emit(AgentEvent::SideSession(card));
-            Ok("Карточка побочной сессии предложена пользователю.".into())
+            Ok(bflink_i18n::tr("Карточка побочной сессии предложена пользователю.").into())
         }
         "handoff" => {
-            let title = req["title"].as_str().unwrap_or("Перенесённая задача").into();
+            let title = req["title"].as_str().unwrap_or(bflink_i18n::tr("Перенесённая задача")).into();
             let paused = req["paused_prompt"].as_str().unwrap_or("").into();
             emit(AgentEvent::Handoff { title, paused_prompt: paused });
-            Ok("Текущая задача перенесена в отдельную сессию.".into())
+            Ok(bflink_i18n::tr("Текущая задача перенесена в отдельную сессию.").into())
         }
         "subagent" => {
             let name = req["name"].as_str().unwrap_or("explore");
-            let prompt = req["prompt"].as_str().ok_or("Нужен prompt")?;
+            let prompt = req["prompt"].as_str().ok_or(bflink_i18n::tr("Нужен prompt"))?;
             let subagents = load_subagents(work_dir, input.settings.include_claude_files);
             let def = subagents
                 .iter()
                 .find(|a| a.name.eq_ignore_ascii_case(name))
-                .ok_or_else(|| format!("Субагент {name} не найден"))?;
+                .ok_or_else(|| bflink_i18n::trs(format!("Субагент {name} не найден")))?;
             let msgs = vec![
                 RichMessage::text("system", def.system_prompt.clone()),
                 RichMessage::text("user", format!("Working dir: {}\nTask: {prompt}", work_dir.display())),
@@ -1048,7 +1048,7 @@ fn execute_extended_action(
                 stop,
                 |_, _| {},
             )?;
-            emit(AgentEvent::Step(format!("Субагент {name} завершил работу")));
+            emit(AgentEvent::Step(bflink_i18n::trs(format!("Субагент {name} завершил работу"))));
             Ok(res.content)
         }
         "list_agents" => {
@@ -1058,21 +1058,21 @@ fn execute_extended_action(
                 .map(|(id, t)| format!("{id}: {t}"))
                 .collect();
             Ok(if lines.is_empty() {
-                "Других активных сессий нет.".into()
+                bflink_i18n::tr("Других активных сессий нет.").into()
             } else {
                 lines.join("\n")
             })
         }
         "send_message" => {
-            let to_id = req["to"].as_str().ok_or("Нужен to")?;
-            let text = req["text"].as_str().ok_or("Нужен text")?;
+            let to_id = req["to"].as_str().ok_or(bflink_i18n::tr("Нужен to"))?;
+            let text = req["text"].as_str().ok_or(bflink_i18n::tr("Нужен text"))?;
             emit(AgentEvent::SendAgentMessage {
                 to_id: to_id.into(),
                 text: text.into(),
             });
-            Ok(format!("Сообщение отправлено сессии {to_id}."))
+            Ok(bflink_i18n::trs(format!("Сообщение отправлено сессии {to_id}.")))
         }
-        other => Err(format!("Неизвестное действие: {other}")),
+        other => Err(bflink_i18n::trs(format!("Неизвестное действие: {other}"))),
     }
 }
 
@@ -1135,7 +1135,7 @@ fn parse_next_steps(v: &Value) -> Option<NextStepBox> {
         return None;
     }
     Some(NextStepBox {
-        summary: "Выберите следующий шаг:".into(),
+        summary: bflink_i18n::tr("Выберите следующий шаг:").into(),
         actions,
     })
 }
@@ -1144,8 +1144,8 @@ fn default_next_steps(session: &Session, changed: &[String], is_repo: bool) -> N
     let mut actions = Vec::new();
     if !changed.is_empty() {
         actions.push(NextStepAction {
-            label: "Запустить тесты".into(),
-            prompt: "Запусти подходящие тесты для изменённых файлов и проверь результат.".into(),
+            label: bflink_i18n::tr("Запустить тесты").into(),
+            prompt: bflink_i18n::tr("Запусти подходящие тесты для изменённых файлов и проверь результат.").into(),
         });
         if is_repo {
             actions.push(NextStepAction {
@@ -1159,25 +1159,25 @@ fn default_next_steps(session: &Session, changed: &[String], is_repo: bool) -> N
         }
     } else if is_repo {
         actions.push(NextStepAction {
-            label: "Ревью diff".into(),
+            label: bflink_i18n::tr("Ревью diff").into(),
             prompt: "/code-review".into(),
         });
     }
     if session.output_style == OutputStyle::Explanatory {
         actions.push(NextStepAction {
-            label: "Сделать здесь".into(),
-            prompt: "Продолжи и выполни предложенные улучшения здесь.".into(),
+            label: bflink_i18n::tr("Сделать здесь").into(),
+            prompt: bflink_i18n::tr("Продолжи и выполни предложенные улучшения здесь.").into(),
         });
     }
     actions.push(NextStepAction {
-        label: "Сжать контекст".into(),
+        label: bflink_i18n::tr("Сжать контекст").into(),
         prompt: "!compact".into(),
     });
     NextStepBox {
         summary: if changed.is_empty() {
-            "Ход завершён.".into()
+            bflink_i18n::tr("Ход завершён.").into()
         } else {
-            format!("Изменены файлы: {}", changed.join(", "))
+            bflink_i18n::trs(format!("Изменены файлы: {}", changed.join(", ")))
         },
         actions,
     }

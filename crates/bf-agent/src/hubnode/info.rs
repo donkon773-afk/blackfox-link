@@ -103,7 +103,7 @@ pub fn start_telemetry(node: &Arc<HubNode>) {
                 *node.telemetry.lock().unwrap() = d;
             }
         })
-        .expect("поток телеметрии");
+        .expect(bflink_i18n::tr("поток телеметрии"));
 }
 
 /// `telemetry.get()`: последний замер; без фонового сборщика — замер на месте.

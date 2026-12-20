@@ -59,7 +59,7 @@ pub fn build_rpc_cmd(
     cache: bool,
 ) -> Result<Vec<String>, String> {
     let exe = rpc_exe(bin_dir)
-        .ok_or_else(|| format!("В «{bin_dir}» нет ggml-rpc-server.exe / rpc-server.exe"))?;
+        .ok_or_else(|| bflink_i18n::trs(format!("В «{bin_dir}» нет ggml-rpc-server.exe / rpc-server.exe")))?;
     let mut cmd = vec![
         exe.to_string_lossy().into_owned(),
         "-H".into(),

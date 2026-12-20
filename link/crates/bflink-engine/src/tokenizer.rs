@@ -71,7 +71,7 @@ fn strings(info: &GgufInfo, key: &str) -> Result<Vec<String>, EngineError> {
     let items = info
         .arrays
         .get(key)
-        .ok_or_else(|| EngineError::Unsupported(format!("в модели нет {key}")))?;
+        .ok_or_else(|| EngineError::Unsupported(bflink_i18n::trs(format!("в модели нет {key}"))))?;
     Ok(items
         .iter()
         .map(|v| v.as_str().unwrap_or_default().to_string())
@@ -86,12 +86,12 @@ impl Tokenizer {
 
     pub fn new(info: &GgufInfo) -> Result<Self, EngineError> {
         let meta = |key: &str| info.meta.get(key);
-        let text = |key: &str| meta(key).and_then(Value::as_str).unwrap_or("нет");
+        let text = |key: &str| meta(key).and_then(Value::as_str).unwrap_or(bflink_i18n::tr("нет"));
         let (model, pre) = (text("tokenizer.ggml.model"), text("tokenizer.ggml.pre"));
         let Some(pattern) = pattern(pre).filter(|_| model == "gpt2") else {
-            return Err(EngineError::Unsupported(format!(
+            return Err(EngineError::Unsupported(bflink_i18n::trs(format!(
                 "токенизатор {model}/{pre}: поддержаны семейства Qwen и gpt-oss"
-            )));
+            ))));
         };
         let harmony = pre == "gpt-4o";
         let tokens = strings(info, "tokenizer.ggml.tokens")?;

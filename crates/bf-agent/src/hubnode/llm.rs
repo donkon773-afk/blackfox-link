@@ -61,7 +61,7 @@ pub fn read_head(rd: &mut impl BufRead) -> io::Result<(u16, Vec<(String, String)
         .split_whitespace()
         .nth(1)
         .and_then(|c| c.parse().ok())
-        .ok_or_else(|| io::Error::other("ответ не HTTP"))?;
+        .ok_or_else(|| io::Error::other(bflink_i18n::tr("ответ не HTTP")))?;
     let mut hdrs = vec![];
     loop {
         let mut h = String::new();
@@ -106,7 +106,7 @@ pub fn read_chunked(rd: &mut impl BufRead, out: &mut Vec<u8>, max: usize) -> io:
             return Ok(());
         }
         let size = usize::from_str_radix(line.trim().split(';').next().unwrap_or("").trim(), 16)
-            .map_err(|_| io::Error::other("неверный кусок chunked"))?;
+            .map_err(|_| io::Error::other(bflink_i18n::tr("неверный кусок chunked")))?;
         if size == 0 {
             let mut t = String::new();
             while rd.read_line(&mut t)? > 2 {
@@ -117,7 +117,7 @@ pub fn read_chunked(rd: &mut impl BufRead, out: &mut Vec<u8>, max: usize) -> io:
         let mut buf = vec![0u8; size];
         rd.read_exact(&mut buf)?;
         if out.len() + size > max {
-            return Err(io::Error::other("ответ больше предела"));
+            return Err(io::Error::other(bflink_i18n::tr("ответ больше предела")));
         }
         out.extend_from_slice(&buf);
         let mut crlf = [0u8; 2];

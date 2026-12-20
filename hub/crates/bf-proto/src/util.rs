@@ -9,7 +9,7 @@ use subtle::ConstantTimeEq;
 pub const SIG_WINDOW_S: f64 = 600.0;
 
 pub fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
-    let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC принимает ключ любой длины");
+    let mut mac = Hmac::<Sha256>::new_from_slice(key).expect(bflink_i18n::tr("HMAC принимает ключ любой длины"));
     mac.update(msg);
     mac.finalize().into_bytes().into()
 }

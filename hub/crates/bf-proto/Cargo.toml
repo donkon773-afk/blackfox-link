@@ -8,6 +8,7 @@ license = "LicenseRef-Proprietary"
 publish = false
 
 [dependencies]
+bflink-i18n = { path = "../../../link/crates/bflink-i18n" }
 base64.workspace = true
 getrandom.workspace = true
 hex.workspace = true

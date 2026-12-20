@@ -46,7 +46,7 @@ impl Host for RealHost {
     ) -> std::io::Result<(u32, Option<Child>)> {
         let (program, args) = cmd
             .split_first()
-            .ok_or_else(|| std::io::Error::other("пустая команда"))?;
+            .ok_or_else(|| std::io::Error::other(bflink_i18n::tr("пустая команда")))?;
         let mut c = bflink_sys::command(program);
         c.args(args)
             .stdin(Stdio::null())
@@ -106,7 +106,7 @@ impl Host for Fake {
             ("powercfg", "/getactivescheme") => {
                 let guid = self.scheme.lock().unwrap().clone();
                 let name = POWER_PLANS.iter().find(|p| p.1 == guid).map_or("?", |p| p.2);
-                (0, format!("GUID схемы питания: {guid}  ({name})"))
+                (0, bflink_i18n::trs(format!("GUID схемы питания: {guid}  ({name})")))
             }
             ("powercfg", "/setactive") => {
                 *self.scheme.lock().unwrap() = arg(2).into();
@@ -163,7 +163,7 @@ impl Host for Fake {
 /// Код −1 — не запустилось или не уложилось во время.
 pub fn run(argv: &[&str], timeout: Duration, cwd: Option<&Path>) -> (i32, String) {
     let Some((program, args)) = argv.split_first() else {
-        return (-1, "пустая команда".into());
+        return (-1, bflink_i18n::tr("пустая команда").into());
     };
     let mut cmd = bflink_sys::command(program);
     cmd.args(args)
@@ -346,7 +346,7 @@ pub fn power_plan(h: &dyn Host) -> Value {
 
 pub fn set_power_plan(h: &dyn Host, key: &str) -> (bool, String) {
     let Some(&(_, guid, label)) = POWER_PLANS.iter().find(|p| p.0 == key) else {
-        return (false, "неизвестная схема".into());
+        return (false, bflink_i18n::tr("неизвестная схема").into());
     };
     let t = Duration::from_secs(8);
     let (mut rc, mut out) = h.run(&["powercfg", "/setactive", guid], t, None);
@@ -356,13 +356,13 @@ pub fn set_power_plan(h: &dyn Host, key: &str) -> (bool, String) {
         (rc, out) = h.run(&["powercfg", "/setactive", guid], t, None);
     }
     if rc == 0 {
-        (true, format!("Включена схема «{label}»."))
+        (true, bflink_i18n::trs(format!("Включена схема «{label}».")))
     } else {
         let msg = out.trim();
         (
             false,
             if msg.is_empty() {
-                "не удалось".into()
+                bflink_i18n::tr("не удалось").into()
             } else {
                 msg.into()
             },
@@ -398,7 +398,7 @@ pub fn firewall_open_proto(
     if !h.is_admin() {
         return (
             false,
-            "Нужны права администратора: запустите программу «от имени администратора».".into(),
+            bflink_i18n::tr("Нужны права администратора: запустите программу «от имени администратора».").into(),
         );
     }
     let t = Duration::from_secs(10);
@@ -435,7 +435,7 @@ pub fn firewall_open_proto(
     (
         rc == 0,
         if rc == 0 {
-            "Правило добавлено.".into()
+            bflink_i18n::tr("Правило добавлено.").into()
         } else {
             out.trim().into()
         },
@@ -444,7 +444,7 @@ pub fn firewall_open_proto(
 
 pub fn firewall_close(h: &dyn Host, name: &str) -> (bool, String) {
     if !h.is_admin() {
-        return (false, "Нужны права администратора.".into());
+        return (false, bflink_i18n::tr("Нужны права администратора.").into());
     }
     let rule = format!("name={name}");
     let (rc, out) = h.run(
@@ -455,7 +455,7 @@ pub fn firewall_close(h: &dyn Host, name: &str) -> (bool, String) {
     (
         rc == 0,
         if rc == 0 {
-            "Правило удалено.".into()
+            bflink_i18n::tr("Правило удалено.").into()
         } else {
             out.trim().into()
         },
@@ -509,7 +509,7 @@ pub fn parse_wifi(out: &str) -> Map<String, Value> {
             if let Ok(f) = num(value).replace(',', ".").parse::<f64>() {
                 put("tx", json!(f));
             }
-        } else if label_l == "сигнал" || label_l == "signal" {
+        } else if label_l == bflink_i18n::tr("сигнал") || label_l == "signal" {
             let d: String = value.chars().take_while(char::is_ascii_digit).collect();
             if !d.is_empty() && value[d.len()..].trim_start().starts_with('%') {
                 put("signal", json!(d));
@@ -525,7 +525,7 @@ pub fn wifi(h: &dyn Host) -> Value {
         Duration::from_secs(6),
         None,
     );
-    let looks_like_wifi = ["SSID", "Канал", "Channel"].iter().any(|k| out.contains(k));
+    let looks_like_wifi = ["SSID", bflink_i18n::tr("Канал"), "Channel"].iter().any(|k| out.contains(k));
     if rc != 0 || !looks_like_wifi {
         // Windows 11 отдаёт netsh wlan только с включённой геолокацией: берём скорость у адаптера
         return wifi_fallback(h);

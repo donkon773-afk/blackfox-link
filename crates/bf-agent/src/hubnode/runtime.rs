@@ -63,28 +63,28 @@ impl Runs {
 pub fn gguf_metadata(path: &Path) -> Result<Map<String, Value>, String> {
     let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let size = f.metadata().map_err(|e| e.to_string())?.len();
-    let bad = || "Повреждён заголовок GGUF".to_string();
+    let bad = || bflink_i18n::tr("Повреждён заголовок GGUF").to_string();
     fn rd<const N: usize>(f: &mut std::fs::File) -> Result<[u8; N], String> {
         let mut b = [0u8; N];
-        f.read_exact(&mut b).map_err(|_| "Повреждён заголовок GGUF".to_string())?;
+        f.read_exact(&mut b).map_err(|_| bflink_i18n::tr("Повреждён заголовок GGUF").to_string())?;
         Ok(b)
     }
     let mut magic = [0u8; 4];
     f.read_exact(&mut magic).map_err(|_| bad())?;
     let ver = u32::from_le_bytes(rd::<4>(&mut f)?);
     if &magic != b"GGUF" || !(2..=3).contains(&ver) {
-        return Err("Нужен GGUF версии 2 или 3".into());
+        return Err(bflink_i18n::tr("Нужен GGUF версии 2 или 3").into());
     }
     let tensors = u64::from_le_bytes(rd::<8>(&mut f)?);
     let count = u64::from_le_bytes(rd::<8>(&mut f)?);
     if count > 100_000 || tensors > 1_000_000 {
-        return Err("Недопустимый заголовок GGUF".into());
+        return Err(bflink_i18n::tr("Недопустимый заголовок GGUF").into());
     }
     fn string(f: &mut std::fs::File, size: u64, keep: bool) -> Result<String, String> {
         let n = u64::from_le_bytes(rd::<8>(f)?);
         let pos = f.stream_position().map_err(|e| e.to_string())?;
         if n > 16 * 1024 * 1024 || pos + n > size {
-            return Err("Недопустимая строка в GGUF".into());
+            return Err(bflink_i18n::tr("Недопустимая строка в GGUF").into());
         }
         if keep && n <= 4096 {
             let mut b = vec![0u8; n as usize];
@@ -121,13 +121,13 @@ pub fn gguf_metadata(path: &Path) -> Result<Map<String, Value>, String> {
                 let sub = u32::from_le_bytes(rd::<4>(f)?);
                 let count = u64::from_le_bytes(rd::<8>(f)?);
                 if count > 2_000_000 {
-                    return Err("Слишком большой массив GGUF".into());
+                    return Err(bflink_i18n::tr("Слишком большой массив GGUF").into());
                 }
                 if let Some(s) = scalar_size(sub) {
                     let n = s * count;
                     let pos = f.stream_position().map_err(|e| e.to_string())?;
                     if pos + n > size {
-                        return Err("Повреждён массив GGUF".into());
+                        return Err(bflink_i18n::tr("Повреждён массив GGUF").into());
                     }
                     f.seek(SeekFrom::Current(n as i64)).map_err(|e| e.to_string())?;
                 } else {
@@ -137,7 +137,7 @@ pub fn gguf_metadata(path: &Path) -> Result<Map<String, Value>, String> {
                 }
                 Value::Null
             }
-            _ => return Err("Неизвестный тип GGUF".into()),
+            _ => return Err(bflink_i18n::tr("Неизвестный тип GGUF").into()),
         })
     }
     const TAILS: [&str; 8] = ["block_count", "embedding_length", "attention.head_count", "attention.head_count_kv",
@@ -152,7 +152,7 @@ pub fn gguf_metadata(path: &Path) -> Result<Map<String, Value>, String> {
             out.insert(key, v);
         }
         if f.stream_position().map_err(|e| e.to_string())? > 128 * 1024 * 1024 {
-            return Err("Слишком большой заголовок GGUF".into());
+            return Err(bflink_i18n::tr("Слишком большой заголовок GGUF").into());
         }
     }
     out.insert("file_bytes".into(), json!(size));
@@ -173,7 +173,7 @@ fn extra_defaults() -> Map<String, Value> {
 
 /// `tiered_profile`: проверенный профиль запуска.
 pub fn profile(raw: &Value) -> Result<Map<String, Value>, String> {
-    let raw = raw.as_object().ok_or("Профиль должен быть объектом")?;
+    let raw = raw.as_object().ok_or(bflink_i18n::tr("Профиль должен быть объектом"))?;
     let threads = (std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4) / 2).max(1);
     let base = json!({"model_path": "", "exe": "", "port": 1237, "context": 4096, "gpu_layers": -1, "gpu_gib": 8.0,
                       "ram_gib": 16.0, "disk_offload": true, "cpu_experts": false, "moe_cache_mib": 0, "threads": threads,
@@ -181,7 +181,7 @@ pub fn profile(raw: &Value) -> Result<Map<String, Value>, String> {
     let mut p = base.as_object().unwrap().clone();
     let extra = extra_defaults();
     if raw.keys().any(|k| !p.contains_key(k) && !extra.contains_key(k)) {
-        return Err("Неизвестные поля профиля".into());
+        return Err(bflink_i18n::tr("Неизвестные поля профиля").into());
     }
     p.extend(extra.clone());
     p.extend(raw.clone());
@@ -194,28 +194,28 @@ pub fn profile(raw: &Value) -> Result<Map<String, Value>, String> {
     for (k, lo, hi) in ranges {
         match p[k].as_i64().filter(|_| p[k].is_i64() || p[k].is_u64()) {
             Some(v) if (lo..=hi).contains(&v) => {}
-            _ => return Err(format!("{k}: целое вне диапазона")),
+            _ => return Err(bflink_i18n::trs(format!("{k}: целое вне диапазона"))),
         }
     }
     for k in ["gpu_gib", "ram_gib"] {
         match p[k].as_f64() {
             Some(v) if v.is_finite() && (0.0..=4096.0).contains(&v) => {}
-            _ => return Err(format!("{k}: некорректный бюджет GiB")),
+            _ => return Err(bflink_i18n::trs(format!("{k}: некорректный бюджет GiB"))),
         }
     }
     for k in ["disk_offload", "cpu_experts", "mlock", "mtp"] {
         if !p[k].is_boolean() {
-            return Err(format!("{k}: нужен boolean"));
+            return Err(bflink_i18n::trs(format!("{k}: нужен boolean")));
         }
     }
     for k in ["model_path", "exe", "alias", "mmproj", "draft_model", "tensor_split"] {
         match p[k].as_str() {
             Some(s) if s.len() <= 2000 && !s.contains('\0') => {}
-            _ => return Err(format!("{k}: неверная строка")),
+            _ => return Err(bflink_i18n::trs(format!("{k}: неверная строка"))),
         }
     }
     if !Regex::new(r"^[\w.\-]{1,80}$").unwrap().is_match(p["alias"].as_str().unwrap()) {
-        return Err("alias: 1–80 букв, цифр, точек, дефисов".into());
+        return Err(bflink_i18n::tr("alias: 1–80 букв, цифр, точек, дефисов").into());
     }
     let ids: Vec<&str> = ENGINES.iter().map(|e| e.id).collect();
     let allowed: [(&str, &[&str]); 7] = [("engine", &ids), ("flash_attn", &["", "on", "off", "auto"]), ("cache_type_k", &CACHE_TYPES),
@@ -224,12 +224,12 @@ pub fn profile(raw: &Value) -> Result<Map<String, Value>, String> {
     for (k, list) in allowed {
         match p[k].as_str() {
             Some(s) if list.contains(&s) => {}
-            _ => return Err(format!("{k}: недопустимое значение")),
+            _ => return Err(bflink_i18n::trs(format!("{k}: недопустимое значение"))),
         }
     }
     let ts = p["tensor_split"].as_str().unwrap();
     if !ts.is_empty() && !Regex::new(r"^\d+(\.\d+)?(,\d+(\.\d+)?){0,15}$").unwrap().is_match(ts) {
-        return Err("tensor_split: доли через запятую, например 70,30".into());
+        return Err(bflink_i18n::tr("tensor_split: доли через запятую, например 70,30").into());
     }
     let eng = engines::engine(p["engine"].as_str().unwrap()).unwrap();
     let mut unsupported: Vec<String> = extra
@@ -245,7 +245,7 @@ pub fn profile(raw: &Value) -> Result<Map<String, Value>, String> {
         }
     }
     if !unsupported.is_empty() {
-        return Err(format!("{} не поддерживает: {}", eng.title, unsupported.join(", ")));
+        return Err(bflink_i18n::trs(format!("{} не поддерживает: {}", eng.title, unsupported.join(", "))));
     }
     Ok(p)
 }
@@ -275,7 +275,7 @@ fn model_file(node: &HubNode, value: &str, what: &str) -> Result<String, String>
     let base = node.models_dir().canonicalize().unwrap_or_else(|_| node.models_dir().to_path_buf());
     let gguf = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("gguf"));
     if !gguf || !p.is_file() || !p.starts_with(&base) {
-        return Err(format!("{what}: нужен .gguf из каталога моделей"));
+        return Err(bflink_i18n::trs(format!("{what}: нужен .gguf из каталога моделей")));
     }
     Ok(p.to_string_lossy().into_owned())
 }
@@ -365,13 +365,13 @@ pub fn plan(node: &HubNode, raw: &Value) -> Result<Value, String> {
     let p = profile(raw)?;
     let engine = s(&p, "engine").to_string();
     if engine == "exllamav3" {
-        return Err("ExLlamaV3 (TabbyAPI): запуск через bf-agent не перенесён".into());
+        return Err(bflink_i18n::tr("ExLlamaV3 (TabbyAPI): запуск через bf-agent не перенесён").into());
     }
     let llama = engine == "llamacpp" || engine == "ik_llama";
     let model = in_models(node, s(&p, "model_path"));
     let is_gguf = model.extension().is_some_and(|e| e.eq_ignore_ascii_case("gguf"));
     if !is_gguf || !model.is_file() {
-        return Err("GGUF-файл не найден на выбранном узле".into());
+        return Err(bflink_i18n::tr("GGUF-файл не найден на выбранном узле").into());
     }
     let why = engines::gguf_file_problem(&model);
     if !why.is_empty() {
@@ -381,10 +381,10 @@ pub fn plan(node: &HubNode, raw: &Value) -> Result<Value, String> {
     let exe = if exe_given.is_empty() { engines::find_engine(node, &engine) } else { Some(PathBuf::from(exe_given)) };
     let exe = match exe.filter(|e| e.is_file()) {
         Some(e) => e.canonicalize().unwrap_or(e),
-        None if engine == "llamacpp" => return Err("llama-server не найден: укажите путь к исполняемому файлу".into()),
+        None if engine == "llamacpp" => return Err(bflink_i18n::tr("llama-server не найден: укажите путь к исполняемому файлу").into()),
         None => {
             let e = engines::engine(&engine).unwrap();
-            return Err(format!("{} не найден: установите движок или укажите путь к {}", e.title, e.bin));
+            return Err(bflink_i18n::trs(format!("{} не найден: установите движок или укажите путь к {}", e.title, e.bin)));
         }
     };
     if node.no_shell() {
@@ -398,24 +398,24 @@ pub fn plan(node: &HubNode, raw: &Value) -> Result<Value, String> {
     let name = model.file_name().unwrap().to_string_lossy().into_owned();
     if let Some(c) = Regex::new(r"(?i)^(.+)-(\d{5})-of-(\d{5})\.gguf$").unwrap().captures(&name) {
         if c[2].parse::<u32>().unwrap_or(0) != 1 {
-            return Err("Выберите первый шард GGUF (00001)".into());
+            return Err(bflink_i18n::tr("Выберите первый шард GGUF (00001)").into());
         }
         let count: u32 = c[3].parse().unwrap_or(0);
         if !(1..=256).contains(&count) {
-            return Err("Некорректное число шардов".into());
+            return Err(bflink_i18n::tr("Некорректное число шардов").into());
         }
         parts = (1..=count).map(|k| model.with_file_name(format!("{}-{k:05}-of-{count:05}.gguf", &c[1]))).collect();
         if parts.iter().any(|f| !f.is_file()) {
-            return Err("Не хватает шардов GGUF".into());
+            return Err(bflink_i18n::tr("Не хватает шардов GGUF").into());
         }
         for f in &parts[1..] {
             let why = engines::gguf_file_problem(f);
             if !why.is_empty() {
-                return Err(format!("Шард {}: {why}", f.file_name().unwrap().to_string_lossy()));
+                return Err(bflink_i18n::trs(format!("Шард {}: {why}", f.file_name().unwrap().to_string_lossy())));
             }
         }
     } else if meta.get("split.count").and_then(Value::as_i64).unwrap_or(1) > 1 {
-        return Err("Шардированная модель должна сохранять имена 00001-of-000NN.gguf".into());
+        return Err(bflink_i18n::tr("Шардированная модель должна сохранять имена 00001-of-000NN.gguf").into());
     }
     let gib = 1024f64.powi(3);
     let weights = parts.iter().map(|f| std::fs::metadata(f).map(|m| m.len()).unwrap_or(0)).sum::<u64>() as f64 / gib;
@@ -423,7 +423,7 @@ pub fn plan(node: &HubNode, raw: &Value) -> Result<Value, String> {
     let mi = |k: &str| meta.get(&format!("{arch}.{k}")).and_then(Value::as_i64).unwrap_or(0);
     let layers = mi("block_count");
     if !(1..=1024).contains(&layers) {
-        return Err("В GGUF нет корректного block_count; автоматическое размещение невозможно".into());
+        return Err(bflink_i18n::tr("В GGUF нет корректного block_count; автоматическое размещение невозможно").into());
     }
     let (emb, heads) = (mi("embedding_length"), mi("attention.head_count"));
     let kvheads = if mi("attention.head_count_kv") > 0 { mi("attention.head_count_kv") } else { heads };
@@ -444,24 +444,24 @@ pub fn plan(node: &HubNode, raw: &Value) -> Result<Value, String> {
     let gpu = layer_size * ngl as f64;
     let host = (weights - gpu).max(0.0);
     let disk = if b(&p, "disk_offload") { (host - f(&p, "ram_gib")).max(0.0) } else { 0.0 };
-    let mut warnings = vec!["Оценка: KV-кеш и служебные буферы зависят от архитектуры. Бюджет ОЗУ — цель планировщика, не жёсткий лимит процесса.".to_string()];
+    let mut warnings = vec![bflink_i18n::tr("Оценка: KV-кеш и служебные буферы зависят от архитектуры. Бюджет ОЗУ — цель планировщика, не жёсткий лимит процесса.").to_string()];
     if !llama {
-        warnings = vec![format!("Слои и эксперты размещает сам движок {}; расчёт — ориентир по размеру весов.", engines::engine(&engine).unwrap().title)];
+        warnings = vec![bflink_i18n::trs(format!("Слои и эксперты размещает сам движок {}; расчёт — ориентир по размеру весов.", engines::engine(&engine).unwrap().title))];
     } else if b(&p, "disk_offload") {
-        warnings.push("GGUF отображается через mmap. ОС читает страницы с диска по запросу и управляет кешем ОЗУ. Для активной подкачки нужен SSD; скорость может резко снизиться.".into());
+        warnings.push(bflink_i18n::tr("GGUF отображается через mmap. ОС читает страницы с диска по запросу и управляет кешем ОЗУ. Для активной подкачки нужен SSD; скорость может резко снизиться.").into());
     } else if host + kv + 1.0 > f(&p, "ram_gib") {
-        return Err("Недостаточно бюджета ОЗУ: включите дисковый режим, уменьшите контекст или выберите меньшую модель".into());
+        return Err(bflink_i18n::tr("Недостаточно бюджета ОЗУ: включите дисковый режим, уменьшите контекст или выберите меньшую модель").into());
     }
     if moe > 0.0 && !b(&p, "cpu_experts") {
-        return Err("Кеш экспертов GPU требует CPU experts".into());
+        return Err(bflink_i18n::tr("Кеш экспертов GPU требует CPU experts").into());
     }
     if moe / 1024.0 > f(&p, "gpu_gib") {
-        return Err("Кеш экспертов превышает бюджет GPU".into());
+        return Err(bflink_i18n::tr("Кеш экспертов превышает бюджет GPU").into());
     }
     if b(&p, "cpu_experts") {
-        warnings.push("CPU experts меняет распределение MoE; показанная оценка слоёв приблизительна.".into());
+        warnings.push(bflink_i18n::tr("CPU experts меняет распределение MoE; показанная оценка слоёв приблизительна.").into());
         if mi("expert_count") == 0 {
-            return Err("CPU experts доступен только для MoE-моделей".into());
+            return Err(bflink_i18n::tr("CPU experts доступен только для MoE-моделей").into());
         }
     }
     let mut cmd = engine_command(node, &p, &exe.to_string_lossy(), &model, ngl)?;
@@ -474,7 +474,7 @@ pub fn plan(node: &HubNode, raw: &Value) -> Result<Value, String> {
     let ex = p["extra"].as_object().cloned().unwrap_or_default();
     if !ex.is_empty() {
         if node.no_shell() {
-            return Err(format!("{}: свои параметры движка недоступны", super::actions::NO_SHELL_ERROR));
+            return Err(bflink_i18n::trs(format!("{}: свои параметры движка недоступны", super::actions::NO_SHELL_ERROR)));
         }
         let opts = engines::options(node, &engine, Some(Path::new(&cmd[0])))?;
         cmd = engines::apply_extra(&cmd, &ex, &opts)?;
@@ -517,14 +517,14 @@ pub fn start(node: &Arc<HubNode>, raw: &Value) -> Result<Value, String> {
     let own_alive = node.runtime.runs.lock().unwrap().get(&want).and_then(|r| r["pid"].as_u64()).is_some_and(|p| node.host.alive(p as u32));
     if own_alive {
         stop(node, Some(&json!(want)))?;
-        note = format!("прежняя модель на порту {want} выгружена");
+        note = bflink_i18n::trs(format!("прежняя модель на порту {want} выгружена"));
     }
     let mut port = want;
     if !port_free(port) {
         std::thread::sleep(Duration::from_secs(if note.is_empty() { 2 } else { 5 }));
         if !port_free(port) {
-            port = (want.saturating_add(1)..=65535).find(|p| port_free(*p)).ok_or("нет свободного порта")?;
-            note = format!("порт {want} занят другой программой — модель запущена на порту {port}");
+            port = (want.saturating_add(1)..=65535).find(|p| port_free(*p)).ok_or(bflink_i18n::tr("нет свободного порта"))?;
+            note = bflink_i18n::trs(format!("порт {want} занят другой программой — модель запущена на порту {port}"));
             let mut r = raw.clone();
             r["port"] = json!(port);
             plan_v = plan(node, &r)?;
@@ -554,7 +554,7 @@ fn launch(node: &Arc<HubNode>, mut plan_v: Value) -> Result<Value, String> {
                     let o = node.host.run(&[cmd[0].clone(), "--help".into()], Duration::from_secs(15), None, Some(env.clone()), None);
                     let h = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
                     if !(o.code == 0 || h.contains("--port")) {
-                        return Err("llama-server не запускается: проверьте DLL и совместимость сборки".into());
+                        return Err(bflink_i18n::tr("llama-server не запускается: проверьте DLL и совместимость сборки").into());
                     }
                     node.runtime.help.lock().unwrap().insert(exe.clone(), h.clone());
                     h
@@ -570,7 +570,7 @@ fn launch(node: &Arc<HubNode>, mut plan_v: Value) -> Result<Value, String> {
             };
             cmd.extend(["--load-mode".into(), mode.into()]);
         } else if !b(&p, "disk_offload") && !help.contains("--no-mmap") {
-            return Err("Эта сборка не поддерживает управление mmap".into());
+            return Err(bflink_i18n::tr("Эта сборка не поддерживает управление mmap").into());
         }
         if b(&p, "disk_offload") {
             if help.contains("--lazy-mode") {
@@ -581,10 +581,10 @@ fn launch(node: &Arc<HubNode>, mut plan_v: Value) -> Result<Value, String> {
             }
         }
         if i(&p, "moe_cache_mib") > 0 && !help.contains("--moe-cache-mib") {
-            return Err("Эта сборка не поддерживает кеш экспертов GPU".into());
+            return Err(bflink_i18n::tr("Эта сборка не поддерживает кеш экспертов GPU").into());
         }
         if b(&p, "cpu_experts") && !help.contains("--cpu-moe") {
-            return Err("Эта сборка llama.cpp не поддерживает --cpu-moe".into());
+            return Err(bflink_i18n::tr("Эта сборка llama.cpp не поддерживает --cpu-moe").into());
         }
         if Regex::new(r"--fit\s+[\[<{]").unwrap().is_match(&help) || help.contains("--fit on|off") {
             cmd.extend(["--fit".into(), "off".into()]);
@@ -592,7 +592,7 @@ fn launch(node: &Arc<HubNode>, mut plan_v: Value) -> Result<Value, String> {
         for flag in ["--flash-attn", "--cache-type-k", "--cache-type-v", "--split-mode", "--tensor-split", "--reasoning",
                      "--batch-size", "--ubatch-size", "--main-gpu", "--seed", "--cache-ram", "--mlock", "--mmproj", "--model-draft"] {
             if cmd.iter().any(|a| a == flag) && !help.contains(flag) {
-                return Err(format!("Эта сборка движка не поддерживает {flag}"));
+                return Err(bflink_i18n::trs(format!("Эта сборка движка не поддерживает {flag}")));
             }
         }
     }
@@ -604,7 +604,7 @@ fn launch(node: &Arc<HubNode>, mut plan_v: Value) -> Result<Value, String> {
     let ram_part = if b(&p, "disk_offload") { 0.0 } else { plan_v["placement"]["ram_gib"].as_f64().unwrap_or(0.0) };
     let required = ram_part + plan_v["kv_estimate_gib"].as_f64().unwrap_or(0.0) + 1.0;
     if sys.total_memory() > 0 && required > available {
-        return Err(format!("Недостаточно свободной ОЗУ для кеша и буферов: нужно примерно {required:.1} GiB, доступно {available:.1} GiB"));
+        return Err(bflink_i18n::trs(format!("Недостаточно свободной ОЗУ для кеша и буферов: нужно примерно {required:.1} GiB, доступно {available:.1} GiB")));
     }
     let logs = super::local_data().join("BlackFox").join("runtime").join("logs");
     let _ = std::fs::create_dir_all(&logs);
@@ -652,10 +652,10 @@ fn watch(node: &Arc<HubNode>, port: u16, pid: u32) {
 
 /// `tiered_stop`.
 pub fn stop(node: &HubNode, port: Option<&Value>) -> Result<Value, String> {
-    let port = port.and_then(super::py_int).ok_or("Этот процесс не запускался загрузчиком BlackFox")? as u16;
+    let port = port.and_then(super::py_int).ok_or(bflink_i18n::tr("Этот процесс не запускался загрузчиком BlackFox"))? as u16;
     let pid = {
         let runs = node.runtime.runs.lock().unwrap();
-        let r = runs.get(&port).ok_or("Этот процесс не запускался загрузчиком BlackFox")?;
+        let r = runs.get(&port).ok_or(bflink_i18n::tr("Этот процесс не запускался загрузчиком BlackFox"))?;
         r["pid"].as_u64().unwrap_or(0) as u32
     };
     if node.host.alive(pid) {

@@ -198,7 +198,7 @@ fn translit_ru(c: char) -> Option<&'static str> {
 pub fn create_branch(dir: &Path, branch: &str) -> Result<String, String> {
     let b = branch.trim();
     if b.is_empty() || b.contains("..") || b.starts_with('-') {
-        return Err("Некорректное имя ветки".into());
+        return Err(bflink_i18n::tr("Некорректное имя ветки").into());
     }
     git(dir, &["checkout", "-B", b])
 }
@@ -206,7 +206,7 @@ pub fn create_branch(dir: &Path, branch: &str) -> Result<String, String> {
 pub fn stage_and_commit(dir: &Path, message: &str) -> Result<String, String> {
     let msg = message.trim();
     if msg.is_empty() {
-        return Err("Укажите сообщение коммита".into());
+        return Err(bflink_i18n::tr("Укажите сообщение коммита").into());
     }
     git(dir, &["add", "-A"])?;
     git(dir, &["commit", "-m", msg])
@@ -223,7 +223,7 @@ pub fn push(dir: &Path, branch: Option<&str>) -> Result<String, String> {
 pub fn revert_file(dir: &Path, rel_path: &str) -> Result<String, String> {
     let p = rel_path.trim();
     if p.is_empty() || p.starts_with('-') {
-        return Err("Некорректный путь".into());
+        return Err(bflink_i18n::tr("Некорректный путь").into());
     }
     git(dir, &["checkout", "--", p])
 }
@@ -271,7 +271,7 @@ pub fn worktree_list(repo_dir: &Path) -> Vec<WorktreeInfo> {
 pub fn worktree_create(repo_dir: &Path, branch: &str) -> Result<WorktreeInfo, String> {
     let b = branch.trim();
     if b.is_empty() || b.starts_with('-') || b.contains("..") {
-        return Err("Некорректное имя ветки для worktree".into());
+        return Err(bflink_i18n::tr("Некорректное имя ветки для worktree").into());
     }
     let root = worktrees_root();
     fs::create_dir_all(&root).map_err(|e| e.to_string())?;
@@ -320,7 +320,7 @@ pub fn worktree_cleanup_stale(repo_dir: &Path) -> Result<String, String> {
             }
         }
     }
-    Ok(format!("Очищено неиспользуемых worktree: {removed}"))
+    Ok(bflink_i18n::trs(format!("Очищено неиспользуемых worktree: {removed}")))
 }
 
 // --- Pull Requests (`gh` CLI) ---
@@ -416,15 +416,15 @@ pub fn pr_enable_auto_merge(dir: &Path, number: u64) -> Result<String, String> {
 
 pub fn security_scan_diff(diff_text: &str) -> Vec<ReviewFinding> {
     let patterns: [(&str, &str, &str); 9] = [
-        ("high", "Возможный API-ключ / секрет", "sk-"),
-        ("high", "Возможный GitHub токен", "ghp_"),
-        ("high", "Приватный ключ в diff", "BEGIN PRIVATE KEY"),
-        ("high", "Возможный жёстко зашитый пароль", "password = \""),
-        ("high", "Отключение TLS проверки", "danger_accept_invalid_certs"),
-        ("medium", "Использование eval()/exec()", "eval("),
-        ("medium", "Небезопасный shell=True", "shell=True"),
-        ("medium", "SQL-конкатенация", "SELECT * FROM \" +"),
-        ("low", "Оставлен TODO/FIXME/HACK", "TODO"),
+        ("high", bflink_i18n::tr("Возможный API-ключ / секрет"), "sk-"),
+        ("high", bflink_i18n::tr("Возможный GitHub токен"), "ghp_"),
+        ("high", bflink_i18n::tr("Приватный ключ в diff"), "BEGIN PRIVATE KEY"),
+        ("high", bflink_i18n::tr("Возможный жёстко зашитый пароль"), "password = \""),
+        ("high", bflink_i18n::tr("Отключение TLS проверки"), "danger_accept_invalid_certs"),
+        ("medium", bflink_i18n::tr("Использование eval()/exec()"), "eval("),
+        ("medium", bflink_i18n::tr("Небезопасный shell=True"), "shell=True"),
+        ("medium", bflink_i18n::tr("SQL-конкатенация"), "SELECT * FROM \" +"),
+        ("low", bflink_i18n::tr("Оставлен TODO/FIXME/HACK"), "TODO"),
     ];
     let mut findings = Vec::new();
     for line in diff_text.lines() {

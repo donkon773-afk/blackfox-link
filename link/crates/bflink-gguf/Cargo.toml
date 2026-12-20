@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+bflink-i18n = { path = "../bflink-i18n" }
 thiserror.workspace = true
 
 [dev-dependencies]

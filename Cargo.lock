@@ -235,6 +235,7 @@ dependencies = [
  "bf-proto",
  "bflink-core",
  "bflink-gguf",
+ "bflink-i18n",
  "bflink-sys",
  "crc32fast",
  "getrandom 0.4.4",
@@ -278,6 +279,7 @@ name = "bf-proto"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "bflink-i18n",
  "getrandom 0.4.4",
  "hex",
  "hmac",
@@ -300,6 +302,7 @@ dependencies = [
  "bflink-engines",
  "bflink-gguf",
  "bflink-hf",
+ "bflink-i18n",
  "bflink-net",
  "bflink-setup",
  "bflink-sys",
@@ -314,6 +317,7 @@ version = "0.2.0-dev"
 dependencies = [
  "base64 0.23.1",
  "bflink-core",
+ "bflink-i18n",
  "image",
  "regex",
  "serde",
@@ -329,6 +333,7 @@ dependencies = [
 name = "bflink-core"
 version = "0.2.0-dev"
 dependencies = [
+ "bflink-i18n",
  "serde",
  "serde_json",
  "tempfile",
@@ -340,6 +345,7 @@ name = "bflink-engine"
 version = "0.2.0-dev"
 dependencies = [
  "bflink-gguf",
+ "bflink-i18n",
  "getrandom 0.3.4",
  "minijinja",
  "minijinja-contrib",
@@ -358,6 +364,7 @@ dependencies = [
  "bflink-core",
  "bflink-engine",
  "bflink-gguf",
+ "bflink-i18n",
  "bflink-sys",
  "serde_json",
  "tempfile",
@@ -368,6 +375,7 @@ dependencies = [
 name = "bflink-gguf"
 version = "0.2.0-dev"
 dependencies = [
+ "bflink-i18n",
  "tempfile",
  "thiserror 2.0.21",
 ]
@@ -385,12 +393,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "bflink-i18n"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "bflink-net"
 version = "0.2.0-dev"
 dependencies = [
  "bf-agent",
  "bf-core",
  "bflink-core",
+ "bflink-i18n",
  "serde",
  "serde_json",
  "tempfile",
@@ -403,6 +421,7 @@ version = "0.2.0-dev"
 dependencies = [
  "bf-core",
  "bflink-core",
+ "bflink-i18n",
  "bflink-net",
  "bflink-sys",
  "serde_json",
