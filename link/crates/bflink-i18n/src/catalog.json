@@ -12934,5 +12934,221 @@
 "kind": "template",
 "en": "Address {} is already taken by the machine “{}”.",
 "uk": "Адреса {} уже зайнята машиною «{}»."
+},
+{
+"ru": "Внешние серверы моделей",
+"kind": "plain",
+"en": "External model servers",
+"uk": "Зовнішні сервери моделей"
+},
+{
+"ru": "OpenAI-совместимый",
+"kind": "plain",
+"en": "OpenAI-compatible",
+"uk": "Сумісний з OpenAI"
+},
+{
+"ru": "Пустой адрес — сервер не опрашивается.",
+"kind": "plain",
+"en": "Empty address — the server is not polled.",
+"uk": "Порожня адреса — сервер не опитується."
+},
+{
+"ru": "Чат: значения по умолчанию",
+"kind": "plain",
+"en": "Chat: defaults",
+"uk": "Чат: типові значення"
+},
+{
+"ru": "Токенов в ответе, не больше",
+"kind": "plain",
+"en": "Tokens per reply, at most",
+"uk": "Токенів у відповіді, не більше"
+},
+{
+"ru": "Системная подсказка",
+"kind": "plain",
+"en": "System prompt",
+"uk": "Системна підказка"
+},
+{
+"ru": "Режим разрешений по умолчанию",
+"kind": "plain",
+"en": "Default permission mode",
+"uk": "Типовий режим дозволів"
+},
+{
+"ru": "Стиль ответов по умолчанию",
+"kind": "plain",
+"en": "Default reply style",
+"uk": "Типовий стиль відповідей"
+},
+{
+"ru": "Подбирать навык по тексту задачи",
+"kind": "plain",
+"en": "Pick a skill from the task text",
+"uk": "Добирати навичку за текстом завдання"
+},
+{
+"ru": "Сжимать историю после, символов",
+"kind": "plain",
+"en": "Compact history after, characters",
+"uk": "Стискати історію після, символів"
+},
+{
+"ru": "Префикс веток",
+"kind": "plain",
+"en": "Branch prefix",
+"uk": "Префікс гілок"
+},
+{
+"ru": "Авто-архив сессий через, дней (0 — выкл.)",
+"kind": "plain",
+"en": "Auto-archive sessions after, days (0 — off)",
+"uk": "Автоархів сесій через, днів (0 — вимк.)"
+},
+{
+"ru": "Строка состояния",
+"kind": "plain",
+"en": "Status line",
+"uk": "Рядок стану"
+},
+{
+"ru": "Цвет акцента (#RRGGBB, пусто — по теме)",
+"kind": "plain",
+"en": "Accent color (#RRGGBB, empty — from the theme)",
+"uk": "Колір акценту (#RRGGBB, порожньо — за темою)"
+},
+{
+"ru": "Удалённое управление и браузер",
+"kind": "plain",
+"en": "Remote control and browser",
+"uk": "Віддалене керування та браузер"
+},
+{
+"ru": "Remote Control при запуске",
+"kind": "plain",
+"en": "Remote Control at start",
+"uk": "Remote Control під час запуску"
+},
+{
+"ru": "Порт Remote Control",
+"kind": "plain",
+"en": "Remote Control port",
+"uk": "Порт Remote Control"
+},
+{
+"ru": "Порт отладки браузера (CDP)",
+"kind": "plain",
+"en": "Browser debugging port (CDP)",
+"uk": "Порт налагодження браузера (CDP)"
+},
+{
+"ru": "Порты применяются при следующем включении Remote Control и браузера.",
+"kind": "plain",
+"en": "Ports apply the next time Remote Control and the browser are turned on.",
+"uk": "Порти застосовуються під час наступного ввімкнення Remote Control і браузера."
+},
+{
+"ru": "Папки",
+"kind": "plain",
+"en": "Folders",
+"uk": "Папки"
+},
+{
+"ru": "Папка настроек",
+"kind": "plain",
+"en": "Settings folder",
+"uk": "Папка налаштувань"
+},
+{
+"ru": "Папка BFCode",
+"kind": "plain",
+"en": "BFCode folder",
+"uk": "Папка BFCode"
+},
+{
+"ru": "Настройки: {}",
+"kind": "template",
+"en": "Settings: {}",
+"uk": "Налаштування: {}"
+},
+{
+"ru": "Не удалось сохранить настройки BFCode: {}",
+"kind": "template",
+"en": "Could not save BFCode settings: {}",
+"uk": "Не вдалося зберегти налаштування BFCode: {}"
+},
+{
+"ru": "Все параметры программы в одном месте. Изменения сохраняются сразу.",
+"kind": "plain",
+"en": "All program settings in one place. Changes are saved right away.",
+"uk": "Усі параметри програми в одному місці. Зміни зберігаються одразу."
+},
+{
+"ru": "Интерфейс",
+"kind": "plain",
+"en": "Interface",
+"uk": "Інтерфейс"
+},
+{
+"ru": "Язык",
+"kind": "plain",
+"en": "Language",
+"uk": "Мова"
+},
+{
+"ru": "Масштаб интерфейса",
+"kind": "plain",
+"en": "Interface scale",
+"uk": "Масштаб інтерфейсу"
+},
+{
+"ru": "Адрес сервера модели",
+"kind": "plain",
+"en": "Model server address",
+"uk": "Адреса сервера моделі"
+},
+{
+"ru": "Порт сервера модели",
+"kind": "plain",
+"en": "Model server port",
+"uk": "Порт сервера моделі"
+},
+{
+"ru": "IP этого ПК в сети",
+"kind": "plain",
+"en": "This PC's network IP",
+"uk": "IP цього ПК у мережі"
+},
+{
+"ru": "Пусто — определить автоматически. Этот адрес машины используют для связи с ПК.",
+"kind": "plain",
+"en": "Empty — detect automatically. Machines use this address to reach the PC.",
+"uk": "Порожньо — визначити автоматично. Машини використовують цю адресу для зв'язку з ПК."
+},
+{
+"ru": "Папка программ движков",
+"kind": "plain",
+"en": "Engine programs folder",
+"uk": "Папка програм рушіїв"
+},
+{
+"ru": "Папки с моделями · по одной в строке",
+"kind": "plain",
+"en": "Model folders · one per line",
+"uk": "Папки з моделями · по одній у рядку"
+},
+{
+"ru": "Свои пути к движкам",
+"kind": "plain",
+"en": "Custom engine paths",
+"uk": "Власні шляхи до рушіїв"
+},
+{
+"ru": "Не заданы. Пути добавляются на вкладке «Движки».",
+"kind": "plain",
+"en": "None set. Paths are added on the “Engines” tab.",
+"uk": "Не задано. Шляхи додаються на вкладці «Рушії»."
 }
 ]

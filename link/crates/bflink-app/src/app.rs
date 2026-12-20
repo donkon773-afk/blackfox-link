@@ -23,10 +23,11 @@ pub enum Tab {
     Code,
     Net,
     Log,
+    Settings,
     Help,
 }
 
-pub const TABS: [(Tab, &str, &str); 10] = [
+pub const TABS: [(Tab, &str, &str); 11] = [
     (Tab::Overview, "Обзор", "overview"),
     (Tab::Machines, "Машины", "machines"),
     (Tab::Models, "Модели", "models"),
@@ -36,6 +37,7 @@ pub const TABS: [(Tab, &str, &str); 10] = [
     (Tab::Code, "BFCode", "code"),
     (Tab::Net, "Сеть", "net"),
     (Tab::Log, "Журнал", "log"),
+    (Tab::Settings, "Настройки", "settings"),
     (Tab::Help, "Справка", "help"),
 ];
 
@@ -492,6 +494,7 @@ impl App {
                         Tab::Chat | Tab::Code => {}
                         Tab::Net => views::other::net(self, ui),
                         Tab::Log => views::other::log(self, ui),
+                        Tab::Settings => views::settings::show(self, ui),
                         Tab::Help => views::other::help(ui),
                     });
             });

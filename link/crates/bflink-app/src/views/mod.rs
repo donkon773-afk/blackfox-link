@@ -7,3 +7,4 @@ pub mod models;
 pub mod other;
 pub mod overview;
 pub mod server;
+pub mod settings;

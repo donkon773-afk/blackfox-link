@@ -68,7 +68,9 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             theme::apply(&cc.egui_ctx);
-            Ok(Box::new(app::App::new(cc.egui_ctx.clone(), shots)))
+            let app = app::App::new(cc.egui_ctx.clone(), shots);
+            cc.egui_ctx.set_zoom_factor(views::settings::zoom(&app));
+            Ok(Box::new(app))
         }),
     )
 }
