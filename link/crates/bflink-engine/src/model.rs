@@ -109,10 +109,10 @@ impl Loader {
     fn read(&self, name: &str) -> Result<(Vec<u64>, u32, Bytes), EngineError> {
         let t = self
             .find(name)
-            .ok_or_else(|| EngineError::Model(format!("нет тензора {name}")))?;
+            .ok_or_else(|| EngineError::Model(bflink_i18n::trs(format!("нет тензора {name}"))))?;
         let (dims, ty, offset, n) = (t.dims.clone(), t.ggml_type, t.offset, t.n_elements());
         let size = byte_size(ty, n).ok_or_else(|| {
-            EngineError::Unsupported(format!("тип весов {} ({ty}) у {name}", type_name(ty)))
+            EngineError::Unsupported(bflink_i18n::trs(format!("тип весов {} ({ty}) у {name}", type_name(ty))))
         })?;
         self.used.borrow_mut().insert(name.to_string());
         let start = self.info.data_start.checked_add(offset);
@@ -121,7 +121,7 @@ impl Loader {
             .and_then(|(from, to)| usize::try_from(from).ok().zip(usize::try_from(to).ok()));
         let raw = range
             .and_then(|(from, to)| self.file.slice(from..to))
-            .ok_or_else(|| EngineError::Model(format!("файл обрывается на тензоре {name}")))?;
+            .ok_or_else(|| EngineError::Model(bflink_i18n::trs(format!("файл обрывается на тензоре {name}"))))?;
         Ok((dims, ty, raw))
     }
 
@@ -202,19 +202,19 @@ fn check_layout(info: &GgufInfo, file_len: u64) -> Result<(), EngineError> {
         match start.zip(end) {
             Some((start, end)) if end <= file_len => ranges.push((start, end, &t.name)),
             _ => {
-                return Err(EngineError::Model(format!(
+                return Err(EngineError::Model(bflink_i18n::trs(format!(
                     "тензор {} выходит за конец файла",
                     t.name
-                )));
+                ))));
             }
         }
     }
     ranges.sort_unstable();
     if let Some(w) = ranges.windows(2).find(|w| w[0].1 > w[1].0) {
-        return Err(EngineError::Model(format!(
+        return Err(EngineError::Model(bflink_i18n::trs(format!(
             "данные тензоров {} и {} пересекаются",
             w[0].2, w[1].2
-        )));
+        ))));
     }
     Ok(())
 }
@@ -242,7 +242,7 @@ fn fingerprint(info: &GgufInfo, file_len: u64) -> u64 {
 }
 
 fn shape(name: &str, dims: &[u64]) -> EngineError {
-    EngineError::Model(format!("неожиданная форма тензора {name}: {dims:?}"))
+    EngineError::Model(bflink_i18n::trs(format!("неожиданная форма тензора {name}: {dims:?}")))
 }
 
 impl Model {
@@ -255,10 +255,10 @@ impl Model {
         let info = bflink_gguf::read_file(path)?;
         let arch = info.arch().to_string();
         if !ARCHITECTURES.contains(&arch.as_str()) {
-            return Err(EngineError::Unsupported(format!(
+            return Err(EngineError::Unsupported(bflink_i18n::trs(format!(
                 "архитектура «{arch}» (поддерживаются: {})",
                 ARCHITECTURES.join(", ")
-            )));
+            ))));
         }
         // веса остаются сжатыми; тип, который не умеем читать, отсеется при загрузке тензора
         let needed: u64 = info
@@ -267,11 +267,11 @@ impl Model {
             .map(|t| byte_size(t.ggml_type, t.n_elements()).unwrap_or(0))
             .fold(0u64, u64::saturating_add);
         if needed > memory_limit {
-            return Err(EngineError::Unsupported(format!(
+            return Err(EngineError::Unsupported(bflink_i18n::trs(format!(
                 "модель займёт {:.1} ГБ, разрешено {:.1} ГБ",
                 needed as f64 / 1e9,
                 memory_limit as f64 / 1e9
-            )));
+            ))));
         }
 
         let key = |name: &str| info.meta.get(&format!("{arch}.{name}"));
@@ -279,7 +279,7 @@ impl Model {
         let need = |name: &str| {
             int(name)
                 .filter(|&v| v > 0)
-                .ok_or_else(|| EngineError::Model(format!("нет параметра {arch}.{name}")))
+                .ok_or_else(|| EngineError::Model(bflink_i18n::trs(format!("нет параметра {arch}.{name}"))))
         };
         let float = |name: &str, default: f32| match key(name) {
             Some(Value::F(v)) => *v as f32,
@@ -299,7 +299,7 @@ impl Model {
             .iter()
             .find(|t| t.name == "token_embd.weight")
             .map(|t| t.dims.clone())
-            .ok_or_else(|| EngineError::Model("нет тензора token_embd.weight".into()))?;
+            .ok_or_else(|| EngineError::Model(bflink_i18n::tr("нет тензора token_embd.weight").into()))?;
         let gpt_oss = arch == "gpt-oss";
         let yarn = match key("rope.scaling.type").and_then(Value::as_str) {
             Some("yarn") if gpt_oss => Some(Yarn {
@@ -344,7 +344,7 @@ impl Model {
             });
         if !rope_ok {
             return Err(EngineError::Model(
-                "неверные параметры RoPE или нормализации".into(),
+                bflink_i18n::tr("неверные параметры RoPE или нормализации").into(),
             ));
         }
         if n_kv_head == 0
@@ -353,7 +353,7 @@ impl Model {
             || config.rope_dim > head_dim
             || config.n_vocab == 0
         {
-            return Err(EngineError::Model("несогласованные параметры".into()));
+            return Err(EngineError::Model(bflink_i18n::tr("несогласованные параметры").into()));
         }
         let known = gpt_oss && (yarn.is_some() || !info.meta.keys().any(|k| k.contains("scaling")));
         if let Some(other) = info
@@ -362,7 +362,7 @@ impl Model {
             .filter(|_| !known)
             .find(|k| k.contains("rope.scaling") || k.contains("sliding_window"))
         {
-            return Err(EngineError::Unsupported(format!("параметр {other}")));
+            return Err(EngineError::Unsupported(bflink_i18n::trs(format!("параметр {other}"))));
         }
 
         let file = Bytes::file(&File::open(path)?)?;
@@ -389,7 +389,7 @@ impl Model {
             let ffn = if moe {
                 let n = config.n_expert;
                 if n == 0 || config.n_expert_used == 0 || config.n_expert_used > n {
-                    return Err(EngineError::Model("неверное число экспертов".into()));
+                    return Err(EngineError::Model(bflink_i18n::tr("неверное число экспертов").into()));
                 }
                 let router = l.matrix(&name("ffn_gate_inp.weight"), n_embd, n)?;
                 let gate = l.experts(&name("ffn_gate_exps.weight"), n_embd, n_ff_exp, n)?;
@@ -457,10 +457,10 @@ impl Model {
         // тензор, который мы не читаем (смещения плотной сети, rope_freqs…), меняет результат
         let used = l.used.borrow();
         if let Some(extra) = l.info.tensors.iter().find(|t| !used.contains(&t.name)) {
-            return Err(EngineError::Unsupported(format!(
+            return Err(EngineError::Unsupported(bflink_i18n::trs(format!(
                 "тензор {} (движок его не учитывает)",
                 extra.name
-            )));
+            ))));
         }
         drop(used);
         Ok(Self {

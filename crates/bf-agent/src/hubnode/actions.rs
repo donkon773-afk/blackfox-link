@@ -94,7 +94,7 @@ fn run(node: &Arc<HubNode>, action: &str, args: &Value, peer: Option<IpAddr>) ->
     let creds = node.has_creds() || node.cfg.local;
     if action == "net_speed" {
         let Some(peer) = peer.filter(|_| creds) else {
-            return Ok(err("Для измерения нужна подписанная команда удалённого хаба"));
+            return Ok(err(bflink_i18n::tr("Для измерения нужна подписанная команда удалённого хаба")));
         };
         return Ok(json!({"ok": true, "output": net_speed_start(node, args, peer)?}));
     }
@@ -116,7 +116,7 @@ fn run(node: &Arc<HubNode>, action: &str, args: &Value, peer: Option<IpAddr>) ->
         });
     }
     if action.starts_with("custom:") {
-        return Ok(err(if node.no_shell() { NO_SHELL_ERROR } else { "custom:* исполняет хаб через действие shell" }));
+        return Ok(err(if node.no_shell() { NO_SHELL_ERROR } else { bflink_i18n::tr("custom:* исполняет хаб через действие shell") }));
     }
     let known = super::actions_list().as_object().is_some_and(|a| a.contains_key(action));
     if !known {
@@ -128,7 +128,7 @@ fn run(node: &Arc<HubNode>, action: &str, args: &Value, peer: Option<IpAddr>) ->
             return Ok(err(NO_SHELL_ERROR));
         }
         if !creds {
-            return Ok(err("Dev Mode доступен только по подписанному каналу хаба (узел не спарен / нет секрета кластера)"));
+            return Ok(err(bflink_i18n::tr("Dev Mode доступен только по подписанному каналу хаба (узел не спарен / нет секрета кластера)")));
         }
         return Ok(node.host.gui(action, args));
     }
@@ -138,32 +138,32 @@ fn run(node: &Arc<HubNode>, action: &str, args: &Value, peer: Option<IpAddr>) ->
                 return Ok(err(NO_SHELL_ERROR));
             }
             if !creds {
-                return Ok(err("выполнение команд доступно только по подписанному каналу (узел не спарен / нет секрета кластера)"));
+                return Ok(err(bflink_i18n::tr("выполнение команд доступно только по подписанному каналу (узел не спарен / нет секрета кластера)")));
             }
-            let timeout = args.get("timeout").filter(|t| truthy(t)).map(|t| py_int(t).ok_or("timeout — число")).transpose()?;
+            let timeout = args.get("timeout").filter(|t| truthy(t)).map(|t| py_int(t).ok_or(bflink_i18n::tr("timeout — число"))).transpose()?;
             Ok(run_shell(node, &arg_str(args, "shell"), &arg_str(args, "command"), timeout.unwrap_or(120)))
         }
         "self_update" => {
             if node.no_shell() {
-                return Ok(err(format!("{NO_SHELL_ERROR}: самообновление ставит любой код — обновите агента вручную на узле")));
+                return Ok(err(bflink_i18n::trs(format!("{NO_SHELL_ERROR}: самообновление ставит любой код — обновите агента вручную на узле"))));
             }
             if node.cfg.local || !creds {
-                return Ok(err("самообновление — только по подписанному каналу хаба"));
+                return Ok(err(bflink_i18n::tr("самообновление — только по подписанному каналу хаба")));
             }
             let Ok(_g) = node.update_lock.try_lock() else {
-                return Ok(err("обновление уже идёт"));
+                return Ok(err(bflink_i18n::tr("обновление уже идёт")));
             };
             Ok(super::update::self_update(node, args, peer))
         }
         "enroll_v2" => {
             if node.secret().is_empty() {
-                return Ok(err("перевод на v2 — только подписанной командой хаба"));
+                return Ok(err(bflink_i18n::tr("перевод на v2 — только подписанной командой хаба")));
             }
             Ok(super::enroll::enroll_v2(node, args, peer))
         }
         "finalize_v2" => {
             if node.creds().is_none() {
-                return Ok(err("финализация — только командой хаба узлу с личностью"));
+                return Ok(err(bflink_i18n::tr("финализация — только командой хаба узлу с личностью")));
             }
             Ok(super::enroll::finalize_v2(node))
         }
@@ -177,7 +177,7 @@ fn run(node: &Arc<HubNode>, action: &str, args: &Value, peer: Option<IpAddr>) ->
         "lms_estimate" => {
             let model = arg_str(args, "model").trim().to_string();
             if !engines::lms_arg_ok(&model) {
-                return Ok(err("model required (не может начинаться с '-')"));
+                return Ok(err(bflink_i18n::tr("model required (не может начинаться с '-')")));
             }
             let why = engines::lms_model_problem(node, &model);
             if !why.is_empty() {
@@ -193,7 +193,7 @@ fn run(node: &Arc<HubNode>, action: &str, args: &Value, peer: Option<IpAddr>) ->
             let all = args.get("all").is_some_and(truthy);
             let ident = Regex::new(r"[^\w.\-@/:+]").unwrap().replace_all(&arg_str(args, "identifier"), "").to_string();
             if !all && !engines::lms_arg_ok(&ident) {
-                return Ok(err("identifier or all required (identifier не может начинаться с '-')"));
+                return Ok(err(bflink_i18n::tr("identifier or all required (identifier не может начинаться с '-')")));
             }
             let cmd: Vec<String> = if all { vec!["unload".into(), "--all".into()] } else { vec!["unload".into(), ident] };
             let r = lms_result(node, &cmd, 60);
@@ -248,7 +248,7 @@ fn run(node: &Arc<HubNode>, action: &str, args: &Value, peer: Option<IpAddr>) ->
         }
         "engine_install" => {
             if node.no_shell() {
-                return Ok(err(format!("{NO_SHELL_ERROR}: установка движка запускает программы")));
+                return Ok(err(bflink_i18n::trs(format!("{NO_SHELL_ERROR}: установка движка запускает программы"))));
             }
             let job = node.downloads.start(node, &format!("engine:{}", arg_str(args, "engine")), "", "");
             Ok(json!({"ok": !job.get("error").is_some_and(truthy), "output": job, "error": job.get("error").cloned().unwrap_or(json!(""))}))
@@ -272,7 +272,7 @@ fn lms_result(node: &HubNode, cmd: &[String], timeout: u64) -> Value {
 fn lms_load(node: &HubNode, args: &Value) -> Result<Value, String> {
     let model = arg_str(args, "model").trim().to_string();
     if !engines::lms_arg_ok(&model) || !Regex::new(r"^[\w.\-/@:+ ]+$").unwrap().is_match(&model) {
-        return Ok(err("model required (не может начинаться с '-')"));
+        return Ok(err(bflink_i18n::tr("model required (не может начинаться с '-')")));
     }
     let why = engines::lms_model_problem(node, &model);
     if !why.is_empty() {
@@ -292,7 +292,7 @@ fn lms_load(node: &HubNode, args: &Value) -> Result<Value, String> {
     if args.get("identifier").is_some_and(truthy) {
         let ident = Regex::new(r"[^\w.\-@]").unwrap().replace_all(&arg_str(args, "identifier"), "").to_string();
         if !engines::lms_arg_ok(&ident) {
-            return Ok(err("identifier не может начинаться с '-'"));
+            return Ok(err(bflink_i18n::tr("identifier не может начинаться с '-'")));
         }
         cmd.extend(["--identifier".into(), ident]);
     }
@@ -319,13 +319,13 @@ fn lms_load(node: &HubNode, args: &Value) -> Result<Value, String> {
 pub fn run_shell(node: &HubNode, shell: &str, command: &str, timeout: i64) -> Value {
     let shell = if shell.is_empty() { "powershell".to_string() } else { shell.to_lowercase() };
     if command.trim().is_empty() {
-        return err("пустая команда");
+        return err(bflink_i18n::tr("пустая команда"));
     }
     let timeout = timeout.clamp(5, 1800) as u64;
     let argv: Vec<String> = match shell.as_str() {
         "powershell" => {
             let Some(exe) = node.host.which("pwsh").or_else(|| node.host.which("powershell")) else {
-                return err("PowerShell не найден на этом узле");
+                return err(bflink_i18n::tr("PowerShell не найден на этом узле"));
             };
             let prelude = "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; ";
             vec![exe.to_string_lossy().into_owned(), "-NoProfile".into(), "-NonInteractive".into(), "-ExecutionPolicy".into(),
@@ -333,17 +333,17 @@ pub fn run_shell(node: &HubNode, shell: &str, command: &str, timeout: i64) -> Va
         }
         "cmd" => {
             if !cfg!(windows) {
-                return err("cmd есть только на Windows");
+                return err(bflink_i18n::tr("cmd есть только на Windows"));
             }
             vec!["cmd.exe".into(), "/d".into(), "/c".into(), format!("chcp 65001 >nul & {command}")]
         }
         "bash" => {
             let Some(exe) = node.host.which("bash").or_else(|| node.host.which("sh")) else {
-                return err("bash не найден на этом узле");
+                return err(bflink_i18n::tr("bash не найден на этом узле"));
             };
             vec![exe.to_string_lossy().into_owned(), "-lc".into(), command.into()]
         }
-        other => return err(format!("неизвестная оболочка: {other}")),
+        other => return err(bflink_i18n::trs(format!("неизвестная оболочка: {other}"))),
     };
     let t0 = Instant::now();
     let o = node.host.run(&argv, Duration::from_secs(timeout), Some(&super::home()), None, None);
@@ -376,19 +376,19 @@ pub fn no_shell_check(node: &HubNode, exe: &Path, host: &str, model: &Path, engi
     match &found {
         Some(f) if same_file(exe, f) => {}
         _ => {
-            return format!(
+            return bflink_i18n::trs(format!(
                 "{NO_SHELL_ERROR}: llama-server — только найденный на узле ({})",
-                found.map(|f| f.to_string_lossy().into_owned()).unwrap_or("не найден".into())
-            );
+                found.map(|f| f.to_string_lossy().into_owned()).unwrap_or(bflink_i18n::tr("не найден").into())
+            ));
         }
     }
     if host != "127.0.0.1" {
-        return format!("{NO_SHELL_ERROR}: llama-server слушает только 127.0.0.1");
+        return bflink_i18n::trs(format!("{NO_SHELL_ERROR}: llama-server слушает только 127.0.0.1"));
     }
     let base = node.models_dir().canonicalize().unwrap_or_else(|_| node.models_dir().to_path_buf());
     let m = model.canonicalize().unwrap_or_else(|_| model.to_path_buf());
     if !m.starts_with(&base) {
-        return format!("{NO_SHELL_ERROR}: модель — только из каталога моделей");
+        return bflink_i18n::trs(format!("{NO_SHELL_ERROR}: модель — только из каталога моделей"));
     }
     String::new()
 }
@@ -421,7 +421,7 @@ fn llama_start(node: &Arc<HubNode>, args: &Value) -> Result<Value, String> {
     let port = arg_int(args, "port")?.unwrap_or(1235);
     let ngl = match args.get("ngl") {
         None | Some(Value::Null) => 99,
-        Some(v) => py_int(v).ok_or("ngl — число")?,
+        Some(v) => py_int(v).ok_or(bflink_i18n::tr("ngl — число"))?,
     };
     let mut cmd: Vec<String> = vec![
         exe.to_string_lossy().into_owned(), "-m".into(), model.to_string_lossy().into_owned(), "--port".into(), port.to_string(),
@@ -457,14 +457,14 @@ fn llama_stop(node: &HubNode, args: &Value) -> Result<Value, String> {
     let mut pid: Option<i64> = None;
     if let Some(v) = args.get("pid").filter(|v| truthy(v)) {
         let Some(p) = py_int(v) else {
-            return Ok(err("pid — число"));
+            return Ok(err(bflink_i18n::tr("pid — число")));
         };
         let own = started_pids(node).iter().any(|(x, _)| *x as i64 == p);
         let llm = engines::llama_processes(node)
             .as_array()
             .is_some_and(|a| a.iter().any(|x| x["pid"].as_i64() == Some(p)));
         if !own && !llm {
-            return Ok(err(format!("процесс {p} — не llama-server (останавливаются только LLM-серверы узла)")));
+            return Ok(err(bflink_i18n::trs(format!("процесс {p} — не llama-server (останавливаются только LLM-серверы узла)"))));
         }
         pid = Some(p);
     }
@@ -549,14 +549,14 @@ pub fn keep_awake(node: &Arc<HubNode>, args: &Value) -> Value {
     let mut active_ok = true;
     if mode == "on" {
         if method.is_empty() {
-            return err("на этой системе удержание от сна не поддерживается (нужен caffeinate / systemd-inhibit)");
+            return err(bflink_i18n::tr("на этой системе удержание от сна не поддерживается (нужен caffeinate / systemd-inhibit)"));
         }
         let mut hours = 0.0;
         if let Some(h) = args.get("hours").filter(|h| !h.is_null() && **h != json!("") && **h != json!(0)) {
             let f = h.as_f64().or_else(|| h.as_str().and_then(|s| s.trim().parse().ok()));
             match f {
                 Some(f) if (0.1..=168.0).contains(&f) => hours = f,
-                _ => return err("hours: число от 0.1 до 168"),
+                _ => return err(bflink_i18n::tr("hours: число от 0.1 до 168")),
             }
         }
         match node.host.keep_awake(true) {
@@ -632,7 +632,7 @@ fn net_speed_start(node: &Arc<HubNode>, args: &Value, peer: IpAddr) -> Result<Va
     let extra = args.as_object().is_some_and(|o| o.keys().any(|k| k != "bytes"));
     let count = match count.as_i64().filter(|_| count.is_i64() || count.is_u64()) {
         Some(c) if !extra && (65536..=16 * 1024 * 1024).contains(&c) => c as usize,
-        _ => return Err("Объём теста: от 64 КиБ до 16 МиБ".into()),
+        _ => return Err(bflink_i18n::tr("Объём теста: от 64 КиБ до 16 МиБ").into()),
     };
     let expected = super::guard::canon(peer);
     let private4 = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"]
@@ -640,12 +640,12 @@ fn net_speed_start(node: &Arc<HubNode>, args: &Value, peer: IpAddr) -> Result<Va
         .filter_map(|n| super::guard::Cidr::parse(n))
         .any(|n| n.contains(expected));
     if !(expected.is_loopback() || (expected.is_ipv4() && private4)) {
-        return Err("Измерение доступно только хабу в частной сети".into());
+        return Err(bflink_i18n::tr("Измерение доступно только хабу в частной сети").into());
     }
     {
         let mut busy = node.net_speed.lock().unwrap();
         if *busy {
-            return Err("Измеритель скорости уже занят".into());
+            return Err(bflink_i18n::tr("Измеритель скорости уже занят").into());
         }
         *busy = true;
     }
@@ -671,7 +671,7 @@ fn net_speed_start(node: &Arc<HubNode>, args: &Value, peer: IpAddr) -> Result<Va
         use std::io::{Read, Write};
         let check = |n: &HubNode| -> Result<(), String> {
             if n.halt.lock().unwrap().active || Instant::now() >= deadline {
-                return Err("Измерение остановлено или превысило 15 секунд".into());
+                return Err(bflink_i18n::tr("Измерение остановлено или превысило 15 секунд").into());
             }
             Ok(())
         };
@@ -682,7 +682,7 @@ fn net_speed_start(node: &Arc<HubNode>, args: &Value, peer: IpAddr) -> Result<Va
                 check(n)?;
                 let _ = s.set_read_timeout(Some(Duration::from_millis(250)));
                 match s.read(&mut buf[..(k - data.len()).min(65536)]) {
-                    Ok(0) => return Err("Поток прерван".into()),
+                    Ok(0) => return Err(bflink_i18n::tr("Поток прерван").into()),
                     Ok(m) => data.extend_from_slice(&buf[..m]),
                     Err(e) if super::http::timed_out(&e) => continue,
                     Err(e) => return Err(e.to_string()),
@@ -719,13 +719,13 @@ fn net_speed_start(node: &Arc<HubNode>, args: &Value, peer: IpAddr) -> Result<Va
                 }
                 send(&n2, &mut c, b"OK")?;
                 if read(&n2, &mut c, 4)? != b"PING" {
-                    return Err("Неверный запрос RTT".into());
+                    return Err(bflink_i18n::tr("Неверный запрос RTT").into());
                 }
                 send(&n2, &mut c, b"PING")?;
                 read(&n2, &mut c, count)?;
                 send(&n2, &mut c, b"UP")?;
                 if read(&n2, &mut c, 2)? != b"GO" {
-                    return Err("Неверное направление потока".into());
+                    return Err(bflink_i18n::tr("Неверное направление потока").into());
                 }
                 send(&n2, &mut c, &vec![0u8; count])?;
                 return Ok(());

@@ -78,7 +78,7 @@ fn draw_pane(
     actions: &mut Vec<ConvAction>,
 ) {
     let Some(session) = app.code.store.get(session_id).cloned() else {
-        muted(ui, "Выберите или создайте сессию слева.");
+        muted(ui, bflink_i18n::tr("Выберите или создайте сессию слева."));
         return;
     };
     let busy = app.code.is_busy(session_id);
@@ -141,21 +141,21 @@ fn draw_pane(
                     pill(ui, theme::OK, "Remote ON");
                 }
                 if session.is_scratch() {
-                    if ui.small_button("Выбрать папку…").clicked() {
+                    if ui.small_button(bflink_i18n::tr("Выбрать папку…")).clicked() {
                         actions.push(ConvAction::PickFolder(session.id.clone()));
                     }
-                    if session.has_scratch_files() && ui.small_button("Сохранить файлы…").clicked()
+                    if session.has_scratch_files() && ui.small_button(bflink_i18n::tr("Сохранить файлы…")).clicked()
                     {
                         actions.push(ConvAction::OpenSaveScratch(session.id.clone()));
                     }
                 }
                 if busy {
-                    live_pill(ui, theme::SIGNAL, "работает", true);
+                    live_pill(ui, theme::SIGNAL, bflink_i18n::tr("работает"), true);
                 }
                 if in_split {
                     if ui
                         .small_button("↔")
-                        .on_hover_text("Поменять местами")
+                        .on_hover_text(bflink_i18n::tr("Поменять местами"))
                         .clicked()
                     {
                         actions.push(ConvAction::SwapSplit);
@@ -163,7 +163,7 @@ fn draw_pane(
                     if !is_primary
                         && ui
                             .small_button("×")
-                            .on_hover_text("Закрыть Split view")
+                            .on_hover_text(bflink_i18n::tr("Закрыть Split view"))
                             .clicked()
                     {
                         actions.push(ConvAction::CloseSplit);
@@ -174,13 +174,13 @@ fn draw_pane(
             // Оглавление (Chapters)
             if !session.chapters.is_empty() || is_primary {
                 ui.horizontal_wrapped(|ui| {
-                    muted(ui, "Оглавление:");
+                    muted(ui, bflink_i18n::tr("Оглавление:"));
                     for ch in &session.chapters {
                         if ui.small_button(&ch.title).clicked() {
                             app.code.jump_to_entry = Some(ch.entry_index);
                         }
                     }
-                    if is_primary && ui.small_button("+ Глава").clicked() {
+                    if is_primary && ui.small_button(bflink_i18n::tr("+ Глава")).clicked() {
                         actions.push(ConvAction::AddChapter(session.id.clone()));
                     }
                 });
@@ -198,11 +198,11 @@ fn draw_pane(
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(
-                        RichText::new(format!("Предлагаемая ветка для правок: {sug}"))
+                        RichText::new(bflink_i18n::trs(format!("Предлагаемая ветка для правок: {sug}")))
                             .small()
                             .color(theme::WARN),
                     );
-                    if ui.small_button("Создать ветку").clicked() {
+                    if ui.small_button(bflink_i18n::tr("Создать ветку")).clicked() {
                         actions.push(ConvAction::CreateBranch(session.id.clone(), sug.clone()));
                     }
                 });
@@ -219,17 +219,17 @@ fn draw_pane(
             .inner_margin(Margin::same(10))
             .show(ui, |ui| {
                 ui.label(
-                    RichText::new("План готов к утверждению")
+                    RichText::new(bflink_i18n::tr("План готов к утверждению"))
                         .strong()
                         .color(theme::SIGNAL),
                 );
                 ui.add(egui::Label::new(RichText::new(plan).small()).wrap());
                 ui.horizontal(|ui| {
-                    if glow_button(ui, !busy, "Утвердить и выполнить").clicked()
+                    if glow_button(ui, !busy, bflink_i18n::tr("Утвердить и выполнить")).clicked()
                     {
                         actions.push(ConvAction::ApprovePlan(session.id.clone()));
                     }
-                    if ui.button("Отклонить план").clicked() {
+                    if ui.button(bflink_i18n::tr("Отклонить план")).clicked() {
                         actions.push(ConvAction::RejectPlan(session.id.clone()));
                     }
                 });
@@ -251,7 +251,7 @@ fn draw_pane(
                     .filter(|t| t.status == bflink_code::session::TaskStatus::Done)
                     .count();
                 ui.label(
-                    RichText::new(format!("План задачи ({done}/{})", session.tasks.len()))
+                    RichText::new(bflink_i18n::trs(format!("План задачи ({done}/{})", session.tasks.len())))
                         .small()
                         .strong()
                         .color(theme::TEXT2),
@@ -308,11 +308,11 @@ fn draw_pane(
                                 .color(theme::SIGNAL),
                         );
                         let what = if !stream_text.is_empty() {
-                            "печатает"
+                            bflink_i18n::tr("печатает")
                         } else if !stream_reason.is_empty() {
-                            "рассуждает"
+                            bflink_i18n::tr("рассуждает")
                         } else {
-                            "думает"
+                            bflink_i18n::tr("думает")
                         };
                         ui.label(RichText::new(what).small().color(theme::TEXT3));
                         typing_dots(ui, theme::SIGNAL);
@@ -384,22 +384,22 @@ fn welcome_card(ui: &mut Ui, s: &Session, actions: &mut Vec<ConvAction>) {
                     .color(theme::ACCENT),
             );
             ui.label(
-            RichText::new("Агент для кода, документов, таблиц, текстов, картинок и архивов — на ваших локальных моделях.")
+            RichText::new(bflink_i18n::tr("Агент для кода, документов, таблиц, текстов, картинок и архивов — на ваших локальных моделях."))
                 .color(theme::TEXT2),
         );
             if s.is_scratch() {
                 ui.add_space(2.0);
-                muted(ui, "Сессия без папки (временная): при удалении сессии папка тоже удаляется. Файлы можно сохранить в постоянное место.");
+                muted(ui, bflink_i18n::tr("Сессия без папки (временная): при удалении сессии папка тоже удаляется. Файлы можно сохранить в постоянное место."));
             }
             ui.add_space(8.0);
             // быстрые старты: каждый — готовый запрос, который запускает подходящий скилл и инструменты
             let starters: [(&str, &str, &str); 6] = [
-            ("Обзор проекта", "Объясни устройство проекта", "Сделай обзор проекта: tree, outline главных файлов, стек и точки входа. Коротко."),
-            ("Найти TODO", "Метки TODO/FIXME", "/todo-report"),
-            ("Что изменилось", "Последние коммиты", "/what-changed"),
-            ("Состояние ПК", "ЦП, память, GPU, диски", "/pc-health"),
-            ("Модели GGUF", "Подобрать параметры llama.cpp", "/llm-tune"),
-            ("Ошибки Arma 3", "Разбор свежего RPT", "/rpt"),
+            (bflink_i18n::tr("Обзор проекта"), bflink_i18n::tr("Объясни устройство проекта"), bflink_i18n::tr("Сделай обзор проекта: tree, outline главных файлов, стек и точки входа. Коротко.")),
+            (bflink_i18n::tr("Найти TODO"), bflink_i18n::tr("Метки TODO/FIXME"), "/todo-report"),
+            (bflink_i18n::tr("Что изменилось"), bflink_i18n::tr("Последние коммиты"), "/what-changed"),
+            (bflink_i18n::tr("Состояние ПК"), bflink_i18n::tr("ЦП, память, GPU, диски"), "/pc-health"),
+            (bflink_i18n::tr("Модели GGUF"), bflink_i18n::tr("Подобрать параметры llama.cpp"), "/llm-tune"),
+            (bflink_i18n::tr("Ошибки Arma 3"), bflink_i18n::tr("Разбор свежего RPT"), "/rpt"),
         ];
             let gap = 8.0;
             let full = ui.available_width();
@@ -447,7 +447,7 @@ fn welcome_card(ui: &mut Ui, s: &Session, actions: &mut Vec<ConvAction>) {
                 });
             }
             ui.add_space(6.0);
-            muted(ui, "/ — команды и скиллы, @путь — файл в запрос, Ctrl+Enter — отправить. Файлы можно перетащить в окно.");
+            muted(ui, bflink_i18n::tr("/ — команды и скиллы, @путь — файл в запрос, Ctrl+Enter — отправить. Файлы можно перетащить в окно."));
         },
     );
 }
@@ -491,7 +491,7 @@ fn draw_entry(
         }
         EntryKind::User => {
             elevated(ui, id, theme::ACCENT, theme::BG1, |ui| {
-                speaker(ui, "Вы", theme::ACCENT, &ts);
+                speaker(ui, bflink_i18n::tr("Вы"), theme::ACCENT, &ts);
                 if !e.attachments.is_empty() {
                     ui.horizontal_wrapped(|ui| {
                         for att in &e.attachments {
@@ -509,7 +509,7 @@ fn draw_entry(
                 render_rich_text(ui, &e.text);
                 if e.offer_save_scratch && session.is_scratch() {
                     ui.add_space(4.0);
-                    if chip(ui, "Сохранить файлы в постоянное место…", false).clicked()
+                    if chip(ui, bflink_i18n::tr("Сохранить файлы в постоянное место…"), false).clicked()
                     {
                         actions.push(ConvAction::OpenSaveScratch(session.id.clone()));
                     }
@@ -538,7 +538,7 @@ fn draw_entry(
         EntryKind::Step => step_row(ui, id, &e.text),
         EntryKind::Reasoning => {
             ui.collapsing(
-                RichText::new("Рассуждения").small().color(theme::TEXT3),
+                RichText::new(bflink_i18n::tr("Рассуждения")).small().color(theme::TEXT3),
                 |ui| {
                     ui.add(
                         egui::Label::new(
@@ -557,7 +557,7 @@ fn draw_entry(
                 theme::ERR,
                 mix(theme::BG1, theme::ERR, 0.07),
                 |ui| {
-                    ui.label(RichText::new("Ошибка").strong().small().color(theme::ERR));
+                    ui.label(RichText::new(bflink_i18n::tr("Ошибка")).strong().small().color(theme::ERR));
                     ui.add(egui::Label::new(RichText::new(&e.text).color(theme::TEXT)).wrap());
                 },
             )
@@ -581,9 +581,9 @@ fn draw_entry(
         }
         EntryKind::AgentMessage => {
             elevated(ui, id, theme::OK, theme::BG2, |ui| {
-                let from = e.agent_from.as_deref().unwrap_or("агент");
+                let from = e.agent_from.as_deref().unwrap_or(bflink_i18n::tr("агент"));
                 ui.label(
-                    RichText::new(format!("Отчёт от сессии {from}"))
+                    RichText::new(bflink_i18n::trs(format!("Отчёт от сессии {from}")))
                         .small()
                         .strong()
                         .color(theme::OK),
@@ -596,7 +596,7 @@ fn draw_entry(
             if let Some(ref card) = e.side_card {
                 elevated(ui, id, theme::ACCENT, theme::BG2, |ui| {
                     ui.label(
-                        RichText::new(format!("Новая задача: {}", card.title))
+                        RichText::new(bflink_i18n::trs(format!("Новая задача: {}", card.title)))
                             .strong()
                             .color(theme::ACCENT),
                     );
@@ -609,19 +609,19 @@ fn draw_entry(
                     );
                     if let Some(ref rep) = card.report {
                         ui.label(
-                            RichText::new(format!("Отчёт: {rep}"))
+                            RichText::new(bflink_i18n::trs(format!("Отчёт: {rep}")))
                                 .small()
                                 .color(theme::OK),
                         );
                     }
                     ui.horizontal(|ui| {
                         if card.status == "suggested" {
-                            if glow_button(ui, true, "Запустить отдельно").clicked()
+                            if glow_button(ui, true, bflink_i18n::tr("Запустить отдельно")).clicked()
                             {
                                 actions
                                     .push(ConvAction::SpawnSide(session.id.clone(), card.clone()));
                             }
-                            if ui.button("Сделай здесь").clicked() {
+                            if ui.button(bflink_i18n::tr("Сделай здесь")).clicked() {
                                 actions.push(ConvAction::DoSideInline(
                                     session.id.clone(),
                                     card.id.clone(),
@@ -784,7 +784,7 @@ fn apply_action(app: &mut App, act: ConvAction) {
         ConvAction::RejectPlan(id) => {
             if let Some(s) = app.code.store.get_mut(&id) {
                 s.pending_plan = None;
-                s.push(EntryKind::System, "План отклонён.");
+                s.push(EntryKind::System, bflink_i18n::tr("План отклонён."));
             }
             let _ = app.code.store.save_by_id(&id);
         }
@@ -807,7 +807,7 @@ fn apply_action(app: &mut App, act: ConvAction) {
         }
         ConvAction::PickFolder(id) => {
             if let Some(dir) = rfd::FileDialog::new()
-                .set_title("Выберите папку проекта")
+                .set_title(bflink_i18n::tr("Выберите папку проекта"))
                 .pick_folder()
             {
                 if let Some(s) = app.code.store.get_mut(&id) {
@@ -827,7 +827,7 @@ fn apply_action(app: &mut App, act: ConvAction) {
                             s.suggested_branch = None;
                             s.push(
                                 EntryKind::System,
-                                format!("Создана и активна ветка {branch}"),
+                                bflink_i18n::trs(format!("Создана и активна ветка {branch}")),
                             );
                         }
                         let _ = app.code.store.save_by_id(&id);

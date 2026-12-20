@@ -61,7 +61,7 @@ fn parse() -> Result<Args, String> {
     let mut effort = Effort::Medium;
     let mut style = OutputStyle::Explanatory;
     while let Some(arg) = args.next() {
-        let mut value = |name: &str| args.next().ok_or(format!("{name}: нужно значение"));
+        let mut value = |name: &str| args.next().ok_or(bflink_i18n::trs(format!("{name}: нужно значение")));
         match arg.as_str() {
             "-h" | "--help" => return Err(String::new()),
             "--root" => root = value("--root")?,
@@ -69,7 +69,7 @@ fn parse() -> Result<Args, String> {
                 port = Some(
                     value("--port")?
                         .parse()
-                        .map_err(|_| "--port: нужен номер порта".to_string())?,
+                        .map_err(|_| bflink_i18n::tr("--port: нужен номер порта").to_string())?,
                 )
             }
             "--model" => model = value("--model")?,
@@ -88,7 +88,7 @@ fn parse() -> Result<Args, String> {
                     "plan" => PermissionMode::Plan,
                     "auto" => PermissionMode::Auto,
                     "bypass" => PermissionMode::Bypass,
-                    other => return Err(format!("неизвестный --permission: {other}")),
+                    other => return Err(bflink_i18n::trs(format!("неизвестный --permission: {other}"))),
                 };
             }
             "--effort" => {
@@ -98,7 +98,7 @@ fn parse() -> Result<Args, String> {
                     "medium" => Effort::Medium,
                     "high" => Effort::High,
                     "max" => Effort::Max,
-                    other => return Err(format!("неизвестный --effort: {other}")),
+                    other => return Err(bflink_i18n::trs(format!("неизвестный --effort: {other}"))),
                 };
             }
             "--style" => {
@@ -109,11 +109,11 @@ fn parse() -> Result<Args, String> {
                     "explanatory" => OutputStyle::Explanatory,
                     "formal" => OutputStyle::Formal,
                     "creative" => OutputStyle::Creative,
-                    other => return Err(format!("неизвестный --style: {other}")),
+                    other => return Err(bflink_i18n::trs(format!("неизвестный --style: {other}"))),
                 };
             }
-            s if s.starts_with("--") => return Err(format!("неизвестный ключ {s}")),
-            _ if task.is_some() => return Err("задача уже указана; возьмите её в кавычки".into()),
+            s if s.starts_with("--") => return Err(bflink_i18n::trs(format!("неизвестный ключ {s}"))),
+            _ if task.is_some() => return Err(bflink_i18n::tr("задача уже указана; возьмите её в кавычки").into()),
             _ => task = Some(arg),
         }
     }
@@ -123,7 +123,7 @@ fn parse() -> Result<Args, String> {
             .unwrap_or(8080)
     });
     Ok(Args {
-        task: task.ok_or("не указана задача")?,
+        task: task.ok_or(bflink_i18n::tr("не указана задача"))?,
         root,
         port,
         model,

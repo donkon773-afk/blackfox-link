@@ -10,7 +10,7 @@ pub fn render(
     messages: &[(String, String)],
     thinking: Option<bool>,
 ) -> Result<String, EngineError> {
-    let failed = |e: Error| EngineError::Request(format!("шаблон чата: {e}"));
+    let failed = |e: Error| EngineError::Request(bflink_i18n::trs(format!("шаблон чата: {e}")));
     let mut env = Environment::new();
     // те же настройки пробелов, что у transformers
     env.set_trim_blocks(true);
@@ -23,7 +23,7 @@ pub fn render(
         if format != "%Y-%m-%d" {
             return Err(Error::new(
                 ErrorKind::InvalidOperation,
-                "strftime_now: поддержан только формат %Y-%m-%d",
+                bflink_i18n::tr("strftime_now: поддержан только формат %Y-%m-%d"),
             ));
         }
         Ok(today())

@@ -13,28 +13,28 @@ use crate::widgets::{muted, primary};
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Сессии").strong().color(theme::TEXT));
+        ui.label(RichText::new(bflink_i18n::tr("Сессии")).strong().color(theme::TEXT));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
                 .small_button("+")
-                .on_hover_text("Новая сессия без папки (временная папка)")
+                .on_hover_text(bflink_i18n::tr("Новая сессия без папки (временная папка)"))
                 .clicked()
             {
-                app.code.new_session("Новая сессия", None);
+                app.code.new_session(bflink_i18n::tr("Новая сессия"), None);
             }
             if ui
-                .small_button("Папка…")
-                .on_hover_text("Новая сессия в папке проекта")
+                .small_button(bflink_i18n::tr("Папка…"))
+                .on_hover_text(bflink_i18n::tr("Новая сессия в папке проекта"))
                 .clicked()
             {
                 if let Some(dir) = rfd::FileDialog::new()
-                    .set_title("Папка проекта для новой сессии")
+                    .set_title(bflink_i18n::tr("Папка проекта для новой сессии"))
                     .pick_folder()
                 {
                     let name = dir
                         .file_name()
                         .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| "Проект".into());
+                        .unwrap_or_else(|| bflink_i18n::tr("Проект").into());
                     app.code.new_session(name, Some(dir));
                 }
             }
@@ -46,13 +46,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     ui.add(
         egui::TextEdit::singleline(&mut app.code.search_query)
             .desired_width(f32::INFINITY)
-            .hint_text("Поиск по всем сессиям…"),
+            .hint_text(bflink_i18n::tr("Поиск по всем сессиям…")),
     );
 
     ui.horizontal(|ui| {
-        ui.checkbox(&mut app.code.show_archived, "Архив");
+        ui.checkbox(&mut app.code.show_archived, bflink_i18n::tr("Архив"));
         let query_empty = app.code.search_query.trim().is_empty();
-        if !query_empty && ui.small_button("×").on_hover_text("Сбросить поиск").clicked() {
+        if !query_empty && ui.small_button("×").on_hover_text(bflink_i18n::tr("Сбросить поиск")).clicked() {
             app.code.search_query.clear();
         }
     });
@@ -68,7 +68,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 if hits.is_empty() {
-                    muted(ui, "Совпадений нет.");
+                    muted(ui, bflink_i18n::tr("Совпадений нет."));
                     return;
                 }
                 for hit in hits {
@@ -116,7 +116,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 .map(|s| s.id.clone())
                 .collect();
             if !pinned_ids.is_empty() {
-                ui.label(RichText::new("● Закреплённые").small().strong().color(theme::WARN));
+                ui.label(RichText::new(bflink_i18n::tr("● Закреплённые")).small().strong().color(theme::WARN));
                 for id in pinned_ids {
                     draw_row(ui, &app.code, &id, &active_id, &split_id, &mut action);
                 }
@@ -166,9 +166,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 muted(
                     ui,
                     if show_archived {
-                        "Архив пуст."
+                        bflink_i18n::tr("Архив пуст.")
                     } else {
-                        "Сессий нет. Нажмите «+»."
+                        bflink_i18n::tr("Сессий нет. Нажмите «+».")
                     },
                 );
             }
@@ -181,7 +181,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     // Нижняя строка: быстрое создание из пресета.
     if !app.code.env.presets.is_empty() {
         ui.separator();
-        ui.menu_button("Из пресета…", |ui| {
+        ui.menu_button(bflink_i18n::tr("Из пресета…"), |ui| {
             let presets = app.code.env.presets.clone();
             for p in presets {
                 if ui.button(&p.name).clicked() {
@@ -191,7 +191,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
         });
     }
-    if ui.small_button("Очистить фильтры").on_hover_text("Показать все группы").clicked() {
+    if ui.small_button(bflink_i18n::tr("Очистить фильтры")).on_hover_text(bflink_i18n::tr("Показать все группы")).clicked() {
         app.code.collapsed_groups.clear();
         app.code.show_archived = false;
     }
@@ -250,12 +250,12 @@ fn draw_row(
         ("", theme::TEXT2)
     };
     let sub = if s.is_scratch() {
-        "без папки".to_string()
+        bflink_i18n::tr("без папки").to_string()
     } else {
         std::path::Path::new(s.root_dir.as_deref().unwrap_or(""))
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "проект".into())
+            .unwrap_or_else(|| bflink_i18n::tr("проект").into())
     };
     let dnd_id = egui::Id::unique(&format!("bfcode-sess-row-{id}"));
     let inner = ui.dnd_drag_source(dnd_id, id.to_string(), |ui| {
@@ -305,48 +305,48 @@ fn draw_row(
             *out = Some(SidebarAction::Split(id.to_string()));
             ui.close();
         }
-        if ui.button(if s.pinned { "Открепить" } else { "Закрепить" }).clicked() {
+        if ui.button(if s.pinned { bflink_i18n::tr("Открепить") } else { bflink_i18n::tr("Закрепить") }).clicked() {
             *out = Some(SidebarAction::Pin(id.to_string()));
             ui.close();
         }
-        if ui.button(if s.unread { "Пометить прочитано" } else { "Пометить непрочитано" }).clicked() {
+        if ui.button(if s.unread { bflink_i18n::tr("Пометить прочитано") } else { bflink_i18n::tr("Пометить непрочитано") }).clicked() {
             *out = Some(SidebarAction::Unread(id.to_string()));
             ui.close();
         }
-        if ui.button(if s.done { "Снять «завершено»" } else { "Пометить «завершено»" }).clicked() {
+        if ui.button(if s.done { bflink_i18n::tr("Снять «завершено»") } else { bflink_i18n::tr("Пометить «завершено»") }).clicked() {
             *out = Some(SidebarAction::Done(id.to_string()));
             ui.close();
         }
-        if ui.button("Переименовать…").clicked() {
+        if ui.button(bflink_i18n::tr("Переименовать…")).clicked() {
             *out = Some(SidebarAction::Rename(id.to_string()));
             ui.close();
         }
-        ui.menu_button("Переместить в группу", |ui| {
+        ui.menu_button(bflink_i18n::tr("Переместить в группу"), |ui| {
             for g in st.store.groups() {
                 if ui.button(&g).clicked() {
                     *out = Some(SidebarAction::MoveToGroup(id.to_string(), g));
                     ui.close();
                 }
             }
-            if ui.button("Работа").clicked() {
-                *out = Some(SidebarAction::MoveToGroup(id.to_string(), "Работа".into()));
+            if ui.button(bflink_i18n::tr("Работа")).clicked() {
+                *out = Some(SidebarAction::MoveToGroup(id.to_string(), bflink_i18n::tr("Работа").into()));
                 ui.close();
             }
-            if ui.button("Документы").clicked() {
-                *out = Some(SidebarAction::MoveToGroup(id.to_string(), "Документы".into()));
+            if ui.button(bflink_i18n::tr("Документы")).clicked() {
+                *out = Some(SidebarAction::MoveToGroup(id.to_string(), bflink_i18n::tr("Документы").into()));
                 ui.close();
             }
-            if ui.button("Тексты").clicked() {
-                *out = Some(SidebarAction::MoveToGroup(id.to_string(), "Тексты".into()));
+            if ui.button(bflink_i18n::tr("Тексты")).clicked() {
+                *out = Some(SidebarAction::MoveToGroup(id.to_string(), bflink_i18n::tr("Тексты").into()));
                 ui.close();
             }
         });
-        ui.menu_button("Экспорт транскрипта", |ui| {
+        ui.menu_button(bflink_i18n::tr("Экспорт транскрипта"), |ui| {
             for (label, fmt) in [
                 ("Markdown (.md)", ExportFormat::Markdown),
                 ("JSON (.json)", ExportFormat::Json),
                 ("HTML (.html)", ExportFormat::Html),
-                ("Текст (.txt)", ExportFormat::Text),
+                (bflink_i18n::tr("Текст (.txt)"), ExportFormat::Text),
             ] {
                 if ui.button(label).clicked() {
                     *out = Some(SidebarAction::Export(id.to_string(), fmt));
@@ -358,12 +358,12 @@ fn draw_row(
             *out = Some(SidebarAction::MoveToCloud(id.to_string()));
             ui.close();
         }
-        if ui.button(if s.archived { "Разархивировать" } else { "В архив" }).clicked() {
+        if ui.button(if s.archived { bflink_i18n::tr("Разархивировать") } else { bflink_i18n::tr("В архив") }).clicked() {
             *out = Some(SidebarAction::Archive(id.to_string()));
             ui.close();
         }
         ui.separator();
-        if ui.button(RichText::new("Удалить").color(theme::ERR)).clicked() {
+        if ui.button(RichText::new(bflink_i18n::tr("Удалить")).color(theme::ERR)).clicked() {
             *out = Some(SidebarAction::Delete(id.to_string()));
             ui.close();
         }
@@ -421,9 +421,9 @@ fn apply_action(app: &mut App, act: SidebarAction) {
                     .save_file()
                 {
                     if let Err(e) = std::fs::write(&path, text.as_bytes()) {
-                        app.code.note = format!("Ошибка экспорта: {e}");
+                        app.code.note = bflink_i18n::trs(format!("Ошибка экспорта: {e}"));
                     } else {
-                        app.code.note = format!("Экспортировано: {}", path.display());
+                        app.code.note = bflink_i18n::trs(format!("Экспортировано: {}", path.display()));
                     }
                 }
             }

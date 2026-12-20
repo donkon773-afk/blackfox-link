@@ -63,7 +63,7 @@ fn receive(r: &mut impl Read) -> io::Result<(Value, Vec<f32>)> {
     r.read_exact(&mut len)?;
     let len = u32::from_le_bytes(len) as usize;
     if len > MAX_HEADER {
-        return Err(bad("заголовок слишком длинный"));
+        return Err(bad(bflink_i18n::tr("заголовок слишком длинный")));
     }
     let mut text = vec![0; len];
     r.read_exact(&mut text)?;
@@ -74,7 +74,7 @@ fn receive(r: &mut impl Read) -> io::Result<(Value, Vec<f32>)> {
             .as_u64()
             .and_then(|n| usize::try_from(n).ok())
             .filter(|&n| n <= MAX_PAYLOAD && n % 4 == 0)
-            .ok_or_else(|| bad("неверный размер данных"))?,
+            .ok_or_else(|| bad(bflink_i18n::tr("неверный размер данных")))?,
     };
     let mut raw = vec![0; bytes];
     r.read_exact(&mut raw)?;
@@ -192,7 +192,7 @@ impl Client {
             .find_map(|a| TcpStream::connect_timeout(a, CONNECT).ok())
             .ok_or_else(|| WireError {
                 code: "network".into(),
-                message: format!("воркер {} не отвечает", self.addr),
+                message: bflink_i18n::trs(format!("воркер {} не отвечает", self.addr)),
             })?;
         stream.set_nodelay(true).map_err(network)?;
         stream.set_read_timeout(Some(REPLY)).map_err(network)?;
@@ -202,7 +202,7 @@ impl Client {
         if hello["type"] != "hello" || hello["version"].as_u64() != Some(VERSION) {
             return Err(WireError {
                 code: "bad_request".into(),
-                message: format!("{} — не воркер bfmoe версии {VERSION}", self.addr),
+                message: bflink_i18n::trs(format!("{} — не воркер bfmoe версии {VERSION}", self.addr)),
             });
         }
         let nonce = hello["nonce"].as_str().unwrap_or_default();
@@ -239,7 +239,7 @@ impl Client {
     }
 
     fn exchange(&mut self, past: usize, x: &mut [f32]) -> Result<(), WireError> {
-        let (r, w) = self.link.as_mut().expect("подключено");
+        let (r, w) = self.link.as_mut().expect(bflink_i18n::tr("подключено"));
         let ask = json!({ "type": "forward", "past": past });
         send(w, &ask, x).map_err(network)?;
         let (reply, data) = receive(r).map_err(network)?;
@@ -247,7 +247,7 @@ impl Client {
         if data.len() != x.len() {
             return Err(WireError {
                 code: "bad_request".into(),
-                message: "воркер вернул активации другого размера".into(),
+                message: bflink_i18n::tr("воркер вернул активации другого размера").into(),
             });
         }
         x.copy_from_slice(&data);
@@ -259,7 +259,7 @@ fn check(reply: &Value) -> Result<(), WireError> {
     if reply["type"] == "error" {
         return Err(WireError {
             code: reply["code"].as_str().unwrap_or("engine").into(),
-            message: reply["message"].as_str().unwrap_or("ошибка воркера").into(),
+            message: reply["message"].as_str().unwrap_or(bflink_i18n::tr("ошибка воркера")).into(),
         });
     }
     Ok(())
@@ -334,7 +334,7 @@ fn claim<'a, 'm>(
             work,
         });
     }
-    let h = held.as_mut().expect("создан выше");
+    let h = held.as_mut().expect(bflink_i18n::tr("создан выше"));
     if h.session != session {
         h.session = session.to_string();
         h.work.truncate(0);
@@ -369,7 +369,7 @@ fn handle<'m>(
         Err(bad(message))
     };
     if open["type"] != "open" || open["version"].as_u64() != Some(VERSION) {
-        return refuse(&mut w, "bad_request", "ожидалось open версии 1".into());
+        return refuse(&mut w, "bad_request", bflink_i18n::tr("ожидалось open версии 1").into());
     }
     if let Some(key) = &o.key {
         let expected = hex(&hmac(key, nonce.as_bytes()));
@@ -377,14 +377,14 @@ fn handle<'m>(
             open["proof"].as_str().unwrap_or("").as_bytes(),
             expected.as_bytes(),
         ) {
-            return refuse(&mut w, "auth", "неверный ключ кластера".into());
+            return refuse(&mut w, "auth", bflink_i18n::tr("неверный ключ кластера").into());
         }
     }
     if open["fingerprint"].as_str() != Some(&model.fingerprint()) {
         return refuse(
             &mut w,
             "bad_request",
-            "у воркера другой файл модели (отпечаток не совпал)".into(),
+            bflink_i18n::tr("у воркера другой файл модели (отпечаток не совпал)").into(),
         );
     }
     let layers = model.layers.len();
@@ -394,7 +394,7 @@ fn handle<'m>(
             return refuse(
                 &mut w,
                 "bad_request",
-                format!("неверный диапазон слоёв (их {layers})"),
+                bflink_i18n::trs(format!("неверный диапазон слоёв (их {layers})")),
             )
         }
     };
@@ -459,12 +459,12 @@ fn step<'m>(
             Ok(h) => h,
             Err(e) => return error("engine", e),
         },
-        (false, _) => return error("kv_lost", "воркер перехватил другой координатор".into()),
+        (false, _) => return error("kv_lost", bflink_i18n::tr("воркер перехватил другой координатор").into()),
     };
     if past > h.work.len() {
         return error(
             "kv_lost",
-            format!("у воркера {} позиций, запрошено {past}", h.work.len()),
+            bflink_i18n::trs(format!("у воркера {} позиций, запрошено {past}", h.work.len())),
         );
     }
     match h.work.forward(past, x) {
@@ -477,7 +477,7 @@ fn step<'m>(
 pub fn load_key(file: Option<&std::path::Path>) -> Result<Option<Vec<u8>>, String> {
     let text = match file {
         Some(path) => std::fs::read_to_string(path)
-            .map_err(|e| format!("ключ кластера {}: {e}", path.display()))?,
+            .map_err(|e| bflink_i18n::trs(format!("ключ кластера {}: {e}", path.display())))?,
         None => match std::env::var("BFMOE_KEY") {
             Ok(v) => v,
             Err(_) => return Ok(None),
@@ -485,7 +485,7 @@ pub fn load_key(file: Option<&std::path::Path>) -> Result<Option<Vec<u8>>, Strin
     };
     let key = text.trim();
     if key.len() < 16 {
-        return Err("ключ кластера короче 16 символов".into());
+        return Err(bflink_i18n::tr("ключ кластера короче 16 символов").into());
     }
     Ok(Some(key.as_bytes().to_vec()))
 }
@@ -493,11 +493,11 @@ pub fn load_key(file: Option<&std::path::Path>) -> Result<Option<Vec<u8>>, Strin
 /// `адрес=начало..конец` → (адрес, диапазон).
 pub fn parse_remote(text: &str) -> Result<(String, Range<usize>), String> {
     let (addr, range) = text.rsplit_once('=').ok_or_else(|| {
-        format!("{text}: нужно адрес=начало..конец, например 192.168.1.5:7070=12..24")
+        bflink_i18n::trs(format!("{text}: нужно адрес=начало..конец, например 192.168.1.5:7070=12..24"))
     })?;
     let (a, b) = range
         .split_once("..")
-        .ok_or_else(|| format!("{text}: диапазон пишется как начало..конец"))?;
+        .ok_or_else(|| bflink_i18n::trs(format!("{text}: диапазон пишется как начало..конец")))?;
     let num = |s: &str| {
         s.trim()
             .parse::<usize>()
@@ -505,7 +505,7 @@ pub fn parse_remote(text: &str) -> Result<(String, Range<usize>), String> {
     };
     let (a, b) = (num(a)?, num(b)?);
     if a >= b {
-        return Err(format!("{text}: пустой диапазон"));
+        return Err(bflink_i18n::trs(format!("{text}: пустой диапазон")));
     }
     Ok((addr.to_string(), a..b))
 }

@@ -55,17 +55,17 @@ impl Creds {
 
     /// Разобрать открытый JSON личности.
     pub fn from_value(raw: &Value) -> Result<Self, String> {
-        let bad = || "файл личности узла: нужен объект v=2 с node_id".to_string();
+        let bad = || bflink_i18n::tr("файл личности узла: нужен объект v=2 с node_id").to_string();
         let o = raw.as_object().ok_or_else(bad)?;
         let node_id = o.get("node_id").and_then(Value::as_str).unwrap_or("");
         if o.get("v").and_then(as_i64) != Some(2) || !node_id_ok(node_id) {
             return Err(bad());
         }
-        let kver = o.get("kver").and_then(as_i64).ok_or("файл личности узла: нет kver")?;
+        let kver = o.get("kver").and_then(as_i64).ok_or(bflink_i18n::tr("файл личности узла: нет kver"))?;
         let k_node = hex::decode(o.get("k_node").and_then(Value::as_str).unwrap_or(""))
-            .map_err(|_| "файл личности узла: k_node — 32 байта в hex".to_string())?;
+            .map_err(|_| bflink_i18n::tr("файл личности узла: k_node — 32 байта в hex").to_string())?;
         if k_node.len() != 32 {
-            return Err("файл личности узла: k_node — 32 байта в hex".into());
+            return Err(bflink_i18n::tr("файл личности узла: k_node — 32 байта в hex").into());
         }
         let prev = match o.get("k_node_prev").and_then(Value::as_str).filter(|s| !s.is_empty()) {
             Some(h) => Some((
@@ -106,7 +106,7 @@ impl Creds {
                 .decode(raw.get("blob").and_then(Value::as_str).unwrap_or(""))
                 .map_err(|e| e.to_string())?;
             let plain = bf_core::vault::unprotect(&blob, ENTROPY).map_err(|e| {
-                format!("файл личности узла защищён DPAPI и не расшифровывается под этой учётной записью: {e}")
+                bflink_i18n::trs(format!("файл личности узла защищён DPAPI и не расшифровывается под этой учётной записью: {e}"))
             })?;
             raw = serde_json::from_slice(&plain).map_err(|e| e.to_string())?;
         }
@@ -259,11 +259,11 @@ pub fn restrict(path: &Path) -> Result<(), String> {
             None,
         );
         if o.0 != 0 {
-            return Err(format!(
+            return Err(bflink_i18n::trs(format!(
                 "icacls не ограничил доступ к {}: {}",
                 path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
                 o.1.trim().chars().take(200).collect::<String>()
-            ));
+            )));
         }
         Ok(())
     }
@@ -294,7 +294,7 @@ fn current_sid() -> Result<String, String> {
         .trim_matches('"')
         .to_string();
     if !sid.starts_with("S-1-") {
-        return Err("не удалось определить SID текущей учётной записи (whoami /user)".into());
+        return Err(bflink_i18n::tr("не удалось определить SID текущей учётной записи (whoami /user)").into());
     }
     Ok(SID.get_or_init(|| sid).clone())
 }

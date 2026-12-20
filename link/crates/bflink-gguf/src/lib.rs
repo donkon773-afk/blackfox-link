@@ -268,7 +268,7 @@ fn u64_<R: Read>(r: &mut R) -> io::Result<u64> {
 fn string<R: Read>(r: &mut R) -> Result<String, GgufError> {
     let n = u64_(r)?;
     if n > 1 << 24 {
-        return Err(GgufError::Corrupt("слишком длинная строка в заголовке"));
+        return Err(GgufError::Corrupt(bflink_i18n::tr("слишком длинная строка в заголовке")));
     }
     let mut buf = vec![0u8; n as usize];
     r.read_exact(&mut buf)?;
@@ -291,7 +291,7 @@ fn array<R: Read + Seek>(r: &mut R) -> Result<Vec<Value>, GgufError> {
     let at = u32_(r)?;
     let n = u64_(r)?;
     if n > 1 << 24 || at == 9 {
-        return Err(GgufError::Corrupt("неподходящий массив"));
+        return Err(GgufError::Corrupt(bflink_i18n::tr("неподходящий массив")));
     }
     (0..n).map(|_| value(r, at)).collect()
 }
@@ -314,7 +314,7 @@ fn value<R: Read + Seek>(r: &mut R, t: u32) -> Result<Value, GgufError> {
             let at = u32_(r)?;
             let n = u64_(r)?;
             if n > 1 << 26 {
-                return Err(GgufError::Corrupt("слишком большой массив"));
+                return Err(GgufError::Corrupt(bflink_i18n::tr("слишком большой массив")));
             }
             match scalar_size(at) {
                 Some(sz) => {
@@ -328,7 +328,7 @@ fn value<R: Read + Seek>(r: &mut R, t: u32) -> Result<Value, GgufError> {
             }
             Value::Array { len: n }
         }
-        _ => return Err(GgufError::Corrupt("неизвестный тип значения")),
+        _ => return Err(GgufError::Corrupt(bflink_i18n::tr("неизвестный тип значения"))),
     })
 }
 
@@ -349,7 +349,7 @@ pub fn read_with_arrays<R: Read + Seek>(r: &mut R, keep: &[&str]) -> Result<Gguf
     let n_tensors = u64_(r)?;
     let n_kv = u64_(r)?;
     if n_tensors > 1 << 20 || n_kv > 1 << 20 {
-        return Err(GgufError::Corrupt("неправдоподобное число записей"));
+        return Err(GgufError::Corrupt(bflink_i18n::tr("неправдоподобное число записей")));
     }
     let mut info = GgufInfo {
         version,
@@ -371,7 +371,7 @@ pub fn read_with_arrays<R: Read + Seek>(r: &mut R, keep: &[&str]) -> Result<Gguf
         let name = string(r)?;
         let nd = u32_(r)?;
         if nd > 8 {
-            return Err(GgufError::Corrupt("слишком много измерений у тензора"));
+            return Err(GgufError::Corrupt(bflink_i18n::tr("слишком много измерений у тензора")));
         }
         let dims = (0..nd).map(|_| u64_(r)).collect::<Result<Vec<_>, _>>()?;
         if dims
@@ -380,7 +380,7 @@ pub fn read_with_arrays<R: Read + Seek>(r: &mut R, keep: &[&str]) -> Result<Gguf
             .is_none()
         {
             return Err(GgufError::Corrupt(
-                "число элементов тензора не помещается в 64 бита",
+                bflink_i18n::tr("число элементов тензора не помещается в 64 бита"),
             ));
         }
         let ggml_type = u32_(r)?;

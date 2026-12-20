@@ -100,7 +100,7 @@ pub fn split_files(diff: &str) -> Vec<(String, String)> {
     if !current_buf.is_empty() {
         out.push((
             if current_name.is_empty() {
-                "изменения".into()
+                bflink_i18n::tr("изменения").into()
             } else {
                 current_name
             },

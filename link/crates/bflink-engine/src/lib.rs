@@ -131,9 +131,9 @@ impl<'m> Session<'m> {
     ) -> Result<Self, EngineError> {
         let n = model.layers.len();
         if range.start >= range.end || range.end > n {
-            return Err(EngineError::Request(format!(
+            return Err(EngineError::Request(bflink_i18n::trs(format!(
                 "диапазон слоёв {range:?} вне 0..{n}"
-            )));
+            ))));
         }
         let mut session = Self::new(model, 1, threads);
         if let Some((positions, expert_layers)) = gpu {
@@ -164,9 +164,9 @@ impl<'m> Session<'m> {
         let mut at = 0;
         for (addr, r) in &remotes {
             if r.start < at || r.end > n || r.start >= r.end {
-                return Err(EngineError::Request(format!(
+                return Err(EngineError::Request(bflink_i18n::trs(format!(
                     "слои {r:?} воркера {addr} пересекаются с другими или вне 0..{n}"
-                )));
+                ))));
             }
             at = r.end;
         }
@@ -249,13 +249,13 @@ impl<'m> Session<'m> {
     pub fn feed(&mut self, tokens: &[u32]) -> Result<Vec<f32>, EngineError> {
         let c = &self.model.config;
         if tokens.is_empty() {
-            return Err(EngineError::Request("нет токенов".into()));
+            return Err(EngineError::Request(bflink_i18n::tr("нет токенов").into()));
         }
         if let Some(&t) = tokens.iter().find(|&&t| t as usize >= c.n_vocab) {
-            return Err(EngineError::Request(format!(
+            return Err(EngineError::Request(bflink_i18n::trs(format!(
                 "токен {t} вне словаря ({})",
                 c.n_vocab
-            )));
+            ))));
         }
         let whole = matches!(&self.plan[..], [Stage::Local(r)] if *r == (0..c.n_layers));
         if let (true, Some(gpu)) = (whole, &self.gpu) {
@@ -298,13 +298,13 @@ impl<'m> Session<'m> {
     pub fn forward(&mut self, past: usize, x: &mut [f32]) -> Result<(), EngineError> {
         let width = self.model.config.n_embd;
         if x.is_empty() || !x.len().is_multiple_of(width) {
-            return Err(EngineError::Request("неверная длина активаций".into()));
+            return Err(EngineError::Request(bflink_i18n::tr("неверная длина активаций").into()));
         }
         if past > self.past {
-            return Err(EngineError::Request(format!(
+            return Err(EngineError::Request(bflink_i18n::trs(format!(
                 "в KV {} позиций, запрошено {past}",
                 self.past
-            )));
+            ))));
         }
         self.truncate(past);
         for i in 0..self.plan.len() {
@@ -314,7 +314,7 @@ impl<'m> Session<'m> {
                     self.local(r, x)?;
                 }
                 Stage::Remote(_) => {
-                    return Err(EngineError::Request("у воркера нет своих воркеров".into()))
+                    return Err(EngineError::Request(bflink_i18n::tr("у воркера нет своих воркеров").into()))
                 }
             }
         }

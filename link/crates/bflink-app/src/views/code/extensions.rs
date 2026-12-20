@@ -142,13 +142,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         .filter(|p| p.enabled)
         .map(|p| p.tools.len())
         .sum();
-    let skills_label = format!("Скиллы {}", c.skills.len());
-    let plugins_label = format!("Плагины {enabled_plugins}");
-    let conn_label = format!(
+    let skills_label = bflink_i18n::trs(format!("Скиллы {}", c.skills.len()));
+    let plugins_label = bflink_i18n::trs(format!("Плагины {enabled_plugins}"));
+    let conn_label = bflink_i18n::trs(format!(
         "Коннекторы {}",
         c.connectors.iter().filter(|x| x.enabled).count()
-    );
-    let tools_label = format!("Инструменты {}", tools::catalog().len() + tool_count);
+    ));
+    let tools_label = bflink_i18n::trs(format!("Инструменты {}", tools::catalog().len() + tool_count));
     if segmented(
         ui,
         "bfcode-ext-tabs",
@@ -159,7 +159,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             (ExtTab::Connectors, conn_label.as_str()),
             (ExtTab::Tools, tools_label.as_str()),
             (ExtTab::Mcp, "MCP"),
-            (ExtTab::Hooks, "Хуки и память"),
+            (ExtTab::Hooks, bflink_i18n::tr("Хуки и память")),
         ],
     ) {
         ctx.data_mut(|d| d.insert_temp(tab_key, tab));
@@ -186,11 +186,11 @@ fn show_skills(app: &mut App, ui: &mut Ui, c: &ExtCache) {
         .ctx()
         .data_mut(|d| d.get_temp::<String>(filter_key).unwrap_or_default());
     ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut filter).hint_text("Поиск скилла…").desired_width(160.0));
+        ui.add(egui::TextEdit::singleline(&mut filter).hint_text(bflink_i18n::tr("Поиск скилла…")).desired_width(160.0));
         let mut auto = app.code.settings.auto_skills;
         if ui
-            .checkbox(&mut auto, "Подбирать сам")
-            .on_hover_text("Если скилл не выбран командой /имя, BFCode подберёт его по словам задачи (например, «ошибка» → debug).")
+            .checkbox(&mut auto, bflink_i18n::tr("Подбирать сам"))
+            .on_hover_text(bflink_i18n::tr("Если скилл не выбран командой /имя, BFCode подберёт его по словам задачи (например, «ошибка» → debug)."))
             .changed()
         {
             app.code.settings.auto_skills = auto;
@@ -202,7 +202,7 @@ fn show_skills(app: &mut App, ui: &mut Ui, c: &ExtCache) {
     let needle = filter.trim().to_lowercase();
     muted(
         ui,
-        "Скилл — инструкция для модели под тип задачи. Нажмите /имя, чтобы вставить в поле ввода.",
+        bflink_i18n::tr("Скилл — инструкция для модели под тип задачи. Нажмите /имя, чтобы вставить в поле ввода."),
     );
     ui.add_space(4.0);
     for s in c.skills.iter().filter(|s| {
@@ -214,13 +214,13 @@ fn show_skills(app: &mut App, ui: &mut Ui, c: &ExtCache) {
         elevated(ui, id, theme::SIGNAL, theme::BG2, |ui| {
             ui.horizontal(|ui| {
                 if chip(ui, &format!("/{}", s.name), false)
-                    .on_hover_text("Вставить в поле ввода")
+                    .on_hover_text(bflink_i18n::tr("Вставить в поле ввода"))
                     .clicked()
                 {
                     app.code.input = format!("/{} ", s.name);
                 }
                 if s.source != "builtin" {
-                    pill(ui, theme::OK, "свой");
+                    pill(ui, theme::OK, bflink_i18n::tr("свой"));
                 }
             });
             ui.add(
@@ -229,7 +229,7 @@ fn show_skills(app: &mut App, ui: &mut Ui, c: &ExtCache) {
             if !s.triggers.is_empty() {
                 let shown: Vec<&str> = s.triggers.iter().take(6).map(String::as_str).collect();
                 ui.label(
-                    RichText::new(format!("Срабатывает на: {}", shown.join(", ")))
+                    RichText::new(bflink_i18n::trs(format!("Срабатывает на: {}", shown.join(", "))))
                         .small()
                         .color(theme::TEXT3),
                 );
@@ -239,8 +239,8 @@ fn show_skills(app: &mut App, ui: &mut Ui, c: &ExtCache) {
     }
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut app.code.mem_key).hint_text("имя-нового-скилла").desired_width(150.0));
-        if ui.button("Создать скилл").clicked() {
+        ui.add(egui::TextEdit::singleline(&mut app.code.mem_key).hint_text(bflink_i18n::tr("имя-нового-скилла")).desired_width(150.0));
+        if ui.button(bflink_i18n::tr("Создать скилл")).clicked() {
             let name: String = app
                 .code
                 .mem_key
@@ -250,7 +250,7 @@ fn show_skills(app: &mut App, ui: &mut Ui, c: &ExtCache) {
                 .map(|ch| if ch.is_alphanumeric() || ch == '-' { ch } else { '-' })
                 .collect();
             if name.trim_matches('-').is_empty() {
-                app.code.note = "Введите имя скилла латиницей, например my-review".into();
+                app.code.note = bflink_i18n::tr("Введите имя скилла латиницей, например my-review").into();
             } else {
                 let dir = bfcode_home().join("skills").join(&name);
                 let file = dir.join("SKILL.md");
@@ -258,9 +258,9 @@ fn show_skills(app: &mut App, ui: &mut Ui, c: &ExtCache) {
                     let _ = std::fs::create_dir_all(&dir);
                     let _ = std::fs::write(
                         &file,
-                        format!(
+                        bflink_i18n::trs(format!(
                             "---\nname: {name}\ndescription: Что делает скилл (одна строка)\ntriggers: слово1, слово2\n---\n\nInstructions for the model, step by step:\n1. …\n"
-                        ),
+                        )),
                     );
                 }
                 app.code.mem_key.clear();
@@ -276,17 +276,17 @@ fn show_skills(app: &mut App, ui: &mut Ui, c: &ExtCache) {
 fn show_plugins(app: &mut App, ui: &mut Ui, c: &ExtCache) {
     ui.horizontal_wrapped(|ui| {
         if ui
-            .button("Обновить встроенные")
-            .on_hover_text("Переустановить встроенные плагины BFCode (ваши папки не трогаются)")
+            .button(bflink_i18n::tr("Обновить встроенные"))
+            .on_hover_text(bflink_i18n::tr("Переустановить встроенные плагины BFCode (ваши папки не трогаются)"))
             .clicked()
         {
             app.code.note = match plugins::install_builtin_pack(true) {
-                Ok(n) => format!("Встроенные плагины обновлены: {n}"),
+                Ok(n) => bflink_i18n::trs(format!("Встроенные плагины обновлены: {n}")),
                 Err(e) => e,
             };
             invalidate(ui.ctx());
         }
-        if ui.button("Папка плагинов").clicked() {
+        if ui.button(bflink_i18n::tr("Папка плагинов")).clicked() {
             let home = plugins::plugins_home();
             let _ = std::fs::create_dir_all(&home);
             let _ = open_external(&home.to_string_lossy());
@@ -294,10 +294,10 @@ fn show_plugins(app: &mut App, ui: &mut Ui, c: &ExtCache) {
     });
     muted(
         ui,
-        "Плагин — папка с plugin.json и скриптами. Инструменты доверенных плагинов с пометкой «чтение» идут без вопроса (кроме режима «Спрашивать»).",
+        bflink_i18n::tr("Плагин — папка с plugin.json и скриптами. Инструменты доверенных плагинов с пометкой «чтение» идут без вопроса (кроме режима «Спрашивать»)."),
     );
     if c.plugins.is_empty() {
-        muted(ui, "Плагинов нет. Нажмите «Обновить встроенные».");
+        muted(ui, bflink_i18n::tr("Плагинов нет. Нажмите «Обновить встроенные»."));
     }
     let res = results(ui.ctx());
     for p in &c.plugins {
@@ -322,10 +322,10 @@ fn show_plugins(app: &mut App, ui: &mut Ui, c: &ExtCache) {
                     );
                 }
                 if p.builtin {
-                    pill(ui, theme::SIGNAL, "встроенный");
+                    pill(ui, theme::SIGNAL, bflink_i18n::tr("встроенный"));
                 }
                 if p.trusted {
-                    pill(ui, theme::OK, "доверенный");
+                    pill(ui, theme::OK, bflink_i18n::tr("доверенный"));
                 }
             });
             if !p.description.is_empty() {
@@ -336,15 +336,15 @@ fn show_plugins(app: &mut App, ui: &mut Ui, c: &ExtCache) {
             }
             ui.horizontal(|ui| {
                 let mut on = p.enabled;
-                if ui.checkbox(&mut on, "Включён").changed() {
+                if ui.checkbox(&mut on, bflink_i18n::tr("Включён")).changed() {
                     let _ = PluginState::set_enabled(&p.id, on);
                     invalidate(ui.ctx());
                 }
                 let mut trusted = p.trusted;
                 if ui
-                    .checkbox(&mut trusted, "Доверять")
+                    .checkbox(&mut trusted, bflink_i18n::tr("Доверять"))
                     .on_hover_text(
-                        "Инструменты «только чтение» этого плагина будут запускаться без вопроса",
+                        bflink_i18n::tr("Инструменты «только чтение» этого плагина будут запускаться без вопроса"),
                     )
                     .changed()
                 {
@@ -369,11 +369,11 @@ fn show_plugins(app: &mut App, ui: &mut Ui, c: &ExtCache) {
                 ui.horizontal(|ui| {
                     let runnable = p.enabled && t.required.is_empty();
                     if ui
-                        .add_enabled(runnable, egui::Button::new(RichText::new("Запуск").small()))
+                        .add_enabled(runnable, egui::Button::new(RichText::new(bflink_i18n::tr("Запуск")).small()))
                         .on_hover_text(if runnable {
-                            "Запустить в папке проекта с параметрами по умолчанию"
+                            bflink_i18n::tr("Запустить в папке проекта с параметрами по умолчанию")
                         } else {
-                            "Нужны параметры: инструмент вызывает агент"
+                            bflink_i18n::tr("Нужны параметры: инструмент вызывает агент")
                         })
                         .clicked()
                     {
@@ -382,7 +382,7 @@ fn show_plugins(app: &mut App, ui: &mut Ui, c: &ExtCache) {
                             move || {
                                 let stop = AtomicBool::new(false);
                                 plugins::run_tool(&plugin, &tool, &Default::default(), &dir, &stop)
-                                    .unwrap_or_else(|e| format!("Ошибка: {e}"))
+                                    .unwrap_or_else(|e| bflink_i18n::trs(format!("Ошибка: {e}")))
                             }
                         });
                     }
@@ -408,7 +408,7 @@ fn show_plugins(app: &mut App, ui: &mut Ui, c: &ExtCache) {
 
 fn show_connectors(app: &mut App, ui: &mut Ui, c: &ExtCache) {
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Открыть connectors.json").clicked() {
+        if ui.button(bflink_i18n::tr("Открыть connectors.json")).clicked() {
             let path = connectors::user_file();
             if !path.exists() {
                 let _ = std::fs::create_dir_all(bfcode_home());
@@ -416,13 +416,13 @@ fn show_connectors(app: &mut App, ui: &mut Ui, c: &ExtCache) {
             }
             let _ = open_external(&path.to_string_lossy());
         }
-        if ui.button("Перечитать").clicked() {
+        if ui.button(bflink_i18n::tr("Перечитать")).clicked() {
             invalidate(ui.ctx());
         }
     });
     muted(
         ui,
-        "Коннектор — HTTP API, которое агент вызывает по имени. GET к этому ПК или локальной сети — без вопроса, остальное — с подтверждением. Ключи — через ${env:ИМЯ}.",
+        bflink_i18n::tr("Коннектор — HTTP API, которое агент вызывает по имени. GET к этому ПК или локальной сети — без вопроса, остальное — с подтверждением. Ключи — через ${env:ИМЯ}."),
     );
     let res = results(ui.ctx());
     for conn in &c.connectors {
@@ -442,7 +442,7 @@ fn show_connectors(app: &mut App, ui: &mut Ui, c: &ExtCache) {
                     ui.label(RichText::new(&conn.name).strong().color(theme::TEXT));
                     pill(ui, theme::TEXT2, &conn.origin);
                     if tools::is_local_url(&conn.base_url) {
-                        pill(ui, theme::OK, "локальный");
+                        pill(ui, theme::OK, bflink_i18n::tr("локальный"));
                     }
                 });
                 ui.add(
@@ -475,7 +475,7 @@ fn show_connectors(app: &mut App, ui: &mut Ui, c: &ExtCache) {
                     if ui
                         .add_enabled(
                             probe.is_some() && conn.enabled,
-                            egui::Button::new(RichText::new("Проверить").small()),
+                            egui::Button::new(RichText::new(bflink_i18n::tr("Проверить")).small()),
                         )
                         .clicked()
                     {
@@ -488,30 +488,30 @@ fn show_connectors(app: &mut App, ui: &mut Ui, c: &ExtCache) {
                                     &Default::default(),
                                     Duration::from_secs(8),
                                 )
-                                .unwrap_or_else(|err| format!("Не отвечает: {err}"))
+                                .unwrap_or_else(|err| bflink_i18n::trs(format!("Не отвечает: {err}")))
                             });
                         }
                     }
                     let mut on = conn.enabled;
-                    if ui.checkbox(&mut on, "Включён").changed() {
+                    if ui.checkbox(&mut on, bflink_i18n::tr("Включён")).changed() {
                         let mut d = conn.clone();
                         d.enabled = on;
                         app.code.note = connectors::save_user_connector(&d)
                             .map(|_| {
-                                format!(
+                                bflink_i18n::trs(format!(
                                     "Коннектор {}: {}",
                                     d.name,
                                     if on {
-                                        "включён"
+                                        bflink_i18n::tr("включён")
                                     } else {
-                                        "выключен"
+                                        bflink_i18n::tr("выключен")
                                     }
-                                )
+                                ))
                             })
                             .unwrap_or_else(|e| e);
                         invalidate(ui.ctx());
                     }
-                    if conn.origin == "общий" && ui.small_button("Убрать").clicked() {
+                    if conn.origin == bflink_i18n::tr("общий") && ui.small_button(bflink_i18n::tr("Убрать")).clicked() {
                         let _ = connectors::remove_user_connector(&conn.name);
                         invalidate(ui.ctx());
                     }
@@ -532,7 +532,7 @@ fn show_connectors(app: &mut App, ui: &mut Ui, c: &ExtCache) {
     if !missing.is_empty() {
         ui.add_space(4.0);
         ui.label(
-            RichText::new("Готовые шаблоны")
+            RichText::new(bflink_i18n::tr("Готовые шаблоны"))
                 .strong()
                 .small()
                 .color(theme::ACCENT),
@@ -541,7 +541,7 @@ fn show_connectors(app: &mut App, ui: &mut Ui, c: &ExtCache) {
             ui.horizontal(|ui| {
                 if chip(ui, &format!("+ {}", t.name), false).clicked() {
                     app.code.note = connectors::save_user_connector(&t)
-                        .map(|_| format!("Коннектор {} добавлен", t.name))
+                        .map(|_| bflink_i18n::trs(format!("Коннектор {} добавлен", t.name)))
                         .unwrap_or_else(|e| e);
                     invalidate(ui.ctx());
                 }
@@ -559,7 +559,7 @@ fn show_connectors(app: &mut App, ui: &mut Ui, c: &ExtCache) {
 fn show_tools(ui: &mut Ui, c: &ExtCache) {
     muted(
         ui,
-        "Действия, которые модель вызывает одним JSON. Наведите на имя — пример вызова.",
+        bflink_i18n::tr("Действия, которые модель вызывает одним JSON. Наведите на имя — пример вызова."),
     );
     let mut group = "";
     for d in tools::catalog() {
@@ -590,7 +590,7 @@ fn show_tools(ui: &mut Ui, c: &ExtCache) {
     if !plugin_tools.is_empty() {
         ui.add_space(6.0);
         ui.label(
-            RichText::new("Инструменты плагинов")
+            RichText::new(bflink_i18n::tr("Инструменты плагинов"))
                 .strong()
                 .small()
                 .color(theme::ACCENT),
@@ -622,10 +622,10 @@ fn show_tools(ui: &mut Ui, c: &ExtCache) {
     }
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new("зелёные").small().color(theme::OK));
-        muted(ui, "— только чтение,");
-        ui.label(RichText::new("жёлтые").small().color(theme::WARN));
-        muted(ui, "— меняют файлы или систему.");
+        ui.label(RichText::new(bflink_i18n::tr("зелёные")).small().color(theme::OK));
+        muted(ui, bflink_i18n::tr("— только чтение,"));
+        ui.label(RichText::new(bflink_i18n::tr("жёлтые")).small().color(theme::WARN));
+        muted(ui, bflink_i18n::tr("— меняют файлы или систему."));
     });
 }
 
@@ -634,10 +634,10 @@ fn show_tools(ui: &mut Ui, c: &ExtCache) {
 fn show_mcp(app: &mut App, ui: &mut Ui) {
     let active_id = app.code.active_id.clone();
     ui.horizontal_wrapped(|ui| {
-        if ui.small_button("Импорт .mcp.json…").clicked() {
+        if ui.small_button(bflink_i18n::tr("Импорт .mcp.json…")).clicked() {
             if let Some(p) = rfd::FileDialog::new().pick_file() {
                 match app.code.mcp.import_from_file(&p) {
-                    Ok(n) => app.code.note = format!("Импортировано MCP: {n}"),
+                    Ok(n) => app.code.note = bflink_i18n::trs(format!("Импортировано MCP: {n}")),
                     Err(e) => app.code.note = e,
                 }
             }
@@ -646,7 +646,7 @@ fn show_mcp(app: &mut App, ui: &mut Ui) {
     if app.code.mcp.servers.is_empty() {
         muted(
             ui,
-            "MCP-серверов нет. Импортируйте .mcp.json или добавьте сервер ниже.",
+            bflink_i18n::tr("MCP-серверов нет. Импортируйте .mcp.json или добавьте сервер ниже."),
         );
     }
     for srv in app.code.mcp.servers.clone() {
@@ -673,7 +673,7 @@ fn show_mcp(app: &mut App, ui: &mut Ui) {
                         }
                         let _ = app.code.store.save_by_id(&active_id);
                     }
-                    if ui.small_button("Переподкл.").clicked() {
+                    if ui.small_button(bflink_i18n::tr("Переподкл.")).clicked() {
                         let srv_c = srv.clone();
                         app.tx.spawn(move |tx| {
                             let res = bflink_code::extensibility::mcp_list_tools(&srv_c);
@@ -688,7 +688,7 @@ fn show_mcp(app: &mut App, ui: &mut Ui) {
                         .color(theme::TEXT3),
                 );
                 if let Some(tools) = app.code.mcp_tools.get(&srv.name) {
-                    muted(ui, format!("инструментов: {}", tools.len()));
+                    muted(ui, bflink_i18n::trs(format!("инструментов: {}", tools.len())));
                 }
             },
         );
@@ -698,14 +698,14 @@ fn show_mcp(app: &mut App, ui: &mut Ui) {
         ui.add(
             egui::TextEdit::singleline(&mut app.code.new_mcp_name)
                 .desired_width(70.0)
-                .hint_text("имя"),
+                .hint_text(bflink_i18n::tr("имя")),
         );
         ui.add(
             egui::TextEdit::singleline(&mut app.code.new_mcp_cmd)
                 .desired_width(130.0)
-                .hint_text("команда"),
+                .hint_text(bflink_i18n::tr("команда")),
         );
-        if glow_button(ui, !app.code.new_mcp_name.trim().is_empty(), "Добавить").clicked() {
+        if glow_button(ui, !app.code.new_mcp_name.trim().is_empty(), bflink_i18n::tr("Добавить")).clicked() {
             app.code.mcp.servers.push(McpServerConfig {
                 name: std::mem::take(&mut app.code.new_mcp_name),
                 command: std::mem::take(&mut app.code.new_mcp_cmd),
@@ -723,7 +723,7 @@ fn show_mcp(app: &mut App, ui: &mut Ui) {
 fn show_hooks_memory(app: &mut App, ui: &mut Ui, c: &ExtCache) {
     let work_dir = c.work_dir.clone();
     ui.label(
-        RichText::new("Хуки (.bfcode/settings.json)")
+        RichText::new(bflink_i18n::tr("Хуки (.bfcode/settings.json)"))
             .strong()
             .small()
             .color(theme::WARN),
@@ -731,21 +731,21 @@ fn show_hooks_memory(app: &mut App, ui: &mut Ui, c: &ExtCache) {
     if c.hooks.is_empty() {
         muted(
             ui,
-            "Хуков нет. Хук — команда после события: AfterEdit, TurnComplete…",
+            bflink_i18n::tr("Хуков нет. Хук — команда после события: AfterEdit, TurnComplete…"),
         );
     }
     for (event, matcher, command, enabled) in &c.hooks {
         ui.label(
             RichText::new(format!(
                 "{event} [{matcher}] → {command}{}",
-                if *enabled { "" } else { " (выкл.)" }
+                if *enabled { "" } else { bflink_i18n::tr(" (выкл.)") }
             ))
             .small()
             .monospace()
             .color(if *enabled { theme::TEXT } else { theme::TEXT3 }),
         );
     }
-    if ui.small_button("+ Пример хука AfterEdit").clicked() {
+    if ui.small_button(bflink_i18n::tr("+ Пример хука AfterEdit")).clicked() {
         let mut hooks = HooksConfig::load(&work_dir);
         hooks.hooks.push(HookRule {
             event: "AfterEdit".into(),
@@ -758,7 +758,7 @@ fn show_hooks_memory(app: &mut App, ui: &mut Ui, c: &ExtCache) {
     }
 
     ui.separator();
-    ui.label(RichText::new("Субагенты").strong().small().color(theme::OK));
+    ui.label(RichText::new(bflink_i18n::tr("Субагенты")).strong().small().color(theme::OK));
     for (name, desc) in &c.subagents {
         ui.label(
             RichText::new(format!("● {name} — {desc}"))
@@ -769,7 +769,7 @@ fn show_hooks_memory(app: &mut App, ui: &mut Ui, c: &ExtCache) {
 
     ui.separator();
     ui.label(
-        RichText::new("Инструкции и память проекта")
+        RichText::new(bflink_i18n::tr("Инструкции и память проекта"))
             .strong()
             .small()
             .color(theme::ACCENT),
@@ -777,16 +777,16 @@ fn show_hooks_memory(app: &mut App, ui: &mut Ui, c: &ExtCache) {
     if c.instructions_chars > 0 {
         muted(
             ui,
-            format!(
+            bflink_i18n::trs(format!(
                 "Инструкции проекта (BFCODE.md / CLAUDE.md / AGENTS.md): {} симв.",
                 c.instructions_chars
-            ),
+            )),
         );
     }
-    if ui.small_button("Открыть BFCODE.md проекта").clicked() {
+    if ui.small_button(bflink_i18n::tr("Открыть BFCODE.md проекта")).clicked() {
         let p = work_dir.join("BFCODE.md");
         if !p.exists() {
-            let _ = std::fs::write(&p, "# Инструкции проекта для BFCode\n\n");
+            let _ = std::fs::write(&p, bflink_i18n::tr("# Инструкции проекта для BFCode\n\n"));
         }
         super::inspector::open_file_preview(app, "BFCODE.md", &p);
         app.code.dock_tab = DockTab::Files;
@@ -802,12 +802,12 @@ fn show_hooks_memory(app: &mut App, ui: &mut Ui, c: &ExtCache) {
         ui.add(
             egui::TextEdit::singleline(&mut app.code.mem_key)
                 .desired_width(70.0)
-                .hint_text("ключ"),
+                .hint_text(bflink_i18n::tr("ключ")),
         );
         ui.add(
             egui::TextEdit::singleline(&mut app.code.mem_val)
                 .desired_width(120.0)
-                .hint_text("заметка"),
+                .hint_text(bflink_i18n::tr("заметка")),
         );
         if ui.small_button("+").clicked() && !app.code.mem_key.trim().is_empty() {
             let mut mem = MemoryStore::load(&work_dir);
@@ -851,7 +851,7 @@ fn show_result(ui: &mut Ui, res: &Results, key: &str) {
         Some(None) => {
             ui.horizontal(|ui| {
                 ui.spinner();
-                muted(ui, "выполняется…");
+                muted(ui, bflink_i18n::tr("выполняется…"));
             });
         }
         Some(Some(text)) => {
@@ -872,7 +872,7 @@ fn show_result(ui: &mut Ui, res: &Results, key: &str) {
                                     .wrap(),
                             );
                         });
-                    if ui.small_button("Скрыть").clicked() {
+                    if ui.small_button(bflink_i18n::tr("Скрыть")).clicked() {
                         close = true;
                     }
                 });

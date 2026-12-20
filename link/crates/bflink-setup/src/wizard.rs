@@ -30,10 +30,10 @@ fn item(level: Level, text: impl Into<String>, fix: impl Into<String>) -> Check 
 /// Новая машина со свободным именем. Код машины вводится при сопряжении.
 pub fn new_draft(cfg: &TerminalConfig) -> Machine {
     let n = (1..)
-        .find(|n| cfg.machines.iter().all(|m| m.name != format!("Машина {n}")))
+        .find(|n| cfg.machines.iter().all(|m| m.name != bflink_i18n::trs(format!("Машина {n}"))))
         .unwrap_or(1);
     Machine {
-        name: format!("Машина {n}"),
+        name: bflink_i18n::trs(format!("Машина {n}")),
         ..Machine::default()
     }
 }
@@ -43,26 +43,26 @@ pub fn problems(cfg: &TerminalConfig, draft: &Machine) -> Vec<String> {
     let mut errs = draft.validate();
     let host = draft.host.trim();
     if draft.needs_pairing() {
-        errs.push("Не задан код машины: его показывает pair_agent.bat (bf-agent --pair).".into());
+        errs.push(bflink_i18n::tr("Не задан код машины: его показывает pair_agent.bat (bf-agent --pair).").into());
     } else if bf_core::wire::decode(&draft.key).is_err() {
-        errs.push("Код машины неполный: скопируйте его целиком.".into());
+        errs.push(bflink_i18n::tr("Код машины неполный: скопируйте его целиком.").into());
     } else if let Some(other) = cfg
         .machines
         .iter()
         .find(|m| m.id != draft.id && m.key.trim() == draft.key.trim())
     {
-        errs.push(format!("Этот код уже у машины «{}».", other.name));
+        errs.push(bflink_i18n::trs(format!("Этот код уже у машины «{}».", other.name)));
     }
     if !host.is_empty() {
         if bflink_sys::is_this_computer(host) {
-            errs.push("Это адрес самого ПК — он уже участвует, добавлять его не нужно.".into());
+            errs.push(bflink_i18n::tr("Это адрес самого ПК — он уже участвует, добавлять его не нужно.").into());
         }
         if let Some(other) = cfg
             .machines
             .iter()
             .find(|m| m.id != draft.id && m.host.eq_ignore_ascii_case(host))
         {
-            errs.push(format!("Адрес {host} уже занят машиной «{}».", other.name));
+            errs.push(bflink_i18n::trs(format!("Адрес {host} уже занят машиной «{}».", other.name)));
         }
     }
     errs
@@ -97,8 +97,8 @@ pub fn check_with(m: &Machine, client: &AgentClient) -> Vec<Check> {
     if m.needs_pairing() {
         return vec![item(
             Level::Bad,
-            "Машина ещё не сопряжена с этим ПК.",
-            "На машине запустите pair_agent.bat (bf-agent --pair), введите здесь её код и отправьте запрос.",
+            bflink_i18n::tr("Машина ещё не сопряжена с этим ПК."),
+            bflink_i18n::tr("На машине запустите pair_agent.bat (bf-agent --pair), введите здесь её код и отправьте запрос."),
         )];
     }
     let status = match client.status_timed() {
@@ -106,21 +106,21 @@ pub fn check_with(m: &Machine, client: &AgentClient) -> Vec<Check> {
         Err(e) => {
             let fix = match e {
                 AgentError::Offline(_) => {
-                    "Включена ли машина, в той ли сети, запущен ли на ней start_agent.bat? Совпадает ли код машины?"
+                    bflink_i18n::tr("Включена ли машина, в той ли сети, запущен ли на ней start_agent.bat? Совпадает ли код машины?")
                 }
                 AgentError::Pairing(_) => {
-                    "Машина не знает этот ПК: запустите на ней pair_agent.bat и повторите сопряжение."
+                    bflink_i18n::tr("Машина не знает этот ПК: запустите на ней pair_agent.bat и повторите сопряжение.")
                 }
-                _ => "Перезапустите bf-agent на машине.",
+                _ => bflink_i18n::tr("Перезапустите bf-agent на машине."),
             };
             let mut out = vec![item(Level::Bad, e.to_string(), fix)];
             if tcp_probe(&m.host, m.rpc_port, timeout).is_some() {
                 out.push(item(
                     Level::Warn,
-                    format!(
+                    bflink_i18n::trs(format!(
                         "RPC-порт {} открыт: машина в сети, не отвечает только узел.",
                         m.rpc_port
-                    ),
+                    )),
                     "",
                 ));
             }
@@ -131,52 +131,52 @@ pub fn check_with(m: &Machine, client: &AgentClient) -> Vec<Check> {
     let mut out = vec![
         item(
             Level::Ok,
-            format!("Канал с машиной установлен ({ms:.0} мс), код машины совпал."),
+            bflink_i18n::trs(format!("Канал с машиной установлен ({ms:.0} мс), код машины совпал.")),
             "",
         ),
         item(
             Level::Ok,
-            format!("Машина знает этот ПК (bf-agent {}).", status.agent.version),
+            bflink_i18n::trs(format!("Машина знает этот ПК (bf-agent {}).", status.agent.version)),
             "",
         ),
     ];
     if !status.agent.admin {
         out.push(item(
             Level::Warn,
-            "bf-agent без прав администратора: порт в брандмауэре он не откроет.",
-            "Закройте окно bf-agent и запустите start_agent.bat (он сам попросит права).",
+            bflink_i18n::tr("bf-agent без прав администратора: порт в брандмауэре он не откроет."),
+            bflink_i18n::tr("Закройте окно bf-agent и запустите start_agent.bat (он сам попросит права)."),
         ));
     }
     if status.agent.rpc_exe {
         out.push(item(
             Level::Ok,
-            format!("rpc-server найден: {}", status.agent.bin_dir),
+            bflink_i18n::trs(format!("rpc-server найден: {}", status.agent.bin_dir)),
             "",
         ));
     } else {
         out.push(item(
             Level::Bad,
-            "На машине не найден ggml-rpc-server.exe.",
-            "Скопируйте туда сборку llama.cpp той же версии и укажите папку в настройках машины.",
+            bflink_i18n::tr("На машине не найден ggml-rpc-server.exe."),
+            bflink_i18n::tr("Скопируйте туда сборку llama.cpp той же версии и укажите папку в настройках машины."),
         ));
     }
     if tcp_probe(&m.host, m.rpc_port, timeout).is_some() {
         out.push(item(
             Level::Ok,
-            format!("RPC-порт {} открыт.", m.rpc_port),
+            bflink_i18n::trs(format!("RPC-порт {} открыт.", m.rpc_port)),
             "",
         ));
     } else if status.rpc.running {
         out.push(item(
             Level::Bad,
-            "RPC запущен, но снаружи порт закрыт.",
-            "Откройте порт для этого ПК (кнопка брандмауэра).",
+            bflink_i18n::tr("RPC запущен, но снаружи порт закрыт."),
+            bflink_i18n::tr("Откройте порт для этого ПК (кнопка брандмауэра)."),
         ));
     } else {
         out.push(item(
             Level::Warn,
-            "RPC-сервер не запущен.",
-            "Запустите RPC.",
+            bflink_i18n::tr("RPC-сервер не запущен."),
+            bflink_i18n::tr("Запустите RPC."),
         ));
     }
     out

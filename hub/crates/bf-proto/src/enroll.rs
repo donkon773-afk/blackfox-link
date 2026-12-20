@@ -15,7 +15,7 @@ pub fn code_from_bytes(random: &[u8; CODE_CHARS]) -> String {
         .iter()
         .map(|b| ALPHABET.as_bytes()[usize::from(b & 31)])
         .collect();
-    let body = std::str::from_utf8(&body).expect("алфавит — ASCII");
+    let body = std::str::from_utf8(&body).expect(bflink_i18n::tr("алфавит — ASCII"));
     format!("{PREFIX}-{}-{}-{}", &body[..4], &body[4..8], &body[8..])
 }
 

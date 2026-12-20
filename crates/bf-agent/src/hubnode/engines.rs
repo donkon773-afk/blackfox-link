@@ -322,7 +322,7 @@ pub fn options(node: &HubNode, id: &str, exe: Option<&Path>) -> Result<Vec<Value
     static CACHE: OnceLock<std::sync::Mutex<HashMap<(String, PathBuf, u128), Vec<Value>>>> = OnceLock::new();
     let exe = exe.map(Path::to_path_buf).or_else(|| find_engine(node, id));
     let Some(exe) = exe.filter(|e| engine(id).is_some() && e.is_file()) else {
-        return Err("движок не найден на узле".into());
+        return Err(bflink_i18n::tr("движок не найден на узле").into());
     };
     let mtime = std::fs::metadata(&exe)
         .and_then(|m| m.modified())
@@ -337,7 +337,7 @@ pub fn options(node: &HubNode, id: &str, exe: Option<&Path>) -> Result<Vec<Value
     }
     let exe_s = exe.to_string_lossy().into_owned();
     let argv: Vec<String> = match id {
-        "exllamav3" => return Err("ExLlamaV3 (TabbyAPI): справка о параметрах в bf-agent не перенесена".into()),
+        "exllamav3" => return Err(bflink_i18n::tr("ExLlamaV3 (TabbyAPI): справка о параметрах в bf-agent не перенесена").into()),
         "rustingstrata" => vec![exe_s, "serve".into(), "--help".into()],
         _ => vec![exe_s, "--help".into()],
     };
@@ -346,7 +346,7 @@ pub fn options(node: &HubNode, id: &str, exe: Option<&Path>) -> Result<Vec<Value
     let o = node.host.run(&argv, Duration::from_secs(150), exe.parent(), Some(env), None);
     let found = parse_help(&format!("{}\n{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)));
     if found.is_empty() {
-        return Err("движок не показал справку о параметрах".into());
+        return Err(bflink_i18n::tr("движок не показал справку о параметрах").into());
     }
     cache.lock().unwrap().insert(key, found.clone());
     Ok(found)
@@ -355,20 +355,20 @@ pub fn options(node: &HubNode, id: &str, exe: Option<&Path>) -> Result<Vec<Value
 /// `check_extra`: форма пользовательских параметров профиля.
 pub fn check_extra(extra: &Value) -> Result<serde_json::Map<String, Value>, String> {
     let Some(m) = extra.as_object().filter(|m| m.len() <= 60) else {
-        return Err("extra: не более 60 параметров".into());
+        return Err(bflink_i18n::tr("extra: не более 60 параметров").into());
     };
     let flag_re = re(r"^--[a-zA-Z0-9][\w\-]{0,60}$");
     let val_re = re(r"^[\w.,:+=%| \-]{0,120}$");
     for (flag, value) in m {
         if !flag_re.is_match(flag) || deny_flag(flag) {
-            return Err(format!("параметр {} задавать нельзя", flag.chars().take(60).collect::<String>()));
+            return Err(bflink_i18n::trs(format!("параметр {} задавать нельзя", flag.chars().take(60).collect::<String>())));
         }
         if value == &Value::Bool(true) {
             continue;
         }
         match value.as_str() {
             Some(v) if val_re.is_match(v) && !v.starts_with("--") => {}
-            _ => return Err(format!("{flag}: в значении только буквы, цифры и знаки . , : + = % | - (без путей и адресов)")),
+            _ => return Err(bflink_i18n::trs(format!("{flag}: в значении только буквы, цифры и знаки . , : + = % | - (без путей и адресов)"))),
         }
     }
     Ok(m.clone())
@@ -387,7 +387,7 @@ pub fn apply_extra(cmd: &[String], extra: &serde_json::Map<String, Value>, optio
     let mut out = cmd.to_vec();
     for (flag, value) in extra {
         let Some(option) = known.get(flag) else {
-            return Err(format!("у этой сборки движка нет параметра {flag}"));
+            return Err(bflink_i18n::trs(format!("у этой сборки движка нет параметра {flag}")));
         };
         for name in [option["flag"].as_str().unwrap_or(""), option["negative"].as_str().unwrap_or("")] {
             while !name.is_empty() && let Some(i) = out.iter().position(|a| a == name) {
@@ -578,16 +578,16 @@ pub fn gguf_file_problem(path: &Path) -> String {
     use std::io::Read;
     let size = match std::fs::metadata(path) {
         Ok(m) => m.len(),
-        Err(e) => return format!("Файл модели не читается: {e}"),
+        Err(e) => return bflink_i18n::trs(format!("Файл модели не читается: {e}")),
     };
     if size == 0 {
-        return "Файл модели пустой (0 байт): загрузка или копирование оборвались. Скачайте модель заново".into();
+        return bflink_i18n::tr("Файл модели пустой (0 байт): загрузка или копирование оборвались. Скачайте модель заново").into();
     }
     let mut head = [0u8; 4];
     match std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut head)) {
         Ok(()) if &head == b"GGUF" => String::new(),
-        Ok(()) => "Файл не похож на GGUF (нет заголовка GGUF): он повреждён или это не модель. Скачайте заново".into(),
-        Err(e) => format!("Файл модели не читается: {e}"),
+        Ok(()) => bflink_i18n::tr("Файл не похож на GGUF (нет заголовка GGUF): он повреждён или это не модель. Скачайте заново").into(),
+        Err(e) => bflink_i18n::trs(format!("Файл модели не читается: {e}")),
     }
 }
 

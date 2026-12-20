@@ -236,12 +236,12 @@ pub fn find_tool<'a>(plugins: &'a [PluginDef], name: &str) -> Result<(&'a Plugin
         .collect();
     match all.len() {
         1 => Ok(all[0]),
-        0 => Err(format!(
+        0 => Err(bflink_i18n::trs(format!(
             "Инструмент плагина {name} не найден или плагин выключен. Список — в разделе [Plugin tools]."
-        )),
-        _ => Err(format!(
+        ))),
+        _ => Err(bflink_i18n::trs(format!(
             "Инструмент {bare} есть в нескольких плагинах: укажите плагин/{bare}"
-        )),
+        ))),
     }
 }
 
@@ -276,10 +276,10 @@ pub fn run_tool(
     let map = args.as_object().unwrap_or(&empty);
     for r in &tool.required {
         if map.get(r).is_none_or(|v| arg_text(v).trim().is_empty()) {
-            return Err(format!(
+            return Err(bflink_i18n::trs(format!(
                 "Нужен аргумент {r} ({})",
-                tool.params.get(r).map(String::as_str).unwrap_or("см. описание инструмента")
-            ));
+                tool.params.get(r).map(String::as_str).unwrap_or(bflink_i18n::tr("см. описание инструмента"))
+            )));
         }
     }
     let dir = plugin.dir();
@@ -310,7 +310,7 @@ pub fn run_tool(
     )?;
     let mut text = out.combined();
     if out.timed_out {
-        text.push_str(&format!("\n(остановлено: дольше {} с)", tool.timeout_secs));
+        text.push_str(&bflink_i18n::trs(format!("\n(остановлено: дольше {} с)", tool.timeout_secs)));
     }
     let body = clip_chars(text.trim(), 8000);
     Ok(if out.code == 0 {

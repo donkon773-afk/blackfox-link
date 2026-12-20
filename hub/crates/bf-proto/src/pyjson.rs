@@ -65,7 +65,7 @@ fn write<T: Serialize + ?Sized>(
         },
     );
     value.serialize(&mut ser)?;
-    Ok(String::from_utf8(out).expect("serde_json пишет UTF-8"))
+    Ok(String::from_utf8(out).expect(bflink_i18n::tr("serde_json пишет UTF-8")))
 }
 
 struct PyFormatter {
@@ -173,8 +173,8 @@ impl Formatter for PyFormatter {
 /// при порядке меньше −4 или от 16 и выше, со знаком и минимум двумя цифрами.
 pub fn py_float_repr(value: f64) -> String {
     let sci = format!("{value:e}"); // кратчайшие цифры: "1.2345e16", "-0e0", "5e-324"
-    let (mantissa, exp) = sci.split_once('e').expect("запись с показателем степени");
-    let exp: i32 = exp.parse().expect("показатель степени — целое");
+    let (mantissa, exp) = sci.split_once('e').expect(bflink_i18n::tr("запись с показателем степени"));
+    let exp: i32 = exp.parse().expect(bflink_i18n::tr("показатель степени — целое"));
     let (sign, mantissa) = match mantissa.strip_prefix('-') {
         Some(rest) => ("-", rest),
         None => ("", mantissa),

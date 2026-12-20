@@ -52,12 +52,12 @@ impl Group {
 
     pub fn title(self) -> &'static str {
         match self {
-            Group::Main => "Основное",
-            Group::Memory => "Память и видеокарта",
-            Group::Speed => "Скорость",
-            Group::Generation => "Генерация",
-            Group::Extra => "Дополнительно",
-            Group::Cluster => "Кластер bfmoe",
+            Group::Main => bflink_i18n::tr("Основное"),
+            Group::Memory => bflink_i18n::tr("Память и видеокарта"),
+            Group::Speed => bflink_i18n::tr("Скорость"),
+            Group::Generation => bflink_i18n::tr("Генерация"),
+            Group::Extra => bflink_i18n::tr("Дополнительно"),
+            Group::Cluster => bflink_i18n::tr("Кластер bfmoe"),
         }
     }
 

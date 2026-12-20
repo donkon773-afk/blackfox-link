@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+bflink-i18n = { path = "../bflink-i18n" }
 bflink-core = { path = "../bflink-core" }
 bflink-engine = { path = "../bflink-engine" }
 bflink-gguf = { path = "../bflink-gguf" }

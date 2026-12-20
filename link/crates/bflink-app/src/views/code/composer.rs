@@ -87,28 +87,28 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if app.code.input.starts_with('/') && !app.code.input.contains(' ') {
         let needle = app.code.input[1..].to_lowercase();
         let mut cmds: Vec<(&str, &str)> = vec![
-            ("/help", "Справка по командам"),
-            ("/permissions", "Выбор режима разрешений"),
-            ("/config", "Открыть настройки BFCode"),
-            ("/compact", "Сжать контекст сессии"),
-            ("/mcp", "Открыть MCP-коннекторы"),
+            ("/help", bflink_i18n::tr("Справка по командам")),
+            ("/permissions", bflink_i18n::tr("Выбор режима разрешений")),
+            ("/config", bflink_i18n::tr("Открыть настройки BFCode")),
+            ("/compact", bflink_i18n::tr("Сжать контекст сессии")),
+            ("/mcp", bflink_i18n::tr("Открыть MCP-коннекторы")),
             ("/ship", "Commit → Push → Create PR → watch"),
-            ("/steward", "Следить за открытым PR"),
-            ("/code-review", "Ревью изменений"),
-            ("/security-review", "Проверка безопасности"),
-            ("/explain-usage", "Расход токенов и диска"),
-            ("/loop", "Повторять задачу по интервалу"),
-            ("/schedule", "Открыть планировщик задач"),
-            ("/workflow", "Многоагентный workflow (ultracode)"),
-            ("/docx", "Работа с документами Word"),
-            ("/xlsx", "Работа с таблицами Excel/CSV"),
-            ("/pdf", "Чтение и создание PDF"),
-            ("/pptx", "Работа с презентациями"),
-            ("/archive", "Работа с архивами ZIP/TAR"),
-            ("/image", "Работа с изображениями"),
-            ("/write", "Написание и редактура текстов"),
-            ("/summarize", "Резюме документа или кода"),
-            ("/tdd", "Разработка через тесты"),
+            ("/steward", bflink_i18n::tr("Следить за открытым PR")),
+            ("/code-review", bflink_i18n::tr("Ревью изменений")),
+            ("/security-review", bflink_i18n::tr("Проверка безопасности")),
+            ("/explain-usage", bflink_i18n::tr("Расход токенов и диска")),
+            ("/loop", bflink_i18n::tr("Повторять задачу по интервалу")),
+            ("/schedule", bflink_i18n::tr("Открыть планировщик задач")),
+            ("/workflow", bflink_i18n::tr("Многоагентный workflow (ultracode)")),
+            ("/docx", bflink_i18n::tr("Работа с документами Word")),
+            ("/xlsx", bflink_i18n::tr("Работа с таблицами Excel/CSV")),
+            ("/pdf", bflink_i18n::tr("Чтение и создание PDF")),
+            ("/pptx", bflink_i18n::tr("Работа с презентациями")),
+            ("/archive", bflink_i18n::tr("Работа с архивами ZIP/TAR")),
+            ("/image", bflink_i18n::tr("Работа с изображениями")),
+            ("/write", bflink_i18n::tr("Написание и редактура текстов")),
+            ("/summarize", bflink_i18n::tr("Резюме документа или кода")),
+            ("/tdd", bflink_i18n::tr("Разработка через тесты")),
         ];
         // скиллы и команды плагинов (из кеша вкладки «Расширения»)
         let work_dir = app.code.active_working_dir();
@@ -217,7 +217,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         )
         .fill(if sess_copy.fast_mode { theme::ACCENT } else { theme::BG2 })
         .stroke(Stroke::new(1.0, if sess_copy.fast_mode { theme::ACCENT } else { theme::LINE2 }));
-        if ui.add(fast_btn).on_hover_text("Быстрый режим: меньше шагов и токенов").clicked() {
+        if ui.add(fast_btn).on_hover_text(bflink_i18n::tr("Быстрый режим: меньше шагов и токенов")).clicked() {
             sess_copy.fast_mode = !sess_copy.fast_mode;
             dirty = true;
         }
@@ -227,8 +227,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         let mut more = ui.ctx().data(|d| d.get_temp::<bool>(more_id).unwrap_or(false));
         let (_, ready) = super::resolve_endpoint(app, &sess_copy);
         ui.label(RichText::new("●").small().color(if ready { theme::OK } else { theme::WARN }))
-            .on_hover_text(if ready { "Модель доступна" } else { "Адрес модели не задан или недоступен" });
-        if chip(ui, if more { "Скрыть" } else { "Ещё" }, more).on_hover_text("Keep awake, место выполнения, модель").clicked() {
+            .on_hover_text(if ready { bflink_i18n::tr("Модель доступна") } else { bflink_i18n::tr("Адрес модели не задан или недоступен") });
+        if chip(ui, if more { bflink_i18n::tr("Скрыть") } else { bflink_i18n::tr("Ещё") }, more).on_hover_text(bflink_i18n::tr("Keep awake, место выполнения, модель")).clicked() {
             more = !more;
             ui.ctx().data_mut(|d| d.insert_temp(more_id, more));
         }
@@ -239,7 +239,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         )
         .fill(if sess_copy.keep_awake { theme::WARN } else { theme::BG2 })
         .stroke(Stroke::new(1.0, if sess_copy.keep_awake { theme::WARN } else { theme::LINE2 }));
-        if ui.add(awake_btn).on_hover_text("Не давать ПК уснуть, пока агент работает").clicked() {
+        if ui.add(awake_btn).on_hover_text(bflink_i18n::tr("Не давать ПК уснуть, пока агент работает")).clicked() {
             sess_copy.keep_awake = !sess_copy.keep_awake;
             dirty = true;
         }
@@ -249,11 +249,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             .selected_text(sess_copy.work_mode.label())
             .width(135.0)
             .show_ui(ui, |ui| {
-                if ui.selectable_label(matches!(sess_copy.work_mode, WorkMode::Local), "Локально").clicked() {
+                if ui.selectable_label(matches!(sess_copy.work_mode, WorkMode::Local), bflink_i18n::tr("Локально")).clicked() {
                     sess_copy.work_mode = WorkMode::Local;
                     dirty = true;
                 }
-                if ui.button("Новый Worktree…").clicked() {
+                if ui.button(bflink_i18n::tr("Новый Worktree…")).clicked() {
                     app.code.worktree_modal = Some((active_id.clone(), String::new()));
                     ui.close();
                 }
@@ -277,7 +277,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                         dirty = true;
                     }
                 }
-                if ui.button("Облако / внешний API…").clicked() {
+                if ui.button(bflink_i18n::tr("Облако / внешний API…")).clicked() {
                     app.code.cloud_modal = Some(active_id.clone());
                     ui.close();
                 }
@@ -289,9 +289,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             .add(
                 egui::TextEdit::singleline(&mut sess_copy.model)
                     .desired_width(120.0)
-                    .hint_text("модель (авто)"),
+                    .hint_text(bflink_i18n::tr("модель (авто)")),
             )
-            .on_hover_text(format!("Адрес модели: {base}"))
+            .on_hover_text(bflink_i18n::trs(format!("Адрес модели: {base}")))
             .changed()
         {
             dirty = true;
@@ -333,7 +333,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     .frame(egui::Frame::NONE)
                     .desired_rows(3)
                     .desired_width(f32::INFINITY)
-                    .hint_text("Задача для BFCode: код, документ, текст, таблица, архив, фото… @путь — файл, / — команды и скиллы. Ctrl+Enter — отправить."),
+                    .hint_text(bflink_i18n::tr("Задача для BFCode: код, документ, текст, таблица, архив, фото… @путь — файл, / — команды и скиллы. Ctrl+Enter — отправить.")),
             );
         });
     ui.add_space(2.0);
@@ -342,20 +342,20 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         let can_send = !busy
             && (!app.code.input.trim().is_empty() || !pending.is_empty());
         if busy {
-            live_pill(ui, theme::SIGNAL, "агент работает", true);
-            if ui.button("Остановить").clicked() {
+            live_pill(ui, theme::SIGNAL, bflink_i18n::tr("агент работает"), true);
+            if ui.button(bflink_i18n::tr("Остановить")).clicked() {
                 super::stop_session(app, &active_id);
             }
-        } else if glow_button(ui, can_send, "Отправить").clicked() || (enter && can_send) {
+        } else if glow_button(ui, can_send, bflink_i18n::tr("Отправить")).clicked() || (enter && can_send) {
             super::send_active(app);
         }
         if ui
-            .button("Прикрепить…")
-            .on_hover_text("Прикрепить файлы, фото, документы, таблицы или архивы")
+            .button(bflink_i18n::tr("Прикрепить…"))
+            .on_hover_text(bflink_i18n::tr("Прикрепить файлы, фото, документы, таблицы или архивы"))
             .clicked()
         {
             if let Some(files) = rfd::FileDialog::new()
-                .set_title("Выберите файлы для BFCode")
+                .set_title(bflink_i18n::tr("Выберите файлы для BFCode"))
                 .pick_files()
             {
                 for f in files {
@@ -364,22 +364,22 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
         }
         if ui
-            .button("Фото из буфера")
-            .on_hover_text("Вставить картинку из буфера обмена Windows")
+            .button(bflink_i18n::tr("Фото из буфера"))
+            .on_hover_text(bflink_i18n::tr("Вставить картинку из буфера обмена Windows"))
             .clicked()
         {
             super::paste_clipboard_image(app);
         }
         if ui
-            .small_button("Сжать")
-            .on_hover_text("Свернуть ранние сообщения в резюме без потери истории (/compact)")
+            .small_button(bflink_i18n::tr("Сжать"))
+            .on_hover_text(bflink_i18n::tr("Свернуть ранние сообщения в резюме без потери истории (/compact)"))
             .clicked()
         {
             super::compact_session(app, &active_id);
         }
         if ui
-            .small_button("Папка")
-            .on_hover_text("Открыть/сменить папку проекта")
+            .small_button(bflink_i18n::tr("Папка"))
+            .on_hover_text(bflink_i18n::tr("Открыть/сменить папку проекта"))
             .clicked()
         {
             if let Some(dir) = rfd::FileDialog::new().pick_folder() {
@@ -398,9 +398,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 .map(|s| s.token_usage.total())
                 .unwrap_or(0);
             let status_extra = if !app.code.settings.custom_status_line.trim().is_empty() {
-                format!("{} · {} ток.", app.code.settings.custom_status_line, usage)
+                bflink_i18n::trs(format!("{} · {} ток.", app.code.settings.custom_status_line, usage))
             } else {
-                format!("{usage} ток.")
+                bflink_i18n::trs(format!("{usage} ток."))
             };
             muted(ui, status_extra);
         });

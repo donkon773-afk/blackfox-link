@@ -122,7 +122,7 @@ fn resolve(host: &str, port: u16) -> Result<Ipv4Addr, AgentError> {
             SocketAddr::V4(v4) => Some(*v4.ip()),
             SocketAddr::V6(_) => None,
         })
-        .ok_or_else(|| AgentError::Offline(format!("{host}: нет адреса IPv4")))
+        .ok_or_else(|| AgentError::Offline(bflink_i18n::trs(format!("{host}: нет адреса IPv4"))))
 }
 
 fn offline(e: impl std::fmt::Display) -> AgentError {
@@ -140,9 +140,9 @@ impl AgentClient {
     /// Клиент с явным ключом (тесты, другие программы).
     pub fn with_identity(me: Result<Secret, String>, host: &str, port: u16, key: &str) -> Self {
         let key = if key.trim().is_empty() {
-            Err("код машины не задан — выполните сопряжение".to_string())
+            Err(bflink_i18n::tr("код машины не задан — выполните сопряжение").to_string())
         } else {
-            decode(key).map_err(|e| format!("неверный код машины: {e}"))
+            decode(key).map_err(|e| bflink_i18n::trs(format!("неверный код машины: {e}")))
         };
         Self {
             me: Some(me),
@@ -161,20 +161,20 @@ impl AgentClient {
         .map_err(AgentError::Offline)?;
         let ip = resolve(&self.host, self.port)?;
         let (local, prefix) = local_for(ip)
-            .ok_or_else(|| AgentError::Offline(format!("{ip} не в локальной подсети этого ПК")))?;
+            .ok_or_else(|| AgentError::Offline(bflink_i18n::trs(format!("{ip} не в локальной подсети этого ПК"))))?;
         let id = Identity::with_secret(Addr::new(local, 0), prefix, me).map_err(offline)?;
         id.connect(Addr::new(ip, self.port), key).map_err(|e| {
-            AgentError::Offline(format!(
+            AgentError::Offline(bflink_i18n::trs(format!(
                 "{ip}:{} — {e}. Запущен ли bf-agent и тот ли код машины?",
                 self.port
-            ))
+            )))
         })
     }
 
     fn get(c: &mut Channel) -> Result<Reply, AgentError> {
         match c.get::<Reply>(MAX_REPLY).map_err(offline)? {
             Reply::Error(e) if e.starts_with(NEED_PAIRING) => Err(AgentError::Pairing(
-                "машина не знает этот ПК. Запустите на ней bf-agent --pair (pair_agent.bat)".into(),
+                bflink_i18n::tr("машина не знает этот ПК. Запустите на ней bf-agent --pair (pair_agent.bat)").into(),
             )),
             Reply::Error(e) => Err(AgentError::Refused(e)),
             other => Ok(other),
@@ -241,7 +241,7 @@ impl AgentClient {
     pub fn rpc_start(&self, req: &RpcStart) -> Result<RpcState, AgentError> {
         let body = match serde_json::to_value(req) {
             Ok(Value::Object(m)) => m,
-            _ => return Err(AgentError::BadResponse("параметры RPC".into())),
+            _ => return Err(AgentError::BadResponse(bflink_i18n::tr("параметры RPC").into())),
         };
         self.json(Request::RpcStart(body))
     }
@@ -277,7 +277,7 @@ impl AgentClient {
     pub fn set_config(&self, changes: Value) -> Result<Value, AgentError> {
         let Value::Object(m) = changes else {
             return Err(AgentError::Refused(
-                "Неверный запрос: ожидается объект JSON".into(),
+                bflink_i18n::tr("Неверный запрос: ожидается объект JSON").into(),
             ));
         };
         self.json(Request::SetConfig(m))
@@ -308,9 +308,9 @@ impl AgentClient {
             return Err(AgentError::BadResponse(format!("{first:?}")));
         };
         if size > limit {
-            return Err(AgentError::BadResponse(format!(
+            return Err(AgentError::BadResponse(bflink_i18n::trs(format!(
                 "файл {size} байт больше {limit}"
-            )));
+            ))));
         }
         let mut out = Vec::with_capacity(size as usize);
         receive(

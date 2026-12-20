@@ -112,7 +112,7 @@ pub struct ChatConfig {
 impl Default for ChatConfig {
     fn default() -> Self {
         Self {
-            system: "Ты полезный ассистент. Отвечай по-русски, кратко и по делу.".into(),
+            system: bflink_i18n::tr("Ты полезный ассистент. Отвечай по-русски, кратко и по делу.").into(),
             temperature: 0.7,
             max_tokens: 1024,
         }
@@ -180,7 +180,7 @@ const LEGACY_ID: &str = "laptop";
 fn legacy_machine(laptop: &Map<String, Value>) -> Machine {
     let mut m = Machine {
         id: LEGACY_ID.into(),
-        name: "Ноутбук".into(),
+        name: bflink_i18n::tr("Ноутбук").into(),
         ..Machine::default()
     };
     apply_legacy(&mut m, laptop);

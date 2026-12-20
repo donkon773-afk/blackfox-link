@@ -287,7 +287,7 @@ fn rpc_start(a: &Agent, b: &Map<String, Value>) -> Result<Value> {
                 "rpc_cache",
             ] {
                 if let Some(v) = b.get(k) {
-                    let kind = kind_of(k).expect("известный ключ");
+                    let kind = kind_of(k).expect(bflink_i18n::tr("известный ключ"));
                     cfg.insert(k.into(), convert(kind, v)?);
                 }
             }
@@ -320,7 +320,7 @@ fn rpc_start(a: &Agent, b: &Map<String, Value>) -> Result<Value> {
         };
         let port = match u16::try_from(port) {
             Ok(p) if p != 0 => p,
-            _ => return Err(bad(format!("порт RPC {port} вне 1–65535"))),
+            _ => return Err(bad(bflink_i18n::trs(format!("порт RPC {port} вне 1–65535")))),
         };
         let threads = u32::try_from(threads.max(1)).unwrap_or(1);
         ensure!(
@@ -357,7 +357,7 @@ pub fn keep_rpc(a: &Agent) -> Option<Result<String>> {
     }
     Some(
         rpc_start(a, &Map::new())
-            .map(|v| format!("rpc-server запущен автоматически (PID {})", v["pid"])),
+            .map(|v| bflink_i18n::trs(format!("rpc-server запущен автоматически (PID {})", v["pid"]))),
     )
 }
 
@@ -386,7 +386,7 @@ fn firewall(a: &Agent, peer: Ipv4Addr, open: bool, port: Option<u16>) -> Result<
     };
     let port = match u16::try_from(port) {
         Ok(p) if p != 0 => p,
-        _ => return Err(bad(format!("порт {port} вне 1–65535"))),
+        _ => return Err(bad(bflink_i18n::trs(format!("порт {port} вне 1–65535")))),
     };
     let (ok, msg) = if open {
         winops::firewall_open(h, FW_RULE, port, &peer.to_string())
@@ -411,19 +411,19 @@ fn config_set(a: &Agent, b: &Map<String, Value>) -> Result<Value> {
     let mut changed = Map::new();
     for (k, v) in b {
         let Some(kind) = kind_of(k) else {
-            return Err(bad(format!("параметр «{k}» менять нельзя")));
+            return Err(bad(bflink_i18n::trs(format!("параметр «{k}» менять нельзя"))));
         };
         let val = convert(kind, v)?;
         if k == "rpc_port" && !(1024..=65535).contains(&val.as_i64().unwrap_or(0)) {
-            return Err(bad("порт RPC: 1024–65535"));
+            return Err(bad(bflink_i18n::tr("порт RPC: 1024–65535")));
         }
         if k == "rpc_threads" && !(1..=256).contains(&val.as_i64().unwrap_or(0)) {
-            return Err(bad("потоков: 1–256"));
+            return Err(bad(bflink_i18n::tr("потоков: 1–256")));
         }
         if k == "bin_dir" || k == "model_dir" {
             let s = val.as_str().unwrap_or("");
             if !s.is_empty() && !Path::new(s).is_dir() {
-                return Err(bad(format!("папка не найдена: {s}")));
+                return Err(bad(bflink_i18n::trs(format!("папка не найдена: {s}"))));
             }
         }
         changed.insert(k.clone(), val);
@@ -461,10 +461,10 @@ fn shell(a: &Agent, peer: Ipv4Addr, s: &ShellRun) -> Result<Value> {
     );
     let cmd = s.cmd.trim();
     if cmd.is_empty() {
-        return Err(bad("пустая команда"));
+        return Err(bad(bflink_i18n::tr("пустая команда")));
     }
     if cmd.chars().count() > 8000 {
-        return Err(bad("команда длиннее 8000 знаков"));
+        return Err(bad(bflink_i18n::tr("команда длиннее 8000 знаков")));
     }
     let kind = if s.shell.is_empty() {
         "powershell"
@@ -479,7 +479,7 @@ fn shell(a: &Agent, peer: Ipv4Addr, s: &ShellRun) -> Result<Value> {
     if let Some(d) = cwd
         && !Path::new(d).is_dir()
     {
-        return Err(bad(format!("папка не найдена: {d}")));
+        return Err(bad(bflink_i18n::trs(format!("папка не найдена: {d}"))));
     }
     let argv: Vec<&str> = if kind == "powershell" {
         vec![

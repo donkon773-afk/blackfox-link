@@ -158,7 +158,7 @@ impl Halt {
         self.active = true;
         self.since = now_iso();
         self.by = "agent".into();
-        self.reason = "файл состояния остановки не читается".into();
+        self.reason = bflink_i18n::tr("файл состояния остановки не читается").into();
     }
 
     /// `halt_refresh`: пауза, включённая человеком на узле отдельной командой.

@@ -92,21 +92,21 @@ fn plan(node: &HubNode, args: &Value) -> Result<Plan, String> {
         let url = py_str(args.get("url").unwrap_or(&Value::Null));
         let sha = py_str(args.get("sha256").unwrap_or(&Value::Null)).to_lowercase();
         if !http_url(&url) || !is_hex64(&sha) {
-            return Err("нужны url (http/https) и sha256 (64 hex)".into());
+            return Err(bflink_i18n::tr("нужны url (http/https) и sha256 (64 hex)").into());
         }
         return Ok(Plan { url, sha256: sha, seq: None });
     };
     let Some(manifest) = manifest else {
         return Err(if bf {
-            "узел принимает только подписанные релизы: опубликуйте релиз на хабе".into()
+            bflink_i18n::tr("узел принимает только подписанные релизы: опубликуйте релиз на хабе").into()
         } else {
             FROZEN_ERROR.into()
         });
     };
     let key = bf_proto::release::ReleaseKey::from_json(&json!({"n": pub_key["n"], "e": 65537}))
-        .ok_or("закреплённый ключ релиза не читается")?;
+        .ok_or(bflink_i18n::tr("закреплённый ключ релиза не читается"))?;
     if !key.verify_manifest(manifest, &py_str(args.get("sig").unwrap_or(&Value::Null))) {
-        return Err("подпись релиза не прошла проверку закреплённым ключом — обновление отменено".into());
+        return Err(bflink_i18n::tr("подпись релиза не прошла проверку закреплённым ключом — обновление отменено").into());
     }
     let files = manifest.get("files").and_then(Value::as_array).cloned().unwrap_or_default();
     let names: Vec<String> = files.iter().map(|f| py_str(f.get("name").unwrap_or(&Value::Null))).collect();
@@ -115,18 +115,18 @@ fn plan(node: &HubNode, args: &Value) -> Result<Plan, String> {
     }
     let seq = manifest.get("seq").and_then(Value::as_i64);
     if manifest.get("v").and_then(Value::as_i64) != Some(1) || names != [AGENT_EXE] {
-        return Err("манифест релиза: неизвестный формат или состав файлов".into());
+        return Err(bflink_i18n::tr("манифест релиза: неизвестный формат или состав файлов").into());
     }
     let Some(seq) = seq else {
-        return Err("манифест релиза повреждён".into());
+        return Err(bflink_i18n::tr("манифест релиза повреждён").into());
     };
     let have = release_seq(&node.cfg.dir);
     if seq <= have {
-        return Err(format!("откат релиза запрещён: №{seq} не новее применённого №{have}"));
+        return Err(bflink_i18n::trs(format!("откат релиза запрещён: №{seq} не новее применённого №{have}")));
     }
     let sha = py_str(files[0].get("sha256").unwrap_or(&Value::Null)).to_lowercase();
     if !is_hex64(&sha) {
-        return Err("манифест релиза повреждён".into());
+        return Err(bflink_i18n::tr("манифест релиза повреждён").into());
     }
     let url = args
         .get("urls")
@@ -135,7 +135,7 @@ fn plan(node: &HubNode, args: &Value) -> Result<Plan, String> {
         .filter(|u| !u.is_empty())
         .unwrap_or_else(|| py_str(args.get("url").unwrap_or(&Value::Null)));
     if !http_url(&url) {
-        return Err(format!("нет адреса файла {AGENT_EXE}"));
+        return Err(bflink_i18n::trs(format!("нет адреса файла {AGENT_EXE}")));
     }
     Ok(Plan { url, sha256: sha, seq: Some(seq) })
 }
@@ -181,7 +181,7 @@ pub fn self_update(node: &Arc<HubNode>, args: &Value, peer: Option<IpAddr>) -> V
     let applied = |seq: Option<i64>| -> Result<(), String> {
         match seq {
             Some(s) => std::fs::write(node.cfg.dir.join("release_seq"), s.to_string())
-                .map_err(|e| format!("не удалось записать номер релиза: {e}")),
+                .map_err(|e| bflink_i18n::trs(format!("не удалось записать номер релиза: {e}"))),
             None => Ok(()),
         }
     };
@@ -195,27 +195,27 @@ pub fn self_update(node: &Arc<HubNode>, args: &Value, peer: Option<IpAddr>) -> V
     }
     let data = match fetch(&p.url, peer) {
         Ok(d) => d,
-        Err(e) => return err(format!("не удалось скачать агента: {e}")),
+        Err(e) => return err(bflink_i18n::trs(format!("не удалось скачать агента: {e}"))),
     };
     let got = hex::encode(sha2::Sha256::digest(&data));
     if got != p.sha256 {
         return err(if p.seq.is_some() {
-            format!("файл {AGENT_EXE} не совпал с подписанным манифестом — обновление отменено")
+            bflink_i18n::trs(format!("файл {AGENT_EXE} не совпал с подписанным манифестом — обновление отменено"))
         } else {
-            format!("хэш скачанного файла не совпал ({}…) — обновление отменено", &got[..12])
+            bflink_i18n::trs(format!("хэш скачанного файла не совпал ({}…) — обновление отменено", &got[..12]))
         });
     }
     if !data.starts_with(b"MZ") {
-        return err("скачанный файл — не программа Windows, обновление отменено");
+        return err(bflink_i18n::tr("скачанный файл — не программа Windows, обновление отменено"));
     }
     if let Err(e) = install_exe(&exe, &data) {
-        return err(format!("не удалось заменить файл агента: {e}"));
+        return err(bflink_i18n::trs(format!("не удалось заменить файл агента: {e}")));
     }
     // номер релиза — только после удачной замены: сорванную замену того же релиза можно повторить
     if let Err(e) = applied(p.seq) {
         return err(e);
     }
-    node.audit(&format!("hub-node обновление {} → {}", node.build, &got[..12]));
+    node.audit(&bflink_i18n::trs(format!("hub-node обновление {} → {}", node.build, &got[..12])));
     let n = node.clone();
     std::thread::spawn(move || super::enroll::restart_self(&n));
     json!({"ok": true, "output": {"from": node.build, "to": &got[..12], "release": p.seq,

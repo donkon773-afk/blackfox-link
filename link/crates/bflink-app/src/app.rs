@@ -160,7 +160,7 @@ impl App {
             }),
         };
         app.polled = PollInputs::of(&app.cfg);
-        app.log("BlackFox Link запущен.");
+        app.log(bflink_i18n::tr("BlackFox Link запущен."));
         views::models::rescan(&mut app);
         app
     }
@@ -205,11 +205,11 @@ impl App {
     pub fn save(&mut self) {
         self.dirty = None;
         if self.load_error.is_some() {
-            self.log("Настройки не сохранены: файл terminal.json не читается.");
+            self.log(bflink_i18n::tr("Настройки не сохранены: файл terminal.json не читается."));
             return;
         }
         if let Err(e) = self.cfg.save(&paths::terminal_path()) {
-            self.log(format!("Не удалось сохранить настройки: {e}"));
+            self.log(bflink_i18n::trs(format!("Не удалось сохранить настройки: {e}")));
         }
         self.file_time = file_time();
         self.publish();
@@ -235,7 +235,7 @@ impl App {
             let (cfg, error) = load();
             if error.is_none() {
                 self.cfg = cfg;
-                self.log("Настройки изменены другой программой — перечитаны.");
+                self.log(bflink_i18n::tr("Настройки изменены другой программой — перечитаны."));
                 self.publish();
             }
             self.load_error = error;
@@ -348,15 +348,17 @@ impl App {
             ui.label(RichText::new("BlackFox Link").strong().size(16.0));
         });
         ui.label(
-            RichText::new("терминал машин")
+            RichText::new(bflink_i18n::tr("терминал машин"))
                 .monospace()
                 .small()
                 .color(theme::TEXT3),
         );
-        ui.add_space(14.0);
+        ui.add_space(8.0);
+        language_picker(ui);
+        ui.add_space(10.0);
         for (tab, label, _) in TABS {
             let active = self.tab == tab;
-            let button = egui::Button::new(RichText::new(label).color(if active {
+            let button = egui::Button::new(RichText::new(bflink_i18n::tr(label)).color(if active {
                 theme::TEXT
             } else {
                 theme::TEXT2
@@ -420,13 +422,13 @@ impl eframe::App for App {
         if let Some(f) = &mut self.frames {
             let spent = started.elapsed();
             if f.tab != tab || f.since.elapsed() >= Duration::from_secs(2) {
-                let line = format!(
+                let line = bflink_i18n::trs(format!(
                     "кадр ({:?}): {} шт., в среднем {:.2} мс, худший {:.2} мс",
                     f.tab,
                     f.count,
                     f.total.as_secs_f64() * 1e3 / f.count as f64,
                     f.worst.as_secs_f64() * 1e3
-                );
+                ));
                 if f.count > 0 {
                     eprintln!("{line}");
                 }
@@ -462,10 +464,10 @@ impl App {
                 if let Some(e) = &self.load_error {
                     ui.colored_label(
                         theme::ERR,
-                        format!(
+                        bflink_i18n::trs(format!(
                             "Файл {} не читается ({e}). Изменения не сохраняются, пока он не исправлен.",
                             paths::terminal_path().display()
-                        ),
+                        )),
                     );
                 }
                 // у чата и BFCode своя прокрутка и поле ввода внизу
@@ -497,4 +499,19 @@ impl App {
         views::code::approval(self, ui.ctx());
         crate::widgets::help_window(ui.ctx());
     }
+}
+
+/// Interface language: English, Ukrainian, Russian. The choice is saved.
+pub fn language_picker(ui: &mut egui::Ui) {
+    let current = bflink_i18n::lang();
+    egui::ComboBox::from_id_salt("ui_language")
+        .selected_text(current.native_name())
+        .width(ui.available_width().min(160.0))
+        .show_ui(ui, |ui| {
+            for l in bflink_i18n::Lang::ALL {
+                if ui.selectable_label(l == current, l.native_name()).clicked() && l != current {
+                    bflink_i18n::set(l);
+                }
+            }
+        });
 }

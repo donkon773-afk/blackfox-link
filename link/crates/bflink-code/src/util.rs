@@ -240,7 +240,7 @@ pub fn run_cmd_env(
     configure_no_window(&mut cmd);
     let mut child = cmd
         .spawn()
-        .map_err(|e| format!("Не удалось запустить {program}: {e}"))?;
+        .map_err(|e| bflink_i18n::trs(format!("Не удалось запустить {program}: {e}")))?;
     if let Some(bytes) = stdin_bytes {
         if let Some(mut stdin) = child.stdin.take() {
             let _ = stdin.write_all(bytes);
@@ -410,13 +410,13 @@ pub fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<usize> {
 /// Человекочитаемый размер файла.
 pub fn fmt_bytes(bytes: u64) -> String {
     if bytes < 1024 {
-        format!("{bytes} Б")
+        bflink_i18n::trs(format!("{bytes} Б"))
     } else if bytes < 1024 * 1024 {
-        format!("{:.1} КиБ", bytes as f64 / 1024.0)
+        bflink_i18n::trs(format!("{:.1} КиБ", bytes as f64 / 1024.0))
     } else if bytes < 1024 * 1024 * 1024 {
-        format!("{:.1} МиБ", bytes as f64 / (1024.0 * 1024.0))
+        bflink_i18n::trs(format!("{:.1} МиБ", bytes as f64 / (1024.0 * 1024.0)))
     } else {
-        format!("{:.2} ГиБ", bytes as f64 / (1024.0 * 1024.0 * 1024.0))
+        bflink_i18n::trs(format!("{:.2} ГиБ", bytes as f64 / (1024.0 * 1024.0 * 1024.0)))
     }
 }
 

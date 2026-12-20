@@ -113,11 +113,11 @@ impl Managed {
     /// `cmd[0]` — программа; рабочая папка — та, где она лежит.
     pub fn start(&self, cmd: &[String]) -> io::Result<u32> {
         if self.running().is_some() {
-            return Err(io::Error::other("уже запущено — сначала остановите"));
+            return Err(io::Error::other(bflink_i18n::tr("уже запущено — сначала остановите")));
         }
         let program = cmd
             .first()
-            .ok_or_else(|| io::Error::other("пустая команда"))?;
+            .ok_or_else(|| io::Error::other(bflink_i18n::tr("пустая команда")))?;
         let log = self.log_path();
         if let Some(dir) = log.parent() {
             fs::create_dir_all(dir)?;

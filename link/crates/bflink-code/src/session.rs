@@ -41,15 +41,15 @@ pub enum WorkMode {
 impl WorkMode {
     pub fn label(&self) -> String {
         match self {
-            WorkMode::Local => "Локально".into(),
+            WorkMode::Local => bflink_i18n::tr("Локально").into(),
             WorkMode::Worktree { branch, .. } => format!("Worktree ({branch})"),
             WorkMode::LanMachine { machine_name, .. } => format!("LAN: {machine_name}"),
             WorkMode::Ssh { label, .. } => format!("SSH: {label}"),
             WorkMode::Cloud { label, branch, .. } => {
                 if branch.is_empty() {
-                    format!("Облако: {label}")
+                    bflink_i18n::trs(format!("Облако: {label}"))
                 } else {
-                    format!("Облако: {label} ({branch})")
+                    bflink_i18n::trs(format!("Облако: {label} ({branch})"))
                 }
             }
         }
@@ -72,10 +72,10 @@ impl Effort {
 
     pub fn label(self) -> &'static str {
         match self {
-            Effort::Low => "Низкий",
-            Effort::Medium => "Средний",
-            Effort::High => "Высокий",
-            Effort::Max => "Макс",
+            Effort::Low => bflink_i18n::tr("Низкий"),
+            Effort::Medium => bflink_i18n::tr("Средний"),
+            Effort::High => bflink_i18n::tr("Высокий"),
+            Effort::Max => bflink_i18n::tr("Макс"),
         }
     }
 
@@ -121,11 +121,11 @@ impl OutputStyle {
 
     pub fn label(self) -> &'static str {
         match self {
-            OutputStyle::Concise => "Краткий",
-            OutputStyle::Standard => "Обычный",
-            OutputStyle::Explanatory => "Explanatory (с Insight)",
-            OutputStyle::Formal => "Деловой",
-            OutputStyle::Creative => "Литературный",
+            OutputStyle::Concise => bflink_i18n::tr("Краткий"),
+            OutputStyle::Standard => bflink_i18n::tr("Обычный"),
+            OutputStyle::Explanatory => bflink_i18n::tr("Explanatory (с Insight)"),
+            OutputStyle::Formal => bflink_i18n::tr("Деловой"),
+            OutputStyle::Creative => bflink_i18n::tr("Литературный"),
         }
     }
 
@@ -174,21 +174,21 @@ impl PermissionMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            PermissionMode::Ask => "Спрашивать",
-            PermissionMode::AutoEdit => "Авто-правки",
-            PermissionMode::Plan => "План",
-            PermissionMode::Auto => "Авто",
-            PermissionMode::Bypass => "Bypass (без вопросов)",
+            PermissionMode::Ask => bflink_i18n::tr("Спрашивать"),
+            PermissionMode::AutoEdit => bflink_i18n::tr("Авто-правки"),
+            PermissionMode::Plan => bflink_i18n::tr("План"),
+            PermissionMode::Auto => bflink_i18n::tr("Авто"),
+            PermissionMode::Bypass => bflink_i18n::tr("Bypass (без вопросов)"),
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
-            PermissionMode::Ask => "Спрашивает подтверждение перед каждой правкой и командой.",
-            PermissionMode::AutoEdit => "Автоматически применяет правки файлов и документов; команды, git и компьютер — с вопросом.",
-            PermissionMode::Plan => "Только читает и строит план. Правки начнутся после нажатия «Утвердить план».",
-            PermissionMode::Auto => "Принимает правки и локальные тесты автоматически; опасные действия (push, delete, SSH, computer use) — с вопросом.",
-            PermissionMode::Bypass => "ОПАСНО: выполняет любые действия без подтверждения пользователя.",
+            PermissionMode::Ask => bflink_i18n::tr("Спрашивает подтверждение перед каждой правкой и командой."),
+            PermissionMode::AutoEdit => bflink_i18n::tr("Автоматически применяет правки файлов и документов; команды, git и компьютер — с вопросом."),
+            PermissionMode::Plan => bflink_i18n::tr("Только читает и строит план. Правки начнутся после нажатия «Утвердить план»."),
+            PermissionMode::Auto => bflink_i18n::tr("Принимает правки и локальные тесты автоматически; опасные действия (push, delete, SSH, computer use) — с вопросом."),
+            PermissionMode::Bypass => bflink_i18n::tr("ОПАСНО: выполняет любые действия без подтверждения пользователя."),
         }
     }
 }
@@ -423,8 +423,8 @@ impl Default for Session {
         let now = now_unix();
         Self {
             id: new_id("s"),
-            title: "Новая сессия".into(),
-            group: "Общие".into(),
+            title: bflink_i18n::tr("Новая сессия").into(),
+            group: bflink_i18n::tr("Общие").into(),
             pinned: false,
             unread: false,
             done: false,
@@ -564,13 +564,13 @@ impl Session {
     /// Переносит/копирует файлы временной сессии в постоянную папку и привязывает проект.
     pub fn save_scratch_to(&mut self, dest: &Path) -> Result<usize, String> {
         let Some(scratch) = self.scratch_dir.clone() else {
-            return Err("У этой сессии нет временной папки".into());
+            return Err(bflink_i18n::tr("У этой сессии нет временной папки").into());
         };
         let src = PathBuf::from(&scratch);
         let count = if src.is_dir() {
-            copy_dir_recursive(&src, dest).map_err(|e| format!("Не удалось сохранить файлы: {e}"))?
+            copy_dir_recursive(&src, dest).map_err(|e| bflink_i18n::trs(format!("Не удалось сохранить файлы: {e}")))?
         } else {
-            fs::create_dir_all(dest).map_err(|e| format!("Не удалось создать папку: {e}"))?;
+            fs::create_dir_all(dest).map_err(|e| bflink_i18n::trs(format!("Не удалось создать папку: {e}")))?;
             0
         };
         self.root_dir = Some(dest.to_string_lossy().into_owned());
@@ -618,18 +618,18 @@ impl Session {
         }
         for (_, e) in &relevant[..fold_count] {
             let role = match e.kind {
-                EntryKind::User => "Пользователь",
-                EntryKind::Assistant => "Агент",
-                EntryKind::AgentMessage => "Сессия",
-                EntryKind::Error => "Ошибка",
-                _ => "Шаг",
+                EntryKind::User => bflink_i18n::tr("Пользователь"),
+                EntryKind::Assistant => bflink_i18n::tr("Агент"),
+                EntryKind::AgentMessage => bflink_i18n::tr("Сессия"),
+                EntryKind::Error => bflink_i18n::tr("Ошибка"),
+                _ => bflink_i18n::tr("Шаг"),
             };
             let snippet = clip_chars(e.text.replace('\n', " ").trim(), 180).to_string();
             bullets.push(format!("- {role}: {snippet}"));
         }
         if !self.changes.is_empty() {
             let files: Vec<&str> = self.changes.iter().map(|c| c.path.as_str()).collect();
-            bullets.push(format!("- Изменённые файлы: {}", files.join(", ")));
+            bullets.push(bflink_i18n::trs(format!("- Изменённые файлы: {}", files.join(", "))));
         }
         if !self.tasks.is_empty() {
             let tasks: Vec<String> = self
@@ -637,7 +637,7 @@ impl Session {
                 .iter()
                 .map(|t| format!("{} {}", t.status.marker(), t.title))
                 .collect();
-            bullets.push(format!("- Задачи: {}", tasks.join("; ")));
+            bullets.push(bflink_i18n::trs(format!("- Задачи: {}", tasks.join("; "))));
         }
         let mut summary = bullets.join("\n");
         if summary.chars().count() > 6000 {
@@ -647,14 +647,14 @@ impl Session {
         self.token_usage.compactions += 1;
         self.push(
             EntryKind::CompactMarker,
-            format!("Контекст сжат: свёрнуто {fold_count} ранних сообщений в резюме."),
+            bflink_i18n::trs(format!("Контекст сжат: свёрнуто {fold_count} ранних сообщений в резюме.")),
         );
         fold_count
     }
 
     /// Автозаголовок из первого сообщения пользователя.
     pub fn maybe_auto_title(&mut self, user_text: &str) {
-        if self.title != "Новая сессия" && !self.title.trim().is_empty() {
+        if self.title != bflink_i18n::tr("Новая сессия") && !self.title.trim().is_empty() {
             return;
         }
         let cleaned = user_text
@@ -722,41 +722,41 @@ pub fn export_transcript(session: &Session, fmt: ExportFormat) -> String {
     match fmt {
         ExportFormat::Json => serde_json::to_string_pretty(session).unwrap_or_else(|_| "{}".into()),
         ExportFormat::Markdown => {
-            let mut out = format!(
+            let mut out = bflink_i18n::trs(format!(
                 "# {}\n\n- Группа: {}\n- Режим: {}\n- Создана: {}\n- Обновлена: {}\n- Папка: {}\n- Модель: {} ({})\n- Права: {}\n\n",
                 session.title,
                 session.group,
                 session.work_mode.label(),
                 format_ts(session.created_at),
                 format_ts(session.updated_at),
-                session.root_dir.as_deref().unwrap_or("(временная папка)"),
+                session.root_dir.as_deref().unwrap_or(bflink_i18n::tr("(временная папка)")),
                 session.model,
                 session.endpoint,
                 session.permission_mode.label(),
-            );
+            ));
             if !session.compacted_summary.is_empty() {
-                out.push_str(&format!("## Резюме контекста\n\n{}\n\n", session.compacted_summary));
+                out.push_str(&bflink_i18n::trs(format!("## Резюме контекста\n\n{}\n\n", session.compacted_summary)));
             }
             if !session.tasks.is_empty() {
-                out.push_str("## Задачи\n\n");
+                out.push_str(bflink_i18n::tr("## Задачи\n\n"));
                 for t in &session.tasks {
                     out.push_str(&format!("- {} {}\n", t.status.marker(), t.title));
                 }
                 out.push('\n');
             }
-            out.push_str("## Транскрипт\n\n");
+            out.push_str(bflink_i18n::tr("## Транскрипт\n\n"));
             for e in &session.entries {
                 let ts = format_ts(e.timestamp);
                 match e.kind {
                     EntryKind::Chapter => out.push_str(&format!("\n### — {} —\n\n", e.text)),
-                    EntryKind::User => out.push_str(&format!("**Вы** ({ts}):\n\n{}\n\n", e.text)),
+                    EntryKind::User => out.push_str(&bflink_i18n::trs(format!("**Вы** ({ts}):\n\n{}\n\n", e.text))),
                     EntryKind::Assistant => {
                         out.push_str(&format!("**BFCode** ({ts}):\n\n{}\n\n", e.text))
                     }
                     EntryKind::Insight => out.push_str(&format!("> **Insight:** {}\n\n", e.text)),
-                    EntryKind::Reasoning => out.push_str(&format!("*Рассуждения:* {}\n\n", e.text)),
+                    EntryKind::Reasoning => out.push_str(&bflink_i18n::trs(format!("*Рассуждения:* {}\n\n", e.text))),
                     EntryKind::Step => out.push_str(&format!("- `{}`\n", e.text.replace('\n', " "))),
-                    EntryKind::Error => out.push_str(&format!("**Ошибка:** {}\n\n", e.text)),
+                    EntryKind::Error => out.push_str(&bflink_i18n::trs(format!("**Ошибка:** {}\n\n", e.text))),
                     EntryKind::System | EntryKind::CompactMarker => {
                         out.push_str(&format!("_{}_\n\n", e.text))
                     }
@@ -764,8 +764,8 @@ pub fn export_transcript(session: &Session, fmt: ExportFormat) -> String {
                         out.push_str(&format!("**[Side session]** {}\n\n", e.text))
                     }
                     EntryKind::AgentMessage => {
-                        let from = e.agent_from.as_deref().unwrap_or("агент");
-                        out.push_str(&format!("**[Сообщение от {from}]** {}\n\n", e.text))
+                        let from = e.agent_from.as_deref().unwrap_or(bflink_i18n::tr("агент"));
+                        out.push_str(&bflink_i18n::trs(format!("**[Сообщение от {from}]** {}\n\n", e.text)))
                     }
                 }
             }
@@ -775,17 +775,17 @@ pub fn export_transcript(session: &Session, fmt: ExportFormat) -> String {
             let mut out = format!("=== {} ===\n", session.title);
             for e in &session.entries {
                 let tag = match e.kind {
-                    EntryKind::User => "ВЫ",
+                    EntryKind::User => bflink_i18n::tr("ВЫ"),
                     EntryKind::Assistant => "BFCODE",
-                    EntryKind::Chapter => "ГЛАВА",
+                    EntryKind::Chapter => bflink_i18n::tr("ГЛАВА"),
                     EntryKind::Insight => "INSIGHT",
-                    EntryKind::Reasoning => "МЫСЛИ",
-                    EntryKind::Step => "ШАГ",
-                    EntryKind::Error => "ОШИБКА",
-                    EntryKind::System => "СИСТЕМА",
+                    EntryKind::Reasoning => bflink_i18n::tr("МЫСЛИ"),
+                    EntryKind::Step => bflink_i18n::tr("ШАГ"),
+                    EntryKind::Error => bflink_i18n::tr("ОШИБКА"),
+                    EntryKind::System => bflink_i18n::tr("СИСТЕМА"),
                     EntryKind::SideSession => "SIDE",
-                    EntryKind::AgentMessage => "АГЕНТ",
-                    EntryKind::CompactMarker => "СЖАТИЕ",
+                    EntryKind::AgentMessage => bflink_i18n::tr("АГЕНТ"),
+                    EntryKind::CompactMarker => bflink_i18n::tr("СЖАТИЕ"),
                 };
                 out.push_str(&format!("[{} {tag}] {}\n", format_ts(e.timestamp), e.text));
             }
@@ -923,7 +923,7 @@ impl SessionStore {
 
     /// Уникальный список групп для sidebar.
     pub fn groups(&self) -> Vec<String> {
-        let mut out = vec!["Общие".to_string()];
+        let mut out = vec![bflink_i18n::tr("Общие").to_string()];
         for s in &self.sessions {
             let g = s.group.trim();
             if !g.is_empty() && !out.iter().any(|x| x == g) {
@@ -998,7 +998,7 @@ impl SessionStore {
             total.tool_calls += s.token_usage.tool_calls;
             total.compactions += s.token_usage.compactions;
             let key = if s.model.trim().is_empty() {
-                "(локальная по умолчанию)".into()
+                bflink_i18n::tr("(локальная по умолчанию)").into()
             } else {
                 s.model.clone()
             };

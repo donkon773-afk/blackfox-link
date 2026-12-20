@@ -47,7 +47,7 @@ pub fn body(ts: &str, event: &str, ip: &str, role: &str, detail: &str, limit: us
         role,
         detail: &detail[..cut],
     })
-    .expect("строки сериализуются всегда")
+    .expect(bflink_i18n::tr("строки сериализуются всегда"))
 }
 
 /// `mac` строки: 32 знака hex. `prev` — `mac` предыдущей строки, у первой — пустая строка.
@@ -61,7 +61,7 @@ pub fn mac(key: &[u8], prev: &str, body: &str) -> String {
 pub fn seal(body: &str, mac: &str) -> String {
     let open = body
         .strip_suffix('}')
-        .expect("текст строки журнала — объект JSON");
+        .expect(bflink_i18n::tr("текст строки журнала — объект JSON"));
     format!("{open}{MAC_SEP}{mac}\"}}")
 }
 

@@ -154,7 +154,7 @@ fn is_linked(path: &Path) -> bool {
 }
 
 pub(crate) fn read_file(path: &Path) -> Result<String> {
-    let too_big = || bad("Нужен обычный файл до 512 КиБ");
+    let too_big = || bad(bflink_i18n::tr("Нужен обычный файл до 512 КиБ"));
     // сначала размер и тип по метаданным: большие файлы не читаем вовсе (поиск идёт
     // по 2000 файлов), а каналы и устройства не открываем
     let meta = fs::metadata(path).map_err(|_| too_big())?;
@@ -169,9 +169,9 @@ pub(crate) fn read_file(path: &Path) -> Result<String> {
         return Err(too_big());
     }
     if data.contains(&0) {
-        return Err(bad("Двоичный файл"));
+        return Err(bad(bflink_i18n::tr("Двоичный файл")));
     }
-    String::from_utf8(data).map_err(|_| bad("Файл не в UTF-8"))
+    String::from_utf8(data).map_err(|_| bad(bflink_i18n::tr("Файл не в UTF-8")))
 }
 
 /// Первые `n` символов (а не байт: кириллица — два байта на букву).
@@ -191,7 +191,7 @@ fn plain(path: &Path) -> PathBuf {
 fn text_arg<'a>(request: &'a Value, key: &str) -> Result<&'a str> {
     request[key]
         .as_str()
-        .ok_or_else(|| bad(format!("Нужно строковое поле {key}")))
+        .ok_or_else(|| bad(bflink_i18n::trs(format!("Нужно строковое поле {key}"))))
 }
 
 /// Целое поле: число или строка с числом (маленькие модели часто пишут `"start":"10"`).
@@ -202,11 +202,11 @@ pub(crate) fn number_arg(request: &Value, key: &str, default: i64) -> Result<i64
         Value::String(s) => s
             .trim()
             .parse::<i64>()
-            .map_err(|_| bad(format!("{key} — число"))),
+            .map_err(|_| bad(bflink_i18n::trs(format!("{key} — число")))),
         v => v
             .as_f64()
             .map(|f| f as i64)
-            .ok_or_else(|| bad(format!("{key} — число"))),
+            .ok_or_else(|| bad(bflink_i18n::trs(format!("{key} — число")))),
     }
 }
 
@@ -239,16 +239,16 @@ fn join_lines(lines: &[String], eol: &str, trailing: bool) -> String {
 /// Одна замена `old` → `new`: ровно одно вхождение, иначе понятная модели ошибка.
 fn replace_once(text: &str, old: &str, new: &str, label: &str) -> Result<String> {
     match (old.is_empty(), text.matches(old).count()) {
-        (true, _) => Err(bad(format!("{label}old пуст: укажите точный текст из файла"))),
-        (_, 0) => Err(bad(format!(
+        (true, _) => Err(bad(bflink_i18n::trs(format!("{label}old пуст: укажите точный текст из файла")))),
+        (_, 0) => Err(bad(bflink_i18n::trs(format!(
             "{label}old не найден в файле: скопируйте текст точно из read, \
              с теми же переносами строк и отступами"
-        ))),
+        )))),
         (_, 1) => Ok(text.replacen(old, new, 1)),
-        (_, n) => Err(bad(format!(
+        (_, n) => Err(bad(bflink_i18n::trs(format!(
             "{label}old встречается {n} раз: добавьте соседние строки, \
              чтобы он стал единственным"
-        ))),
+        )))),
     }
 }
 
@@ -263,9 +263,9 @@ pub struct Project {
 
 impl Project {
     pub fn new(root: impl AsRef<Path>) -> Result<Self> {
-        let root = fs::canonicalize(root.as_ref()).map_err(|_| bad("Выберите папку проекта"))?;
+        let root = fs::canonicalize(root.as_ref()).map_err(|_| bad(bflink_i18n::tr("Выберите папку проекта")))?;
         if !root.is_dir() {
-            return Err(bad("Выберите папку проекта"));
+            return Err(bad(bflink_i18n::tr("Выберите папку проекта")));
         }
         Ok(Self {
             root: plain(&root),
@@ -293,16 +293,16 @@ impl Project {
             match part {
                 Component::CurDir => {}
                 Component::Normal(p) => {
-                    let p = p.to_str().ok_or_else(|| bad("Путь запрещён"))?;
+                    let p = p.to_str().ok_or_else(|| bad(bflink_i18n::tr("Путь запрещён")))?;
                     if !allowed(p) {
-                        return Err(bad("Путь запрещён"));
+                        return Err(bad(bflink_i18n::tr("Путь запрещён")));
                     }
                     path.push(p);
                     if is_linked(&path) {
-                        return Err(bad("Ссылки запрещены"));
+                        return Err(bad(bflink_i18n::tr("Ссылки запрещены")));
                     }
                 }
-                _ => return Err(bad("Путь запрещён")),
+                _ => return Err(bad(bflink_i18n::tr("Путь запрещён"))),
             }
         }
         Ok(path)
@@ -320,7 +320,7 @@ impl Project {
     /// Строки с точным вхождением `query`: `путь:строка: текст`.
     pub fn search(&self, query: &str) -> Result<Vec<String>> {
         if query.is_empty() {
-            return Err(bad("Пустой запрос"));
+            return Err(bad(bflink_i18n::tr("Пустой запрос")));
         }
         let mut hits = Vec::new();
         let mut files = 0;
@@ -353,7 +353,7 @@ impl Project {
         for name in names {
             *files += 1;
             if *files > SEARCH_FILES {
-                hits.push(format!("Достигнут лимит поиска {SEARCH_FILES} файлов"));
+                hits.push(bflink_i18n::trs(format!("Достигнут лимит поиска {SEARCH_FILES} файлов")));
                 return false;
             }
             let path = dir.join(&name);
@@ -384,7 +384,7 @@ impl Project {
         let action = text_arg(request, "action")?;
         let name = match &request["path"] {
             Value::Null => ".",
-            v => v.as_str().ok_or_else(|| bad("Нужно строковое поле path"))?,
+            v => v.as_str().ok_or_else(|| bad(bflink_i18n::tr("Нужно строковое поле path")))?,
         };
         let path = self.path(name)?;
         match action {
@@ -404,7 +404,7 @@ impl Project {
             "search" => {
                 let hits = self.search(text_arg(request, "query")?)?;
                 return Ok(if hits.is_empty() {
-                    "Нет совпадений".into()
+                    bflink_i18n::tr("Нет совпадений").into()
                 } else {
                     clip(&hits.join("\n"), 5000).to_string()
                 });
@@ -427,7 +427,7 @@ impl Project {
             "glob" | "grep" | "tree" | "outline" | "file_info" => {
                 return tools::project_tool(self, action, request, &path)
             }
-            _ if readonly => return Err(bad("Только чтение")),
+            _ if readonly => return Err(bad(bflink_i18n::tr("Только чтение"))),
             "test" => return self.test(text_arg(request, "runner")?, approve),
             _ => {}
         }
@@ -436,14 +436,14 @@ impl Project {
         let read_seen = |this: &Self| -> Result<String> {
             let before = read_file(&path)?;
             if this.seen.get(&path) != Some(&before) {
-                return Err(bad("Сначала перечитайте файл (read), потом правьте"));
+                return Err(bad(bflink_i18n::tr("Сначала перечитайте файл (read), потом правьте")));
             }
             Ok(before)
         };
         let (before, after) = match action {
             "create" => {
                 if existed {
-                    return Err(bad("Файл уже существует"));
+                    return Err(bad(bflink_i18n::tr("Файл уже существует")));
                 }
                 (String::new(), text_arg(request, "content")?.to_string())
             }
@@ -463,7 +463,7 @@ impl Project {
                 let edits = request["edits"]
                     .as_array()
                     .filter(|a| !a.is_empty())
-                    .ok_or_else(|| bad("Нужен непустой массив edits: [{\"old\":…,\"new\":…}]"))?;
+                    .ok_or_else(|| bad(bflink_i18n::tr("Нужен непустой массив edits: [{\"old\":…,\"new\":…}]")))?;
                 let mut text = before.clone();
                 for (i, e) in edits.iter().enumerate() {
                     let old = same_eol(&before, e["old"].as_str().unwrap_or(""));
@@ -479,10 +479,10 @@ impl Project {
                 let start = number_arg(request, "start", 0)?;
                 let end = number_arg(request, "end", start)?;
                 if start < 1 || end < start || end as usize > lines.len() {
-                    return Err(bad(format!(
+                    return Err(bad(bflink_i18n::trs(format!(
                         "Строки {start}..{end} вне файла (в нём {} строк)",
                         lines.len()
-                    )));
+                    ))));
                 }
                 let content = request["content"].as_str().unwrap_or("");
                 let mut out: Vec<String> = lines[..start as usize - 1].iter().map(|s| s.to_string()).collect();
@@ -498,7 +498,7 @@ impl Project {
                 let (lines, eol, trailing) = split_lines(&before);
                 let at = number_arg(request, "line", 0)?;
                 if at < 0 || at as usize > lines.len() {
-                    return Err(bad(format!("line {at} вне файла (в нём {} строк)", lines.len())));
+                    return Err(bad(bflink_i18n::trs(format!("line {at} вне файла (в нём {} строк)", lines.len()))));
                 }
                 let content = text_arg(request, "content")?;
                 let mut out: Vec<String> = lines[..at as usize].iter().map(|s| s.to_string()).collect();
@@ -509,7 +509,7 @@ impl Project {
             "edit" => {
                 let before = read_file(&path)?;
                 if self.seen.get(&path) != Some(&before) {
-                    return Err(bad("Сначала перечитайте файл"));
+                    return Err(bad(bflink_i18n::tr("Сначала перечитайте файл")));
                 }
                 let (mut old, mut new) = (
                     text_arg(request, "old")?.to_string(),
@@ -522,40 +522,40 @@ impl Project {
                 }
                 // подсказка конкретная: маленькие модели иначе сдаются после первой ошибки
                 match (old.is_empty(), before.matches(old.as_str()).count()) {
-                    (true, _) => return Err(bad("old пуст: укажите точный текст из файла")),
+                    (true, _) => return Err(bad(bflink_i18n::tr("old пуст: укажите точный текст из файла"))),
                     (_, 0) => {
                         return Err(bad(
-                            "old не найден в файле: скопируйте текст точно из read, \
-                             с теми же переносами строк и отступами",
+                            bflink_i18n::tr("old не найден в файле: скопируйте текст точно из read, \
+                             с теми же переносами строк и отступами"),
                         ))
                     }
                     (_, 1) => {}
                     (_, n) => {
-                        return Err(bad(format!(
+                        return Err(bad(bflink_i18n::trs(format!(
                             "old встречается {n} раз: добавьте соседние строки, \
                              чтобы он стал единственным"
-                        )))
+                        ))))
                     }
                 }
                 let after = before.replacen(old.as_str(), &new, 1);
                 (before, after)
             }
-            _ => return Err(bad("Неизвестное действие")),
+            _ => return Err(bad(bflink_i18n::tr("Неизвестное действие"))),
         };
         if after.contains('\0') || after.len() as u64 > LIMIT || before == after {
-            return Err(bad("Проверьте размер и содержимое правки"));
+            return Err(bad(bflink_i18n::tr("Проверьте размер и содержимое правки")));
         }
         let detail = format!(
             "{}\n\n{}",
             path.display(),
             unified(&self.relative(&path), &before, &after)
         );
-        if !approve("Применить изменения?", &detail) {
-            return Err(Error::Denied("Правка отклонена".into()));
+        if !approve(bflink_i18n::tr("Применить изменения?"), &detail) {
+            return Err(Error::Denied(bflink_i18n::tr("Правка отклонена").into()));
         }
         // пока пользователь смотрел, на месте пути могла появиться ссылка
         self.path(name)?;
-        let parent = path.parent().ok_or_else(|| bad("Путь запрещён"))?;
+        let parent = path.parent().ok_or_else(|| bad(bflink_i18n::tr("Путь запрещён")))?;
         let creating = !existed;
         if creating {
             fs::create_dir_all(parent)?;
@@ -569,18 +569,18 @@ impl Project {
         tmp.as_file().sync_all()?;
         if creating {
             tmp.persist_noclobber(&path).map_err(|e| match e.error.kind() {
-                std::io::ErrorKind::AlreadyExists => bad("Файл уже существует"),
+                std::io::ErrorKind::AlreadyExists => bad(bflink_i18n::tr("Файл уже существует")),
                 _ => Error::from(e.error),
             })?;
         } else {
             fs::set_permissions(tmp.path(), fs::metadata(&path)?.permissions())?;
             if read_file(&path)? != before {
-                return Err(bad("Файл изменён извне, перечитайте его"));
+                return Err(bad(bflink_i18n::tr("Файл изменён извне, перечитайте его")));
             }
             tmp.persist(&path).map_err(|e| Error::from(e.error))?;
         }
         self.seen.insert(path, after);
-        Ok(format!("Записан {name}"))
+        Ok(bflink_i18n::trs(format!("Записан {name}")))
     }
 
     fn test(&self, runner: &str, approve: &mut dyn FnMut(&str, &str) -> bool) -> Result<String> {
@@ -589,15 +589,15 @@ impl Project {
             "unittest" => vec![python, "-m".into(), "unittest".into(), "discover".into(), "-s".into(), "tests".into()],
             "pytest" => vec![python, "-m".into(), "pytest".into(), "-q".into()],
             "cargo" => vec!["cargo".into(), "test".into()],
-            _ => return Err(bad("runner: unittest, pytest или cargo")),
+            _ => return Err(bad(bflink_i18n::tr("runner: unittest, pytest или cargo"))),
         };
-        let detail = format!(
+        let detail = bflink_i18n::trs(format!(
             "{}\n{}\n\nКод проекта получит права вашего пользователя, включая доступ к сети и другим папкам.",
             self.root.display(),
             command.join(" ")
-        );
-        if !approve("Запустить тесты?", &detail) {
-            return Err(Error::Denied("Запуск отклонён".into()));
+        ));
+        if !approve(bflink_i18n::tr("Запустить тесты?"), &detail) {
+            return Err(Error::Denied(bflink_i18n::tr("Запуск отклонён").into()));
         }
         let mut log = tempfile::tempfile()?;
         let mut cmd = Command::new(&command[0]);
@@ -614,16 +614,16 @@ impl Project {
         }
         let mut child = cmd
             .spawn()
-            .map_err(|e| bad(format!("Не удалось запустить {}: {e}", command[0])))?;
+            .map_err(|e| bad(bflink_i18n::trs(format!("Не удалось запустить {}: {e}", command[0]))))?;
         let started = Instant::now();
         let status = loop {
             if let Some(status) = child.try_wait()? {
                 break status;
             }
             let reason = if self.stop.as_ref().is_some_and(|f| f.load(Ordering::Relaxed)) {
-                "Тесты остановлены".to_string()
+                bflink_i18n::tr("Тесты остановлены").to_string()
             } else if started.elapsed() > TEST_TIMEOUT {
-                format!("Тесты не уложились в {} с", TEST_TIMEOUT.as_secs())
+                bflink_i18n::trs(format!("Тесты не уложились в {} с", TEST_TIMEOUT.as_secs()))
             } else {
                 std::thread::sleep(Duration::from_millis(50));
                 continue;
@@ -631,7 +631,7 @@ impl Project {
             return Err(bad(if kill_tree(&mut child) {
                 reason
             } else {
-                format!("{reason}, но не все их процессы удалось завершить — проверьте диспетчер задач")
+                bflink_i18n::trs(format!("{reason}, но не все их процессы удалось завершить — проверьте диспетчер задач"))
             }));
         };
         let end = log.seek(SeekFrom::End(0))?;
@@ -741,7 +741,7 @@ pub fn run(
     let mut changes: Vec<String> = Vec::new();
     // что реально показали тесты: модель не должна выдавать выдуманный результат за итог
     let mut tested: Option<String> = None;
-    let too_long = || "Слишком много контекста. Укажите меньше файлов или сократите задачу.";
+    let too_long = || bflink_i18n::tr("Слишком много контекста. Укажите меньше файлов или сократите задачу.");
     if task.chars().count() > TASK_CHARS {
         return Err(too_long().into());
     }
@@ -749,7 +749,7 @@ pub fn run(
         let source = project
             .execute(&json!({"action": "read", "path": name}), approve, true)
             .map_err(|e| format!("@{name}: {e}"))?;
-        emit(format!("Прочитан {name}"));
+        emit(bflink_i18n::trs(format!("Прочитан {name}")));
         task.push_str(&format!("\n\nFile {name}:\n{source}"));
         inspected = true;
         if task.chars().count() > TASK_CHARS {
@@ -763,11 +763,11 @@ pub fn run(
     let mut guarded = |title: &str, detail: &str| !stopped() && approve(title, detail) && !stopped();
     for step in 1..=MAX_STEPS {
         if stopped() {
-            return Ok("Остановлено".into());
+            return Ok(bflink_i18n::tr("Остановлено").into());
         }
         let answer = reply(&messages)?;
         if stopped() {
-            return Ok("Остановлено".into());
+            return Ok(bflink_i18n::tr("Остановлено").into());
         }
         let raw = clean(&answer).to_string();
         let result = match serde_json::from_str::<Value>(&raw) {
@@ -775,18 +775,18 @@ pub fn run(
                 let action = req["action"].as_str().unwrap_or_default();
                 if action == "done" {
                     if !inspected {
-                        emit("Модель ответила без просмотра проекта.".into());
+                        emit(bflink_i18n::tr("Модель ответила без просмотра проекта.").into());
                     }
                     let summary = summary(&req)
-                        .unwrap_or_else(|| "Модель завершила задачу без пояснения.".into());
+                        .unwrap_or_else(|| bflink_i18n::tr("Модель завершила задачу без пояснения.").into());
                     let files = if changes.is_empty() {
-                        "BFCode не записывал файлы.".to_string()
+                        bflink_i18n::tr("BFCode не записывал файлы.").to_string()
                     } else {
-                        format!("Записаны файлы: {}", changes.join(", "))
+                        bflink_i18n::trs(format!("Записаны файлы: {}", changes.join(", ")))
                     };
                     let tests = match &tested {
-                        Some(code) => format!("Тесты запускались: {code}."),
-                        None => "Тесты не запускались.".into(),
+                        Some(code) => bflink_i18n::trs(format!("Тесты запускались: {code}.")),
+                        None => bflink_i18n::tr("Тесты не запускались.").into(),
                     };
                     return Ok(format!("{summary}\n{files} {tests}"));
                 }
@@ -827,9 +827,9 @@ pub fn run(
             messages.drain(2..4);
         }
     }
-    Err(format!(
+    Err(bflink_i18n::trs(format!(
         "Лимит {MAX_STEPS} шагов. Уточните задачу или выберите другую модель."
-    ))
+    )))
 }
 
 /// Ответ из `done`. Маленькие модели кладут его не в `message`, а в `answer`, `value`,
@@ -913,7 +913,7 @@ pub fn local_reply(
     model: &str,
 ) -> std::result::Result<String, String> {
     let Some(base) = loopback_base(base) else {
-        return Err(format!("BFCode работает только с моделью на этом компьютере, а не {base}"));
+        return Err(bflink_i18n::trs(format!("BFCode работает только с моделью на этом компьютере, а не {base}")));
     };
     let mut body = json!({
         "messages": messages
@@ -939,18 +939,18 @@ pub fn local_reply(
         .post(format!("{}/v1/chat/completions", base.trim_end_matches('/')))
         .header("Content-Type", "application/json")
         .send(body.to_string())
-        .map_err(|e| format!("Проверьте запуск модели на {base}. {e}"))?;
+        .map_err(|e| bflink_i18n::trs(format!("Проверьте запуск модели на {base}. {e}")))?;
     let status = response.status().as_u16();
     let text = response
         .body_mut()
         .with_config()
         .limit(2_000_000)
         .read_to_string()
-        .map_err(|e| format!("ответ модели не прочитан: {e}"))?;
+        .map_err(|e| bflink_i18n::trs(format!("ответ модели не прочитан: {e}")))?;
     if status != 200 {
         return Err(format!("HTTP {status} {}", clip(&text, 400)));
     }
-    let v: Value = serde_json::from_str(&text).map_err(|e| format!("ответ модели не JSON: {e}"))?;
+    let v: Value = serde_json::from_str(&text).map_err(|e| bflink_i18n::trs(format!("ответ модели не JSON: {e}")))?;
     Ok(v["choices"][0]["message"]["content"]
         .as_str()
         .unwrap_or_default()

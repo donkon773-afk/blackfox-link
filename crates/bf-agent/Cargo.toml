@@ -14,6 +14,7 @@ name = "bf-agent"
 path = "src/main.rs"
 
 [dependencies]
+bflink-i18n = { path = "../../link/crates/bflink-i18n" }
 bf-core = { path = "../bf-core" }
 bflink-core = { path = "../../link/crates/bflink-core" }
 bflink-gguf = { path = "../../link/crates/bflink-gguf" }

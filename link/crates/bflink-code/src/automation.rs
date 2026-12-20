@@ -337,7 +337,7 @@ pub fn save_artifact(session_id: &str, title: &str, ext: &str, content: &str) ->
 
 /// Устанавливает HTML-артефакт как отдельное окно-приложение Windows (Edge/Chrome `--app=` + ярлык на рабочем столе).
 pub fn install_artifact_as_app(art: &ArtifactRef) -> Result<String, String> {
-    let browser = find_chromium().ok_or("Не найден Chrome или Microsoft Edge для режима приложения")?;
+    let browser = find_chromium().ok_or(bflink_i18n::tr("Не найден Chrome или Microsoft Edge для режима приложения"))?;
     let app_dir = bfcode_home().join("installed-apps");
     fs::create_dir_all(&app_dir).map_err(|e| e.to_string())?;
     let safe: String = art
@@ -512,7 +512,7 @@ pub fn capture_browser(
 ) -> Result<BrowserSnapshot, String> {
     let url = url.trim();
     if url.is_empty() {
-        return Err("Укажите URL или путь к HTML-файлу".into());
+        return Err(bflink_i18n::tr("Укажите URL или путь к HTML-файлу").into());
     }
     let normalized_url = if Path::new(url).is_file() {
         format!("file:///{}", url.replace('\\', "/"))
@@ -580,7 +580,7 @@ pub fn capture_browser(
         let raw_dom = dom_out.map(|o| o.stdout).unwrap_or_default();
         let title = extract_html_title(&raw_dom);
         let dom_text = clip_chars(&raw_dom, 16_000).to_string();
-        network_log.push(format!("GET {normalized_url} (dom={} байт, shot={})", raw_dom.len(), screenshot.is_some()));
+        network_log.push(bflink_i18n::trs(format!("GET {normalized_url} (dom={} байт, shot={})", raw_dom.len(), screenshot.is_some())));
         return Ok(BrowserSnapshot {
             url: normalized_url,
             title,
@@ -600,7 +600,7 @@ pub fn capture_browser(
             url: normalized_url,
             title: extract_html_title(&html),
             dom_text: clip_chars(&html, 16_000).to_string(),
-            console_log: "Chromium не найден — показано содержимое файла.".into(),
+            console_log: bflink_i18n::tr("Chromium не найден — показано содержимое файла.").into(),
             network_log: "LOCAL FILE".into(),
             screenshot: None,
             captured_at: now_unix(),
@@ -619,8 +619,8 @@ pub fn capture_browser(
         url: normalized_url.clone(),
         title: extract_html_title(&body),
         dom_text: clip_chars(&body, 16_000).to_string(),
-        console_log: "Chromium не найден — показан HTTP-ответ.".into(),
-        network_log: format!("GET {normalized_url} -> HTTP {status} ({} байт)", body.len()),
+        console_log: bflink_i18n::tr("Chromium не найден — показан HTTP-ответ.").into(),
+        network_log: bflink_i18n::trs(format!("GET {normalized_url} -> HTTP {status} ({} байт)", body.len())),
         screenshot: None,
         captured_at: now_unix(),
     })
@@ -665,10 +665,10 @@ impl AppAccessLevel {
 
     pub fn label(self) -> &'static str {
         match self {
-            AppAccessLevel::Denied => "Запрещено",
-            AppAccessLevel::ReadOnly => "Только чтение",
-            AppAccessLevel::ClickOnly => "Только клики",
-            AppAccessLevel::Full => "Полный доступ",
+            AppAccessLevel::Denied => bflink_i18n::tr("Запрещено"),
+            AppAccessLevel::ReadOnly => bflink_i18n::tr("Только чтение"),
+            AppAccessLevel::ClickOnly => bflink_i18n::tr("Только клики"),
+            AppAccessLevel::Full => bflink_i18n::tr("Полный доступ"),
         }
     }
 }
@@ -772,14 +772,14 @@ pub fn capture_screen(dst_png: &Path) -> Result<(), String> {
     if out.success() {
         Ok(())
     } else {
-        Err(format!("Скриншот экрана: {}", out.combined().trim()))
+        Err(bflink_i18n::trs(format!("Скриншот экрана: {}", out.combined().trim())))
     }
 }
 
 pub fn computer_click(x: i32, y: i32, process: &str, policy: &ComputerPolicy) -> Result<String, String> {
     match policy.access_for(process) {
         AppAccessLevel::Denied | AppAccessLevel::ReadOnly => {
-            return Err(format!("Политика запрещает клики для {process}"));
+            return Err(bflink_i18n::trs(format!("Политика запрещает клики для {process}")));
         }
         AppAccessLevel::ClickOnly | AppAccessLevel::Full => {}
     }
@@ -795,7 +795,7 @@ pub fn computer_click(x: i32, y: i32, process: &str, policy: &ComputerPolicy) ->
         None,
     )?;
     if out.success() {
-        Ok(format!("Клик ({x}, {y}) выполнен"))
+        Ok(bflink_i18n::trs(format!("Клик ({x}, {y}) выполнен")))
     } else {
         Err(out.combined())
     }
@@ -803,7 +803,7 @@ pub fn computer_click(x: i32, y: i32, process: &str, policy: &ComputerPolicy) ->
 
 pub fn computer_type(text: &str, process: &str, policy: &ComputerPolicy) -> Result<String, String> {
     if policy.access_for(process) != AppAccessLevel::Full {
-        return Err(format!("Для ввода текста нужен «Полный доступ» для {process}"));
+        return Err(bflink_i18n::trs(format!("Для ввода текста нужен «Полный доступ» для {process}")));
     }
     let escaped = text.replace('\'', "''");
     let ps = format!(
@@ -818,7 +818,7 @@ pub fn computer_type(text: &str, process: &str, policy: &ComputerPolicy) -> Resu
         None,
     )?;
     if out.success() {
-        Ok(format!("Введено {} символов", text.chars().count()))
+        Ok(bflink_i18n::trs(format!("Введено {} символов", text.chars().count())))
     } else {
         Err(out.combined())
     }
@@ -879,7 +879,7 @@ impl RemoteControlServer {
         let bind_ip = if lan { "0.0.0.0".to_string() } else { "127.0.0.1".to_string() };
         let listener = TcpListener::bind((bind_ip.as_str(), port))
             .or_else(|_| TcpListener::bind((bind_ip.as_str(), 0)))
-            .map_err(|e| format!("Не удалось запустить Remote Control: {e}"))?;
+            .map_err(|e| bflink_i18n::trs(format!("Не удалось запустить Remote Control: {e}")))?;
         let actual_port = listener.local_addr().map_err(|e| e.to_string())?.port();
         listener.set_nonblocking(true).map_err(|e| e.to_string())?;
         let stop = Arc::new(AtomicBool::new(false));
@@ -1078,7 +1078,7 @@ pub struct RunningLaunch {
 impl RunningLaunch {
     pub fn start(target: LaunchTarget, cwd: &Path) -> Result<Self, String> {
         if target.command.trim().is_empty() {
-            return Err("В launch.json не указана команда запуска".into());
+            return Err(bflink_i18n::tr("В launch.json не указана команда запуска").into());
         }
         let mut cmd = Command::new(&target.command);
         cmd.args(&target.args)
@@ -1089,7 +1089,7 @@ impl RunningLaunch {
         configure_no_window(&mut cmd);
         let child = cmd
             .spawn()
-            .map_err(|e| format!("Не удалось запустить {}: {e}", target.command))?;
+            .map_err(|e| bflink_i18n::trs(format!("Не удалось запустить {}: {e}", target.command)))?;
         Ok(Self { target, child })
     }
 

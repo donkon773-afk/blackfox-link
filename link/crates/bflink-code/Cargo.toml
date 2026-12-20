@@ -10,6 +10,7 @@ name = "bfcode"
 path = "src/bin/bfcode.rs"
 
 [dependencies]
+bflink-i18n = { path = "../bflink-i18n" }
 bflink-core = { path = "../bflink-core" }
 base64 = "0.23"
 regex = "1"

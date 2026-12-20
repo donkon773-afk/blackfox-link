@@ -420,12 +420,12 @@ pub fn problems(engine: &str, l: &LaunchConfig, pc: &PcConfig) -> Vec<String> {
     let mut errs = Vec::new();
     let found = find(engine, pc);
     match &found {
-        None => errs.push(format!(
+        None => errs.push(bflink_i18n::trs(format!(
             "{} не найден: укажите программу на вкладке «Движки» ({}).",
             r.title, r.home
-        )),
+        ))),
         Some(main) if engine == EXL3 && tabby_python(main).is_none() => errs.push(
-            "TabbyAPI: рядом с main.py нет окружения venv — сначала запустите его start.bat."
+            bflink_i18n::tr("TabbyAPI: рядом с main.py нет окружения venv — сначала запустите его start.bat.")
                 .into(),
         ),
         _ => {}
@@ -433,17 +433,17 @@ pub fn problems(engine: &str, l: &LaunchConfig, pc: &PcConfig) -> Vec<String> {
     if engine == EXL3 {
         let dir = params::get(l, pc, "exl3_dir").as_text();
         if dir.trim().is_empty() {
-            errs.push("Не указана папка модели EXL3.".into());
+            errs.push(bflink_i18n::tr("Не указана папка модели EXL3.").into());
         } else if !Path::new(dir.trim()).join("config.json").is_file() {
-            errs.push(format!(
+            errs.push(bflink_i18n::trs(format!(
                 "В папке «{}» нет config.json — это не модель EXL3.",
                 dir.trim()
-            ));
+            )));
         }
     } else if l.model.is_empty() {
-        errs.push("Не выбрана модель.".into());
+        errs.push(bflink_i18n::tr("Не выбрана модель.").into());
     } else if !Path::new(&l.model).is_file() {
-        errs.push(format!("Файл модели не найден: {}", l.model));
+        errs.push(bflink_i18n::trs(format!("Файл модели не найден: {}", l.model)));
     }
     errs
 }
@@ -457,8 +457,8 @@ pub fn warnings(engine: &str, l: &LaunchConfig) -> Vec<String> {
     if engine == STRATA {
         // замер 12.12.2026, RTX 3060: компиляция заняла 3 минуты, порт открыт уже во время неё
         out.push(
-            "Первый запуск RustingStrata на этой видеокарте компилирует ядра CUDA — до \
-             нескольких минут; сервер уже отвечает, но модель ещё грузится."
+            bflink_i18n::tr("Первый запуск RustingStrata на этой видеокарте компилирует ядра CUDA — до \
+             нескольких минут; сервер уже отвечает, но модель ещё грузится.")
                 .to_string(),
         );
     }
@@ -467,11 +467,11 @@ pub fn warnings(engine: &str, l: &LaunchConfig) -> Vec<String> {
     }
     if let Ok(info) = bflink_gguf::read_file(Path::new(&l.model)) {
         if !r.archs.contains(&info.arch()) {
-            out.push(format!(
+            out.push(bflink_i18n::trs(format!(
                 "Архитектуры «{}» нет в списке {} — движок может её не открыть.",
                 info.arch(),
                 r.title
-            ));
+            )));
         }
     }
     out

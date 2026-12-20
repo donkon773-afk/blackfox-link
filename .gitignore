@@ -4,6 +4,8 @@ data/
 *.token
 *.log
 agent.json
+# generated default actions of the node, needed to build bf-agent
+!hub/defaults/agent.json
 terminal.json
 speed.json
 pc_peer.json

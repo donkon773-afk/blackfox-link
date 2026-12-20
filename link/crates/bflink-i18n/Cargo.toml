@@ -1,0 +1,12 @@
+[package]
+name = "bflink-i18n"
+version = "0.1.0"
+edition = "2021"
+description = "Interface language for BlackFox Link: Russian source text, English and Ukrainian catalogs"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Globalization"] }

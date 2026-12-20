@@ -58,7 +58,7 @@ pub fn rescan(app: &mut App) {
 }
 
 pub fn on_models(app: &mut App, rows: Vec<ModelRow>) {
-    app.log(format!("Найдено моделей: {}", rows.len()));
+    app.log(bflink_i18n::trs(format!("Найдено моделей: {}", rows.len())));
     app.models.rows = rows;
     app.models.scanning = false;
     if let Some(done) = app.models.tune_after.take() {
@@ -71,7 +71,7 @@ pub fn on_models(app: &mut App, rows: Vec<ModelRow>) {
             .map(|r| r.path.clone());
         match found {
             Some(path) => crate::views::launch::tune_downloaded(app, &path),
-            None => app.log("Автоподбор: скачанная модель не найдена в папках моделей."),
+            None => app.log(bflink_i18n::tr("Автоподбор: скачанная модель не найдена в папках моделей.")),
         }
     }
 }
@@ -96,7 +96,7 @@ pub fn on_hf_models(app: &mut App, result: Result<Vec<HfModel>, String>) {
     match result {
         Ok(m) => {
             app.models.hf_note = if m.is_empty() {
-                "Ничего не найдено.".into()
+                bflink_i18n::tr("Ничего не найдено.").into()
             } else {
                 String::new()
             };
@@ -123,12 +123,12 @@ pub fn on_hf_done(app: &mut App, result: Result<PathBuf, String>) {
     app.models.cancel = None;
     match result {
         Ok(p) => {
-            app.log(format!("Модель скачана: {}", p.display()));
+            app.log(bflink_i18n::trs(format!("Модель скачана: {}", p.display())));
             app.models.tune_after = Some(p);
             rescan(app);
         }
         Err(e) => {
-            app.log(format!("Загрузка: {e}"));
+            app.log(bflink_i18n::trs(format!("Загрузка: {e}")));
             app.models.hf_note = e;
         }
     }
@@ -163,21 +163,21 @@ fn verdict(ui: &mut Ui, app: &App, bytes: u64) {
     }
     let (pc, others) = memory(app);
     let (text, color) = match estimate_fit(bytes as f64 / (1u64 << 30) as f64, pc, &others) {
-        Verdict::Fits => ("в видеопамять", theme::OK),
-        Verdict::Partly => ("частично на CPU", theme::SIGNAL),
-        Verdict::MostlyRam => ("в основном на CPU", theme::WARN),
-        Verdict::Disk => ("не помещается", theme::ERR),
+        Verdict::Fits => (bflink_i18n::tr("в видеопамять"), theme::OK),
+        Verdict::Partly => (bflink_i18n::tr("частично на CPU"), theme::SIGNAL),
+        Verdict::MostlyRam => (bflink_i18n::tr("в основном на CPU"), theme::WARN),
+        Verdict::Disk => (bflink_i18n::tr("не помещается"), theme::ERR),
     };
     ui.colored_label(color, text).on_hover_text(
-        "Грубая оценка по этому ПК и включённым машинам на связи, без кэша контекста.",
+        bflink_i18n::tr("Грубая оценка по этому ПК и включённым машинам на связи, без кэша контекста."),
     );
 }
 
 fn local(app: &mut App, ui: &mut Ui) {
     ui.horizontal(|ui| {
-        section(ui, "На этом ПК");
+        section(ui, bflink_i18n::tr("На этом ПК"));
         if ui
-            .add_enabled(!app.models.scanning, egui::Button::new("Обновить"))
+            .add_enabled(!app.models.scanning, egui::Button::new(bflink_i18n::tr("Обновить")))
             .clicked()
         {
             rescan(app);
@@ -193,11 +193,11 @@ fn local(app: &mut App, ui: &mut Ui) {
         .striped(true)
         .show(ui, |ui| {
             for h in [
-                "Файл",
-                "Размер",
-                "Архитектура",
-                "Слои · эксперты",
-                "Поместится",
+                bflink_i18n::tr("Файл"),
+                bflink_i18n::tr("Размер"),
+                bflink_i18n::tr("Архитектура"),
+                bflink_i18n::tr("Слои · эксперты"),
+                bflink_i18n::tr("Поместится"),
                 "",
             ] {
                 muted(ui, h);
@@ -218,7 +218,7 @@ fn local(app: &mut App, ui: &mut Ui) {
                     Some(i) => {
                         if UNSUPPORTED_ARCH.contains(&i.arch()) {
                             ui.colored_label(theme::ERR, i.arch())
-                                .on_hover_text("Эта сборка llama.cpp такую модель не загрузит.");
+                                .on_hover_text(bflink_i18n::tr("Эта сборка llama.cpp такую модель не загрузит."));
                         } else {
                             ui.label(format!("{} {}", i.arch(), i.quant()));
                         }
@@ -229,14 +229,14 @@ fn local(app: &mut App, ui: &mut Ui) {
                         });
                     }
                     None => {
-                        ui.colored_label(theme::WARN, "не читается");
+                        ui.colored_label(theme::WARN, bflink_i18n::tr("не читается"));
                         ui.label("");
                     }
                 }
                 verdict(ui, app, r.size_bytes);
                 if app.cfg.launch.model == r.path.to_string_lossy() {
-                    ui.colored_label(theme::ACCENT, "выбрана");
-                } else if ui.button("Выбрать").clicked() {
+                    ui.colored_label(theme::ACCENT, bflink_i18n::tr("выбрана"));
+                } else if ui.button(bflink_i18n::tr("Выбрать")).clicked() {
                     picked = Some(r.path.to_string_lossy().into_owned());
                 }
                 ui.end_row();
@@ -266,10 +266,10 @@ fn download(app: &mut App, parts: Vec<HfFile>) {
     app.models.cancel = Some(cancel.clone());
     let name = parts.first().map(|f| f.path.clone()).unwrap_or_default();
     app.models.progress = Some((name, Progress { done: 0, total: 1 }));
-    app.log(format!("Загрузка из {repo} в {}", dir.display()));
+    app.log(bflink_i18n::trs(format!("Загрузка из {repo} в {}", dir.display())));
     app.tx.spawn(move |tx| {
         let hf = client();
-        let mut last = Err("нет файлов".to_string());
+        let mut last = Err(bflink_i18n::tr("нет файлов").to_string());
         for file in &parts {
             let mut shown = Instant::now();
             let result = hf.download(&repo, file, &dir, &cancel, |p| {
@@ -295,12 +295,12 @@ fn hub(app: &mut App, ui: &mut Ui) {
     ui.horizontal(|ui| {
         let edit = ui.add(
             egui::TextEdit::singleline(&mut app.models.query)
-                .hint_text("например, qwen3 8b")
+                .hint_text(bflink_i18n::tr("например, qwen3 8b"))
                 .desired_width(300.0),
         );
         let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let ready = !app.models.hf_busy && !app.models.query.trim().is_empty();
-        if (primary(ui, ready, "Найти").clicked() || enter) && ready {
+        if (primary(ui, ready, bflink_i18n::tr("Найти")).clicked() || enter) && ready {
             app.models.hf_busy = true;
             app.models.files.clear();
             app.models.repo.clear();
@@ -316,14 +316,14 @@ fn hub(app: &mut App, ui: &mut Ui) {
         }
     });
     ui.horizontal(|ui| {
-        ui.label("Скачивать в");
+        ui.label(bflink_i18n::tr("Скачивать в"));
         ui.add(egui::TextEdit::singleline(&mut app.models.target_dir).desired_width(300.0));
         if let Some(free) = bflink_sys::disk_free_gb(std::path::Path::new(&app.models.target_dir)) {
-            muted(ui, format!("свободно {free:.0} ГБ"));
+            muted(ui, bflink_i18n::trs(format!("свободно {free:.0} ГБ")));
         }
     });
     ui.collapsing(
-        "Токен Hugging Face (только для закрытых моделей)",
+        bflink_i18n::tr("Токен Hugging Face (только для закрытых моделей)"),
         |ui| {
             ui.horizontal(|ui| {
                 ui.add(
@@ -331,27 +331,27 @@ fn hub(app: &mut App, ui: &mut Ui) {
                         .password(true)
                         .hint_text("hf_…"),
                 );
-                if ui.button("Сохранить").clicked() {
+                if ui.button(bflink_i18n::tr("Сохранить")).clicked() {
                     let saved =
                         secrets::save_token(&paths::secrets_path(), &app.models.token_input);
                     app.models.token_input.clear();
                     app.log(match saved {
-                        Ok(()) => "Токен Hugging Face записан в secrets.json.".into(),
-                        Err(e) => format!("Токен не сохранён: {e}"),
+                        Ok(()) => bflink_i18n::tr("Токен Hugging Face записан в secrets.json.").into(),
+                        Err(e) => bflink_i18n::trs(format!("Токен не сохранён: {e}")),
                     });
                 }
             });
-            muted(ui, "Пустое поле и «Сохранить» — удалить токен.");
+            muted(ui, bflink_i18n::tr("Пустое поле и «Сохранить» — удалить токен."));
         },
     );
 
     if let Some((name, p)) = app.models.progress.clone() {
-        ui.label(format!("{name}: {} из {}", gb(p.done), gb(p.total)));
+        ui.label(bflink_i18n::trs(format!("{name}: {} из {}", gb(p.done), gb(p.total))));
         ui.add(
             egui::ProgressBar::new((p.done as f64 / p.total.max(1) as f64) as f32)
                 .fill(theme::ACCENT),
         );
-        if ui.button("Отменить").clicked() {
+        if ui.button(bflink_i18n::tr("Отменить")).clicked() {
             if let Some(c) = &app.models.cancel {
                 c.store(true, Ordering::Relaxed);
             }
@@ -365,11 +365,11 @@ fn hub(app: &mut App, ui: &mut Ui) {
         let mut open = None;
         for m in &app.models.hf_models {
             ui.horizontal(|ui| {
-                if ui.button("Файлы").clicked() {
+                if ui.button(bflink_i18n::tr("Файлы")).clicked() {
                     open = Some(m.id.clone());
                 }
                 ui.label(&m.id);
-                muted(ui, format!("скачиваний {}  ♥ {}", m.downloads, m.likes));
+                muted(ui, bflink_i18n::trs(format!("скачиваний {}  ♥ {}", m.downloads, m.likes)));
             });
         }
         if let Some(repo) = open {
@@ -383,7 +383,7 @@ fn hub(app: &mut App, ui: &mut Ui) {
     }
 
     ui.horizontal(|ui| {
-        if ui.button("← К списку").clicked() {
+        if ui.button(bflink_i18n::tr("← К списку")).clicked() {
             app.models.repo.clear();
             app.models.files.clear();
         }
@@ -399,14 +399,14 @@ fn hub(app: &mut App, ui: &mut Ui) {
         let size: u64 = parts.iter().map(|p| p.size).sum();
         ui.horizontal(|ui| {
             let idle = app.models.progress.is_none();
-            if ui.add_enabled(idle, egui::Button::new("Скачать")).clicked() {
+            if ui.add_enabled(idle, egui::Button::new(bflink_i18n::tr("Скачать"))).clicked() {
                 wanted = Some(parts.iter().map(|&p| p.clone()).collect::<Vec<_>>());
             }
             ui.label(RichText::new(gb(size)).monospace());
             verdict(ui, app, size);
             ui.label(&f.path);
             if parts.len() > 1 {
-                muted(ui, format!("{} части", parts.len()));
+                muted(ui, bflink_i18n::trs(format!("{} части", parts.len())));
             }
         });
     }
@@ -417,12 +417,12 @@ fn hub(app: &mut App, ui: &mut Ui) {
 
 /// Папки EXL3 для ExLlamaV3: выбор записывается в параметр «Папка модели EXL3».
 fn exl3(app: &mut App, ui: &mut Ui) {
-    section(ui, "Модели EXL3 (ExLlamaV3)");
+    section(ui, bflink_i18n::tr("Модели EXL3 (ExLlamaV3)"));
     if app.models.exl3.is_empty() {
         muted(
             ui,
-            "В папках моделей нет моделей EXL3. Это папка с config.json и файлами .safetensors, \
-             квантованная в EXL3; такие модели есть на Hugging Face (в названии обычно exl3).",
+            bflink_i18n::tr("В папках моделей нет моделей EXL3. Это папка с config.json и файлами .safetensors, \
+             квантованная в EXL3; такие модели есть на Hugging Face (в названии обычно exl3)."),
         );
         return;
     }
@@ -432,7 +432,7 @@ fn exl3(app: &mut App, ui: &mut Ui) {
         .num_columns(4)
         .striped(true)
         .show(ui, |ui| {
-            for h in ["Папка", "Размер", "Архитектура", ""] {
+            for h in [bflink_i18n::tr("Папка"), bflink_i18n::tr("Размер"), bflink_i18n::tr("Архитектура"), ""] {
                 muted(ui, h);
             }
             ui.end_row();
@@ -444,13 +444,13 @@ fn exl3(app: &mut App, ui: &mut Ui) {
                 ui.label(RichText::new(gb(m.size_bytes)).monospace());
                 let bits = m
                     .bits
-                    .map(|b| format!(" {} бит", params::fmt_float(b)))
+                    .map(|b| bflink_i18n::trs(format!(" {} бит", params::fmt_float(b))))
                     .unwrap_or_default();
                 ui.label(format!("{}{bits}", m.arch));
                 let path = m.dir.to_string_lossy().into_owned();
                 if current.trim() == path {
-                    ui.colored_label(theme::ACCENT, "выбрана");
-                } else if ui.button("Выбрать").clicked() {
+                    ui.colored_label(theme::ACCENT, bflink_i18n::tr("выбрана"));
+                } else if ui.button(bflink_i18n::tr("Выбрать")).clicked() {
                     picked = Some(path);
                 }
                 ui.end_row();
@@ -470,8 +470,8 @@ fn exl3(app: &mut App, ui: &mut Ui) {
 pub fn show(app: &mut App, ui: &mut Ui) {
     title(
         ui,
-        "Модели",
-        "Файлы GGUF и папки EXL3 на этом ПК, каталог Hugging Face.",
+        bflink_i18n::tr("Модели"),
+        bflink_i18n::tr("Файлы GGUF и папки EXL3 на этом ПК, каталог Hugging Face."),
     );
     if app.cfg.launch.engine == EXL3 {
         card(ui, |ui| exl3(app, ui));

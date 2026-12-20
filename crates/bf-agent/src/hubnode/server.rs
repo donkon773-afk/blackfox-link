@@ -70,7 +70,7 @@ pub fn listen(node: &Arc<HubNode>, l: TcpListener, mux: bool) {
                     });
             }
         })
-        .expect("поток узла хаба");
+        .expect(bflink_i18n::tr("поток узла хаба"));
 }
 
 /// Порт контура (отдельный, `--shield-port`).
@@ -91,7 +91,7 @@ pub fn listen_shield(node: &Arc<HubNode>, l: TcpListener) {
                     .spawn(move || serve_shield(&node, s, peer, false));
             }
         })
-        .expect("поток контура");
+        .expect(bflink_i18n::tr("поток контура"));
 }
 
 /// `plain_allowed`: открытый HTTP на общем порту — самой машине всегда, частным адресам — пока узел ещё
@@ -167,7 +167,7 @@ fn handshake(
     let wait = || -> io::Result<Duration> {
         let now = Instant::now();
         if now >= deadline || cancelled() || node.stopped() {
-            return Err(io::Error::new(io::ErrorKind::TimedOut, "срок рукопожатия истёк"));
+            return Err(io::Error::new(io::ErrorKind::TimedOut, bflink_i18n::tr("срок рукопожатия истёк")));
         }
         Ok((deadline - now).min(poll).max(Duration::from_millis(1)))
     };
@@ -361,7 +361,7 @@ pub fn verify_v1(node: &HubNode, secret: &str, method: &str, path: &str, body: &
     match r {
         Err(e @ (E::Missing | E::BadTimestamp | E::Stale(_))) => return Err(e.to_string()),
         _ if node.nonces.lock().unwrap().active() && !guard::nonce_ok(&h.nonce) => {
-            return Err("некорректный nonce".into());
+            return Err(bflink_i18n::tr("некорректный nonce").into());
         }
         Err(e) => return Err(e.to_string()),
         Ok(()) => {}
@@ -385,7 +385,7 @@ fn v2_headers(req: &Request) -> bf_proto::sign_v2::Headers {
 
 /// `verify_signature_v2` (направление хаб → узел) с общим хранилищем nonce.
 pub fn verify_v2(node: &HubNode, method: &str, target: &str, body: &[u8], req: &Request) -> Result<(), String> {
-    let creds = node.creds().ok_or("нет подписи v2")?;
+    let creds = node.creds().ok_or(bflink_i18n::tr("нет подписи v2"))?;
     let h = v2_headers(req);
     let now = bf_proto::unix_now();
     bf_proto::sign_v2::verify_signature(
@@ -494,7 +494,7 @@ fn net_ok(node: &HubNode, cx: &mut Cx) -> bool {
     if guard::is_private(cx.ip) || guard::ip_in(cx.ip, &node.cfg.allow) {
         return true;
     }
-    cx.deny = format!("адрес {} вне разрешённых сетей", cx.ip);
+    cx.deny = bflink_i18n::trs(format!("адрес {} вне разрешённых сетей", cx.ip));
     false
 }
 
@@ -522,7 +522,7 @@ fn authorized(node: &HubNode, req: &Request, body: &[u8], cx: &mut Cx) -> bool {
         };
     }
     if creds.as_ref().is_some_and(|c| c.v1_disabled) {
-        cx.deny = "узел принимает только подпись v2".into();
+        cx.deny = bflink_i18n::tr("узел принимает только подпись v2").into();
         return false;
     }
     let secret = node.secret();
@@ -530,7 +530,7 @@ fn authorized(node: &HubNode, req: &Request, body: &[u8], cx: &mut Cx) -> bool {
         // Строже Python: у node_agent.py узел с личностью v2 без общего секрета пропускал запрос с подписью v1
         // «верного формата» (проверять её нечем) и неподписанное чтение. Хаб подписывает такому узлу всё ключом
         // узла (bf-hub `outbound::node_guard`), поэтому без подписи v2 — отказ.
-        cx.deny = "нужна подпись v2: у узла нет общего секрета кластера".into();
+        cx.deny = bflink_i18n::tr("нужна подпись v2: у узла нет общего секрета кластера").into();
         return false;
     }
     if !secret.is_empty() {
@@ -551,7 +551,7 @@ fn authorized(node: &HubNode, req: &Request, body: &[u8], cx: &mut Cx) -> bool {
     if !node.cfg.token.is_empty() {
         let ok = bf_proto::ct_eq(req.h("X-BF-Token").as_bytes(), node.cfg.token.as_bytes());
         if !ok {
-            cx.deny = "неверный токен".into();
+            cx.deny = bflink_i18n::tr("неверный токен").into();
         }
         return ok;
     }
@@ -691,7 +691,7 @@ fn pre_body_auth(node: &HubNode, conn: &mut Conn, req: &Request, cx: &mut Cx) ->
         return Ok(false);
     }
     if node.insecure_test() && !node.has_creds() && req.header("Origin").is_some() {
-        cx.deny = "тестовый режим без секрета не принимает запросы браузерных страниц".into();
+        cx.deny = bflink_i18n::tr("тестовый режим без секрета не принимает запросы браузерных страниц").into();
         forbidden(conn, node, cx, true)?;
         return Ok(false);
     }
@@ -713,7 +713,7 @@ fn pre_body_auth(node: &HubNode, conn: &mut Conn, req: &Request, cx: &mut Cx) ->
         if fresh && req.h(bf_proto::sign_v2::HEADER_NODE) == c.node_id {
             return Ok(true);
         }
-        cx.deny = "подпись v2: устаревшая метка времени или чужой узел".into();
+        cx.deny = bflink_i18n::tr("подпись v2: устаревшая метка времени или чужой узел").into();
         forbidden(conn, node, cx, true)?;
         return Ok(false);
     }
@@ -729,19 +729,19 @@ fn pre_body_auth(node: &HubNode, conn: &mut Conn, req: &Request, cx: &mut Cx) ->
 fn precheck(node: &HubNode, req: &Request) -> Result<(), String> {
     let (ts, nonce, sig) = (req.h("X-BF-Ts"), req.h("X-BF-Nonce"), req.h("X-BF-Sig"));
     if ts.is_empty() || nonce.is_empty() || sig.is_empty() {
-        return Err("нет подписи".into());
+        return Err(bflink_i18n::tr("нет подписи").into());
     }
     let hex64 = sig.len() == 64 && sig.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     let ts_ok = (1..=12).contains(&ts.len()) && ts.bytes().all(|b| b.is_ascii_digit());
     if !hex64 || !guard::nonce_ok(nonce) || !ts_ok {
-        return Err("некорректные заголовки подписи".into());
+        return Err(bflink_i18n::tr("некорректные заголовки подписи").into());
     }
     let drift = (bf_proto::unix_now() - ts.parse::<f64>().unwrap_or(0.0)).abs();
     if drift > SIG_WINDOW_S {
-        return Err(format!("метка времени устарела на {} с (проверьте часы)", drift as i64));
+        return Err(bflink_i18n::trs(format!("метка времени устарела на {} с (проверьте часы)", drift as i64)));
     }
     if node.nonces.lock().unwrap().seen(nonce) {
-        return Err("повтор запроса (nonce уже использован)".into());
+        return Err(bflink_i18n::tr("повтор запроса (nonce уже использован)").into());
     }
     Ok(())
 }
@@ -815,7 +815,7 @@ fn do_post(node: &Arc<HubNode>, conn: &mut Conn, req: &Request, cx: &mut Cx) -> 
     match path.as_str() {
         "/managed-access" => {
             if cx.v2_nonce.is_none() || node.creds().is_none() {
-                cx.deny = "Требуется персональная подпись зарегистрированного узла".into();
+                cx.deny = bflink_i18n::tr("Требуется персональная подпись зарегистрированного узла").into();
                 return forbidden(conn, node, cx, false);
             }
             let result = json!({"ok": false, "error": "managed_access_not_ported",
@@ -826,7 +826,7 @@ fn do_post(node: &Arc<HubNode>, conn: &mut Conn, req: &Request, cx: &mut Cx) -> 
         }
         "/rotate" | "/revoke" => {
             if cx.v2_nonce.is_none() {
-                cx.deny = "нужна команда хаба, подписанная ключом узла".into();
+                cx.deny = bflink_i18n::tr("нужна команда хаба, подписанная ключом узла").into();
                 return forbidden(conn, node, cx, false);
             }
             if path == "/rotate" {
@@ -847,7 +847,7 @@ fn do_post(node: &Arc<HubNode>, conn: &mut Conn, req: &Request, cx: &mut Cx) -> 
         "/halt" | "/resume" => {
             let signed = cx.v2_nonce.is_some() || (!node.secret().is_empty() && !req.h("X-BF-Sig").is_empty());
             if path == "/resume" && !signed {
-                cx.deny = "снять остановку можно только подписанной командой хаба".into();
+                cx.deny = bflink_i18n::tr("снять остановку можно только подписанной командой хаба").into();
                 return forbidden(conn, node, cx, false);
             }
             let state = node.halt.lock().unwrap().set(path == "/halt", "hub", &s("reason"));
@@ -861,7 +861,7 @@ fn do_post(node: &Arc<HubNode>, conn: &mut Conn, req: &Request, cx: &mut Cx) -> 
         "/exec" => {
             let action = s("action");
             if action == "finalize_v2" && cx.v2_nonce.is_none() {
-                cx.deny = "финализация миграции — только командой, подписанной ключом узла".into();
+                cx.deny = bflink_i18n::tr("финализация миграции — только командой, подписанной ключом узла").into();
                 return forbidden(conn, node, cx, false);
             }
             let args = body.get("args").filter(|a| super::truthy(a)).cloned().unwrap_or_else(|| json!({}));

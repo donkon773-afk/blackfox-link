@@ -32,9 +32,9 @@ impl Access {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Access::Monitor => "мониторинг",
-            Access::Full => "полный доступ",
-            Access::Owner => "владелец",
+            Access::Monitor => bflink_i18n::tr("мониторинг"),
+            Access::Full => bflink_i18n::tr("полный доступ"),
+            Access::Owner => bflink_i18n::tr("владелец"),
         }
     }
 }
@@ -105,7 +105,7 @@ impl Node {
         let prefix = interfaces()
             .into_iter()
             .find(|(ip, _)| ip == addr.ip())
-            .context("Выберите свой частный IPv4")?
+            .context(bflink_i18n::tr("Выберите свой частный IPv4"))?
             .1;
         ensure!(
             addr.ip().is_loopback() || admin(),
@@ -154,9 +154,9 @@ impl Node {
             machine: crate::machine::Agent::new(profile, host),
         });
         node.audit(&match confirm {
-            Confirm::Window => format!("Старт {addr}"),
-            Confirm::Deny => format!("Старт {addr} без окна"),
-            Confirm::Console => format!("Старт {addr} для сопряжения в консоли"),
+            Confirm::Window => bflink_i18n::trs(format!("Старт {addr}")),
+            Confirm::Deny => bflink_i18n::trs(format!("Старт {addr} без окна")),
+            Confirm::Console => bflink_i18n::trs(format!("Старт {addr} для сопряжения в консоли")),
         })?;
         let weak = Arc::downgrade(&node);
         thread::spawn(move || {
@@ -194,7 +194,7 @@ impl Node {
                             if let Err(e) =
                                 n.id.handshake(s, None).and_then(|mut c| n.serve(&mut c, a))
                             {
-                                let _ = n.audit(&format!("{a} ошибка {e}"));
+                                let _ = n.audit(&bflink_i18n::trs(format!("{a} ошибка {e}")));
                             }
                             n.active.fetch_sub(1, Ordering::Relaxed);
                         });
@@ -226,7 +226,7 @@ impl Node {
         self.grants.lock().unwrap().remove(&key);
         let k = code(&key);
         let _ = self.remember(|s| s.trusted.retain(|t| t.key != k));
-        let _ = self.audit(&format!("Отзыв {k}"));
+        let _ = self.audit(&bflink_i18n::trs(format!("Отзыв {k}")));
     }
     /// Изменить постоянный профиль и сразу записать его на диск.
     pub fn remember(&self, change: impl FnOnce(&mut State)) -> Result<()> {
@@ -247,8 +247,8 @@ impl Node {
     }
     fn describe(r: &Request) -> String {
         match r {
-            Request::Run(exe, args) => format!("Run({exe:?}, {} арг.)", args.len()),
-            Request::Shell(s) => format!("Shell({}, {} знаков)", s.shell, s.cmd.chars().count()),
+            Request::Run(exe, args) => bflink_i18n::trs(format!("Run({exe:?}, {} арг.)", args.len())),
+            Request::Shell(s) => bflink_i18n::trs(format!("Shell({}, {} знаков)", s.shell, s.cmd.chars().count())),
             _ => format!("{r:?}"),
         }
     }
@@ -256,14 +256,14 @@ impl Node {
         let console_other = self.confirm == Confirm::Console && !matches!(r, Request::Pair);
         if self.confirm == Confirm::Deny || console_other {
             let what = if matches!(r, Request::Pair) {
-                "сопряжение".to_string()
+                bflink_i18n::tr("сопряжение").to_string()
             } else {
                 Self::describe(r)
             };
-            self.audit(&format!(
+            self.audit(&bflink_i18n::trs(format!(
                 "{source} {} отказ без окна: {what} требует подтверждения",
                 code(&key)
-            ))?;
+            )))?;
             bail!("Узел работает без окна: подтверждать некому");
         }
         let (answer, rx) = mpsc::channel();
@@ -276,7 +276,7 @@ impl Node {
             since: Instant::now(),
         });
         rx.recv_timeout(Duration::from_secs(75))?
-            .context("Отклонено владельцем")
+            .context(bflink_i18n::tr("Отклонено владельцем"))
     }
     fn serve(&self, c: &mut Channel, addr: Addr) -> Result<()> {
         let key = c.peer;
@@ -368,7 +368,7 @@ impl Node {
                 };
                 self.streams.fetch_sub(1, Ordering::Relaxed);
                 result?;
-                return Ok(Reply::Ok("Сеанс завершён".into()));
+                return Ok(Reply::Ok(bflink_i18n::tr("Сеанс завершён").into()));
             }
             if let Request::Compute(Job::External, size) = r {
                 let (exe, args) = self
@@ -376,7 +376,7 @@ impl Node {
                     .lock()
                     .unwrap()
                     .clone()
-                    .context("Внешняя команда не настроена")?;
+                    .context(bflink_i18n::tr("Внешняя команда не настроена"))?;
                 let path = checked(&exe)?;
                 ensure!(
                     path.is_file()
@@ -393,7 +393,7 @@ impl Node {
                 if !owner() {
                     self.ask(
                         key,
-                        format!("{addr} · файл {size} байт последним аргументом"),
+                        bflink_i18n::trs(format!("{addr} · файл {size} байт последним аргументом")),
                         &run,
                     )?;
                 }
@@ -439,7 +439,7 @@ impl Node {
         let reply = result.unwrap_or_else(|e| Reply::Error(e.to_string()));
         if !quiet {
             let status = match &reply {
-                Reply::Error(e) => format!("отказ {e}"),
+                Reply::Error(e) => bflink_i18n::trs(format!("отказ {e}")),
                 Reply::Ok(s) => s.clone(),
                 _ => "OK".into(),
             };

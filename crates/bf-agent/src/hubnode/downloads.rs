@@ -85,14 +85,14 @@ impl Downloads {
         let check = (|| -> Result<(), String> {
             if engine_install {
                 if super::engines::engine(&source[7..]).is_none() {
-                    return Err("неизвестный движок".into());
+                    return Err(bflink_i18n::tr("неизвестный движок").into());
                 }
                 let busy = self.jobs.lock().unwrap().values().any(|j| {
                     let d = j.data.lock().unwrap();
                     d["source"] == source.as_str() && (d["status"] == "queued" || d["status"] == "running")
                 });
                 if busy {
-                    return Err("этот движок уже устанавливается".into());
+                    return Err(bflink_i18n::tr("этот движок уже устанавливается").into());
                 }
             } else if let Some(u) = source.strip_prefix("url:") {
                 safe_model_dest(node.models_dir(), u.trim(), dest_subdir)?;
@@ -100,14 +100,14 @@ impl Downloads {
                 safe_model_dest(node.models_dir(), &source, dest_subdir)?;
             } else if let Some(n) = source.strip_prefix("ollama:") {
                 if !re(r"^(?:hf\.co/\w[\w.\-]*/\w[\w.\-]*|(?:\w[\w\-]*/)?\w[\w.\-]*)(?::[\w.\-]+)?$").is_match(n) {
-                    return Err("недопустимое имя модели Ollama".into());
+                    return Err(bflink_i18n::tr("недопустимое имя модели Ollama").into());
                 }
             } else if let Some(r) = source.strip_prefix("hf:") {
                 if !re(r"^[A-Za-z0-9_][\w.\-]*/[A-Za-z0-9_][\w.\-]*(@[\w\-][\w.\-]*)?$").is_match(r) {
-                    return Err("ожидается hf:автор/репозиторий[@ветка]".into());
+                    return Err(bflink_i18n::tr("ожидается hf:автор/репозиторий[@ветка]").into());
                 }
             } else if !super::engines::lms_arg_ok(source.strip_prefix("lms:").unwrap_or(&source)) {
-                return Err("имя модели для lms не может быть пустым или начинаться с '-'".into());
+                return Err(bflink_i18n::tr("имя модели для lms не может быть пустым или начинаться с '-'").into());
             }
             Ok(())
         })();
@@ -193,7 +193,7 @@ fn worker(node: &Arc<HubNode>, job: &Arc<Job>, dest_subdir: &str) {
 
 fn safe_segment(name: &str, rx: &Regex, what: &str) -> Result<(), String> {
     const RESERVED: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
-    let bad = || format!("недопустимое {what}: '{name}'");
+    let bad = || bflink_i18n::trs(format!("недопустимое {what}: '{name}'"));
     if name.is_empty() || name.contains('\0') || name.contains("..") || name.contains(['/', '\\', ':']) {
         return Err(bad());
     }
@@ -254,29 +254,29 @@ fn split_url(url: &str) -> Option<(String, String, u16, String)> {
 pub fn safe_model_dest(models: &Path, url: &str, dest_subdir: &str) -> Result<PathBuf, String> {
     let base = models.canonicalize().unwrap_or_else(|_| models.to_path_buf());
     let Some((_, _, _, path)) = split_url(url) else {
-        return Err("нужен адрес http:// или https://".into());
+        return Err(bflink_i18n::tr("нужен адрес http:// или https://").into());
     };
     let last = if path.trim_matches('/').is_empty() { "" } else { path.trim_end_matches('/').rsplit('/').next().unwrap_or("") };
     let fname = super::http::unquote(last);
     let fname = if fname.is_empty() { "model.bin".to_string() } else { fname };
     if fname.contains(['/', '\\']) {
-        return Err(format!("недопустимое имя файла: '{fname}'"));
+        return Err(bflink_i18n::trs(format!("недопустимое имя файла: '{fname}'")));
     }
-    safe_segment(&fname, &re(r"^[A-Za-z0-9][\w.\- ()]{0,199}$"), "имя файла")?;
+    safe_segment(&fname, &re(r"^[A-Za-z0-9][\w.\- ()]{0,199}$"), bflink_i18n::tr("имя файла"))?;
     let sub = dest_subdir.trim().trim_end_matches('/');
     let segs: Vec<&str> = if sub.is_empty() { vec!["downloads"] } else { sub.split('/').collect() };
     if segs.len() > 3 {
-        return Err("подкаталог — не больше трёх уровней".into());
+        return Err(bflink_i18n::tr("подкаталог — не больше трёх уровней").into());
     }
     let seg_re = re(r"^[A-Za-z0-9_][\w.\-]{0,99}$");
     for s in &segs {
-        safe_segment(s, &seg_re, "имя подкаталога")?;
+        safe_segment(s, &seg_re, bflink_i18n::tr("имя подкаталога"))?;
     }
     let mut cur = base.clone();
     for s in segs.iter().copied().chain([fname.as_str()]) {
         cur = cur.join(s);
         if is_link(&cur) {
-            return Err(format!("в пути загрузки ссылка (symlink/junction): {}", cur.display()));
+            return Err(bflink_i18n::trs(format!("в пути загрузки ссылка (symlink/junction): {}", cur.display())));
         }
     }
     Ok(cur)
@@ -285,13 +285,13 @@ pub fn safe_model_dest(models: &Path, url: &str, dest_subdir: &str) -> Result<Pa
 /// `check_download_url`: не на служебные адреса (loopback — только записанный числом в самой команде).
 pub fn check_download_url(url: &str, from: Option<&str>) -> Result<(), String> {
     let Some((_, host, port, _)) = split_url(url) else {
-        return Err("нужен адрес http:// или https://".into());
+        return Err(bflink_i18n::tr("нужен адрес http:// или https://").into());
     };
     let literal_loop = |h: &str| h.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback());
     let loop_ok = literal_loop(&host) && from.is_none_or(|f| split_url(f).is_some_and(|x| literal_loop(&x.1)));
     let addrs = (host.as_str(), port)
         .to_socket_addrs()
-        .map_err(|_| format!("адрес загрузки не найден: {host}"))?;
+        .map_err(|_| bflink_i18n::trs(format!("адрес загрузки не найден: {host}")))?;
     for a in addrs {
         let ip = super::guard::canon(a.ip());
         let link_local = match ip {
@@ -299,7 +299,7 @@ pub fn check_download_url(url: &str, from: Option<&str>) -> Result<(), String> {
             IpAddr::V6(v) => (v.segments()[0] & 0xffc0) == 0xfe80,
         };
         if link_local || ip.is_unspecified() || ip.is_multicast() || (ip.is_loopback() && !loop_ok) {
-            return Err(format!("загрузка с адреса {host} ({ip}) запрещена: служебный адрес"));
+            return Err(bflink_i18n::trs(format!("загрузка с адреса {host} ({ip}) запрещена: служебный адрес")));
         }
     }
     Ok(())
@@ -341,7 +341,7 @@ fn get_checked(url: &str, range: u64, timeout: Duration) -> Result<(String, ureq
                 .headers()
                 .get("location")
                 .and_then(|v| v.to_str().ok())
-                .ok_or("перенаправление без адреса")?
+                .ok_or(bflink_i18n::tr("перенаправление без адреса"))?
                 .to_string();
             let next = if loc.starts_with("http://") || loc.starts_with("https://") {
                 loc
@@ -359,7 +359,7 @@ fn get_checked(url: &str, range: u64, timeout: Duration) -> Result<(String, ureq
         }
         return Ok((cur, resp));
     }
-    Err("слишком много перенаправлений".into())
+    Err(bflink_i18n::tr("слишком много перенаправлений").into())
 }
 
 /// Текст по адресу (внешний IP и т. п.).
@@ -402,7 +402,7 @@ fn url_job(node: &HubNode, job: &Job, url: &str, dest_subdir: &str, sha256: &str
     let src_note = dest.with_file_name(format!("{name}.part.src"));
     for p in [&part, &src_note] {
         if is_link(p) {
-            return Err(format!("в пути загрузки ссылка (symlink/junction): {}", p.display()));
+            return Err(bflink_i18n::trs(format!("в пути загрузки ссылка (symlink/junction): {}", p.display())));
         }
     }
     let mut have = 0u64;
@@ -420,11 +420,11 @@ fn url_job(node: &HubNode, job: &Job, url: &str, dest_subdir: &str, sha256: &str
     let body_len = hdr("content-length").and_then(|v| v.parse::<u64>().ok());
     let resumed = have > 0 && resp.status().as_u16() == 206 && crange.starts_with(&format!("bytes {have}-"));
     let total = if resumed {
-        job.log(format!("докачка с {have} байт"));
+        job.log(bflink_i18n::trs(format!("докачка с {have} байт")));
         crange.rsplit('/').next().and_then(|t| t.parse::<u64>().ok()).or(body_len.map(|b| have + b))
     } else {
         if have > 0 {
-            job.log("сервер не поддерживает докачку — загрузка заново");
+            job.log(bflink_i18n::tr("сервер не поддерживает докачку — загрузка заново"));
             let _ = std::fs::remove_file(&part);
         }
         have = 0;
@@ -436,13 +436,13 @@ fn url_job(node: &HubNode, job: &Job, url: &str, dest_subdir: &str, sha256: &str
         if let Some(free) = free_space(dest.parent().unwrap())
             && need > free
         {
-            return Err(format!("мало места на диске: нужно {:.1} ГБ, свободно {:.1} ГБ", need as f64 / 1e9, free as f64 / 1e9));
+            return Err(bflink_i18n::trs(format!("мало места на диске: нужно {:.1} ГБ, свободно {:.1} ГБ", need as f64 / 1e9, free as f64 / 1e9)));
         }
     } else {
-        job.log(format!(
+        job.log(bflink_i18n::trs(format!(
             "сервер не сообщил размер — целостность проверяется {}",
-            if sha256.is_empty() { "только по обрыву соединения" } else { "по sha256" }
-        ));
+            if sha256.is_empty() { bflink_i18n::tr("только по обрыву соединения") } else { bflink_i18n::tr("по sha256") }
+        )));
     }
     let mut digest = (!sha256.is_empty()).then(Sha256::new);
     if let Some(d) = digest.as_mut()
@@ -480,11 +480,11 @@ fn url_job(node: &HubNode, job: &Job, url: &str, dest_subdir: &str, sha256: &str
             if let Some(free) = free_space(dest.parent().unwrap())
                 && free < SPACE_STEP
             {
-                no_space = format!(
+                no_space = bflink_i18n::trs(format!(
                     "мало места на диске: сервер не сообщил размер, получено {:.1} ГБ, свободно {:.2} ГБ — загрузка остановлена, файл удалён",
                     done as f64 / 1e9,
                     free as f64 / 1e9
-                );
+                ));
                 break;
             }
         }
@@ -522,26 +522,26 @@ fn url_job(node: &HubNode, job: &Job, url: &str, dest_subdir: &str, sha256: &str
     if let Some(t) = total
         && done != t
     {
-        return Err(format!(
+        return Err(bflink_i18n::trs(format!(
             "загрузка оборвалась: получено {done} из {t} байт; .part сохранён — повторный запуск с той же ссылкой докачает"
-        ));
+        )));
     }
     if let Some(d) = digest {
         let got = hex::encode(d.finalize());
         if got != sha256 {
             let _ = std::fs::remove_file(&part);
             let _ = std::fs::remove_file(&src_note);
-            return Err(format!("контрольная сумма не совпала ({}…) — файл удалён", &got[..12]));
+            return Err(bflink_i18n::trs(format!("контрольная сумма не совпала ({}…) — файл удалён", &got[..12])));
         }
     }
     let parent_ok = dest.parent().and_then(|p| p.canonicalize().ok()).is_some_and(|p| p.starts_with(&base));
     if is_link(&dest) || !parent_ok {
         let _ = std::fs::remove_file(&part);
-        return Err("путь загрузки изменился во время скачивания — файл не сохранён".into());
+        return Err(bflink_i18n::tr("путь загрузки изменился во время скачивания — файл не сохранён").into());
     }
     std::fs::rename(&part, &dest).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&src_note);
-    job.log(format!("saved to {}{}", dest.display(), if sha256.is_empty() { "" } else { " (sha256 сверен)" }));
+    job.log(format!("saved to {}{}", dest.display(), if sha256.is_empty() { "" } else { bflink_i18n::tr(" (sha256 сверен)") }));
     Ok(())
 }
 
@@ -549,7 +549,7 @@ fn url_job(node: &HubNode, job: &Job, url: &str, dest_subdir: &str, sha256: &str
 fn lms_get(node: &HubNode, job: &Job, name: &str) -> Result<(), String> {
     let p = super::engines::lms_path(node).ok_or("lms CLI not found on this node")?;
     if !super::engines::lms_arg_ok(name) {
-        return Err("имя модели для lms не может начинаться с '-'".into());
+        return Err(bflink_i18n::tr("имя модели для lms не может начинаться с '-'").into());
     }
     job.set("dest", json!(node.models_dir().to_string_lossy()));
     let log = std::env::temp_dir().join(format!("bf-lms-get-{}.log", job.data.lock().unwrap()["id"].as_str().unwrap_or("x")));
@@ -689,7 +689,7 @@ fn ollama_pull(node: &HubNode, job: &Job, name: &str) -> Result<(), String> {
         handle(&data, job)?;
     }
     if last_status != "success" {
-        return Err("Ollama не подтвердила загрузку".into());
+        return Err(bflink_i18n::tr("Ollama не подтвердила загрузку").into());
     }
     Ok(())
 }
@@ -709,7 +709,7 @@ fn hf_repo(node: &HubNode, job: &Job, spec: &str) -> Result<(), String> {
         .filter(|n| !n.is_empty() && !n.contains('/') && !n.starts_with('.'))
         .collect();
     if names.is_empty() || names.len() > 200 {
-        return Err("в репозитории нет файлов в корне или их больше 200".into());
+        return Err(bflink_i18n::tr("в репозитории нет файлов в корне или их больше 200").into());
     }
     let (author, model) = repo.split_once('/').unwrap_or((repo, ""));
     let subdir = if rev == "main" { format!("{author}/{model}") } else { format!("{author}/{model}-{rev}") };
@@ -717,7 +717,7 @@ fn hf_repo(node: &HubNode, job: &Job, spec: &str) -> Result<(), String> {
         if job.cancelled() {
             return Ok(());
         }
-        job.log(format!("файл {} из {}: {name}", i + 1, names.len()));
+        job.log(bflink_i18n::trs(format!("файл {} из {}: {name}", i + 1, names.len())));
         job.set("done_bytes", json!(0));
         job.set("total_bytes", Value::Null);
         job.set("progress", Value::Null);
@@ -759,7 +759,7 @@ fn fetch_pinned(job: &Job, url: &str, sha: &str, size: u64, dest: &Path) -> Resu
         if job.cancelled() {
             drop(f);
             let _ = std::fs::remove_file(&part);
-            return Err("отменено".into());
+            return Err(bflink_i18n::tr("отменено").into());
         }
         let n = rd.read(&mut buf).map_err(|e| e.to_string())?;
         if n == 0 {
@@ -775,7 +775,7 @@ fn fetch_pinned(job: &Job, url: &str, sha: &str, size: u64, dest: &Path) -> Resu
     drop(f);
     if hex::encode(h.finalize()) != sha {
         let _ = std::fs::remove_file(&part);
-        return Err(format!("{}: контрольная сумма не совпала", url.rsplit('/').next().unwrap_or(url)));
+        return Err(bflink_i18n::trs(format!("{}: контрольная сумма не совпала", url.rsplit('/').next().unwrap_or(url))));
     }
     std::fs::rename(&part, dest).map_err(|e| e.to_string())
 }
@@ -787,7 +787,7 @@ pub fn unzip(data: &Path, out: &Path) -> Result<(), String> {
     for i in 0..z.len() {
         let mut e = z.by_index(i).map_err(|e| e.to_string())?;
         let Some(rel) = e.enclosed_name() else {
-            return Err(format!("архив: недопустимый путь {}", e.name().unwrap_or_default()));
+            return Err(bflink_i18n::trs(format!("архив: недопустимый путь {}", e.name().unwrap_or_default())));
         };
         let p = out.join(rel);
         if e.is_dir() {
@@ -815,19 +815,19 @@ fn install_engine(node: &HubNode, job: &Job, engine: &str) -> Result<(), String>
         return Err(super::py_str(&plan["reason"]));
     }
     if node.runtime.engine_busy(node, engine) {
-        return Err("этим движком сейчас загружена модель: сначала выгрузите её".into());
+        return Err(bflink_i18n::tr("этим движком сейчас загружена модель: сначала выгрузите её").into());
     }
     let need = plan["download_mb"].as_u64().unwrap_or(0) * 3 + 1000;
     if free_space(&home).is_some_and(|f| f / 1_000_000 < need) {
-        return Err(format!("мало места на диске: нужно примерно {need} МБ"));
+        return Err(bflink_i18n::trs(format!("мало места на диске: нужно примерно {need} МБ")));
     }
-    let (dir, files) = super::engines::pins(engine, super::engines::has_nvidia(node)).ok_or("для этой системы готовой сборки нет")?;
+    let (dir, files) = super::engines::pins(engine, super::engines::has_nvidia(node)).ok_or(bflink_i18n::tr("для этой системы готовой сборки нет"))?;
     let stage = home.join(format!(".{dir}.stage"));
     let _ = std::fs::remove_dir_all(&stage);
     std::fs::create_dir_all(&stage).map_err(|e| e.to_string())?;
     for (url, sha, size, name) in files {
         let fname = url.rsplit('/').next().unwrap_or("file");
-        job.log(format!("скачивание {fname}"));
+        job.log(bflink_i18n::trs(format!("скачивание {fname}")));
         let local = cache.join(fname);
         fetch_pinned(job, url, sha, *size, &local)?;
         if name.is_empty() {
@@ -855,9 +855,9 @@ fn install_engine(node: &HubNode, job: &Job, engine: &str) -> Result<(), String>
             }
         }
     }
-    let found = super::engines::find_engine(node, engine).ok_or("установка прошла, но исполняемый файл не найден")?;
+    let found = super::engines::find_engine(node, engine).ok_or(bflink_i18n::tr("установка прошла, но исполняемый файл не найден"))?;
     job.set("dest", json!(found.to_string_lossy()));
-    job.log(format!("готово: {}", found.display()));
+    job.log(bflink_i18n::trs(format!("готово: {}", found.display())));
     Ok(())
 }
 

@@ -248,7 +248,7 @@ impl Tuning {
             note = format!("{note} {h}");
         }
         Preset {
-            name: format!("Автоподбор: {stem} ({engine})"),
+            name: bflink_i18n::trs(format!("Автоподбор: {stem} ({engine})")),
             engine: self.engine.into(),
             model: model.into(),
             family: String::new(),
@@ -264,18 +264,18 @@ impl Tuning {
 }
 
 fn gb(bytes: u64) -> String {
-    format!("{:.1} ГБ", bytes as f64 / GIB)
+    bflink_i18n::trs(format!("{:.1} ГБ", bytes as f64 / GIB))
 }
 
 /// Рекомендованная выборка: из файла модели, иначе советы авторов семейства.
 fn sampling_values(m: &ModelFacts, out: &mut Vec<(&'static str, Val)>, why: &mut Vec<String>) {
     let s = if m.sampling != Sampling::default() {
-        why.push("Температура и отбор слов — как советует файл модели.".into());
+        why.push(bflink_i18n::tr("Температура и отбор слов — как советует файл модели.").into());
         m.sampling
     } else {
         match m.family {
             Some(f) if f.starts_with("qwen3") => {
-                why.push("Температура 0.6, Top-K 20 — рекомендация авторов Qwen3 для режима размышлений.".into());
+                why.push(bflink_i18n::tr("Температура 0.6, Top-K 20 — рекомендация авторов Qwen3 для режима размышлений.").into());
                 Sampling {
                     temp: Some(0.6),
                     top_k: Some(20),
@@ -284,7 +284,7 @@ fn sampling_values(m: &ModelFacts, out: &mut Vec<(&'static str, Val)>, why: &mut
                 }
             }
             Some(f) if f.starts_with("gpt-oss") => {
-                why.push("Температура 1.0 без отсечений — рекомендация OpenAI для gpt-oss.".into());
+                why.push(bflink_i18n::tr("Температура 1.0 без отсечений — рекомендация OpenAI для gpt-oss.").into());
                 Sampling {
                     temp: Some(1.0),
                     top_k: Some(0),
@@ -351,13 +351,13 @@ fn tune_self_placing(
     let mut reasons: Vec<String> = base
         .reasons
         .into_iter()
-        .filter(|why| why.contains("онтекст") || why.contains("ядер") || why.contains("оток"))
+        .filter(|why| bflink_i18n::contains_any(why, "онтекст") || bflink_i18n::contains_any(why, "ядер") || bflink_i18n::contains_any(why, "оток"))
         .collect();
     let mut values = values;
-    reasons.push(format!(
+    reasons.push(bflink_i18n::trs(format!(
         "{} сам решает, что положить на видеокарту, — слои и эксперты здесь не подбираются.",
         r.title
-    ));
+    )));
     memory_limits(hw, r.id, &mut values, &mut reasons);
     Tuning {
         engine: r.id,
@@ -391,10 +391,10 @@ fn memory_limits(
             let gib = (budget as f64 / (1024.0 * MIB as f64) * 2.0).floor() / 2.0;
             if gib >= 0.5 {
                 values.push(("qw_vram_gib", Val::Float(gib)));
-                reasons.push(format!(
+                reasons.push(bflink_i18n::trs(format!(
                     "Бюджет видеопамяти {} ГБ — свободное сейчас минус 1 ГБ запаса.",
                     crate::params::fmt_float(gib)
-                ));
+                )));
             }
         }
         crate::runtimes::STRATA => {
@@ -403,9 +403,9 @@ fn memory_limits(
             let margin: i64 = if busy { 1024 } else { 0 };
             values.push(("vram_margin_mib", Val::Int(margin)));
             reasons.push(if busy {
-                "Запас видеопамяти 1024 МБ: карту уже занимают другие программы.".into()
+                bflink_i18n::tr("Запас видеопамяти 1024 МБ: карту уже занимают другие программы.").into()
             } else {
-                "Запас видеопамяти — по умолчанию движка: карта свободна.".into()
+                bflink_i18n::tr("Запас видеопамяти — по умолчанию движка: карта свободна.").into()
             });
         }
         _ => {}
@@ -419,10 +419,10 @@ fn tune_llama(m: &ModelFacts, hw: &Hardware) -> Tuning {
         return Tuning {
             engine: LLAMA,
             values: v,
-            reasons: vec![format!(
+            reasons: vec![bflink_i18n::trs(format!(
                 "Эта сборка llama.cpp не загружает модели архитектуры «{}» — подбирать нечего.",
                 m.arch
-            )],
+            ))],
             hint: None,
         };
     }
@@ -433,14 +433,14 @@ fn tune_llama(m: &ModelFacts, hw: &Hardware) -> Tuning {
     v.push(("threads", Val::Int(threads.into())));
     v.push(("parallel", Val::Int(1)));
     v.push(("mmap", Val::Bool(true)));
-    why.push(format!(
+    why.push(bflink_i18n::trs(format!(
         "Потоков {threads} — по числу физических ядер процессора."
-    ));
+    )));
     if budget > 0 {
-        why.push(format!(
+        why.push(bflink_i18n::trs(format!(
             "Под модель доступно {} видеопамяти (свободное минус 1 ГБ запаса).",
             gb(budget)
-        ));
+        )));
     }
 
     let ctx = wanted_ctx(m, u32::MAX);
@@ -466,13 +466,13 @@ fn tune_llama(m: &ModelFacts, hw: &Hardware) -> Tuning {
             ("cache_k", Val::Text(cache.into())),
             ("cache_v", Val::Text(cache.into())),
         ]);
-        why.push(format!(
+        why.push(bflink_i18n::trs(format!(
             "Модель ({}) и кэш контекста на {c} токенов помещаются в видеопамять целиком — \
              это самый быстрый вариант.",
             gb(m.file_bytes)
-        ));
+        )));
         if cache != "f16" {
-            why.push("Кэш контекста сжат до q8_0, чтобы всё поместилось на карту.".into());
+            why.push(bflink_i18n::tr("Кэш контекста сжат до q8_0, чтобы всё поместилось на карту.").into());
         }
         cpu_part = 0;
     } else if budget > 0 && m.is_moe() {
@@ -506,32 +506,32 @@ fn tune_llama(m: &ModelFacts, hw: &Hardware) -> Tuning {
         } else {
             per * u64::from(n)
         };
-        why.push(format!(
+        why.push(bflink_i18n::trs(format!(
             "Модель MoE ({}) целиком не помещается. Общие части и кэш контекста остаются на \
              видеокарте, а {} — на процессоре: так теряется меньше всего скорости.",
             gb(m.file_bytes),
             if all {
-                "все эксперты".to_string()
+                bflink_i18n::tr("все эксперты").to_string()
             } else {
-                format!(
+                bflink_i18n::trs(format!(
                     "эксперты первых {n} из {} слоёв (по {} на слой)",
                     m.layers,
                     gb(per)
-                )
+                ))
             }
-        ));
+        )));
         if ngl != 999 {
-            why.push(format!(
+            why.push(bflink_i18n::trs(format!(
                 "Общие части модели ({}) тоже больше видеопамяти — на карту идут только {ngl} \
                  из {} слоёв.",
                 gb(dense),
                 m.layers
-            ));
+            )));
         }
         if !all && budget.saturating_sub(fixed + per * u64::from(m.layers - n)) > 900 * MIB {
             v.push(("ubatch", Val::Int(1024)));
             why.push(
-                "Микропакет 1024 ускоряет чтение длинных запросов, видеопамяти на это хватает."
+                bflink_i18n::tr("Микропакет 1024 ускоряет чтение длинных запросов, видеопамяти на это хватает.")
                     .into(),
             );
         }
@@ -551,12 +551,12 @@ fn tune_llama(m: &ModelFacts, hw: &Hardware) -> Tuning {
             ("cache_v", Val::Text("f16".into())),
         ]);
         cpu_part = m.file_bytes.saturating_sub(per * n);
-        why.push(format!(
+        why.push(bflink_i18n::trs(format!(
             "Модель ({}) больше видеопамяти: на карту идут {n} из {} слоёв, остальное считает \
              процессор. Чем больше слоёв на карте, тем быстрее.",
             gb(m.file_bytes),
             m.layers
-        ));
+        )));
     } else {
         // 4) видеокарты нет
         let c = ctx.min(8192);
@@ -571,21 +571,21 @@ fn tune_llama(m: &ModelFacts, hw: &Hardware) -> Tuning {
             ("threads_batch", Val::Int(hw.cpu_threads.into())),
         ]);
         cpu_part = m.file_bytes;
-        why.push(format!(
+        why.push(bflink_i18n::trs(format!(
             "Видеокарты нет — модель считает процессор, контекст {c} токенов, чтобы ответы не \
              замедлялись."
-        ));
+        )));
     }
     if cpu_part > hw.ram_budget() {
-        why.push(format!(
+        why.push(bflink_i18n::trs(format!(
             "Внимание: на процессор приходится {}, а свободной оперативной памяти меньше — часть \
              модели будет читаться с диска, это очень медленно.",
             gb(cpu_part)
-        ));
+        )));
     }
     sampling_values(m, &mut v, &mut why);
     let hint = m.bfmoe.is_ok().then(|| {
-        "Эту модель может запустить и свой движок bfmoe (вкладка «Запуск» → bfmoe).".to_string()
+        bflink_i18n::tr("Эту модель может запустить и свой движок bfmoe (вкладка «Запуск» → bfmoe).").to_string()
     });
     Tuning {
         engine: LLAMA,
@@ -606,8 +606,8 @@ fn tune_bfmoe(m: &ModelFacts, hw: &Hardware) -> Tuning {
         return Tuning {
             engine: BFMOE,
             values: v,
-            reasons: vec![format!("bfmoe эту модель не откроет: {e}.")],
-            hint: Some("Запускайте её через llama.cpp.".into()),
+            reasons: vec![bflink_i18n::trs(format!("bfmoe эту модель не откроет: {e}."))],
+            hint: Some(bflink_i18n::tr("Запускайте её через llama.cpp.").into()),
         };
     }
     let budget = hw.gpu_budget();
@@ -615,45 +615,45 @@ fn tune_bfmoe(m: &ModelFacts, hw: &Hardware) -> Tuning {
         let ctx = wanted_ctx(m, limit);
         v.push(("bfmoe_device", Val::Text("auto".into())));
         v.push(("ctx", Val::Int(ctx.into())));
-        why.push(format!(
+        why.push(bflink_i18n::trs(format!(
             "Считает видеокарта; контекст {ctx} — на карте bfmoe держит не больше {limit} \
              токенов."
-        ));
+        )));
         let need = m.file_bytes + m.kv_bytes(ctx, 4.0) + GPU_OVERHEAD;
         if need > budget && m.is_moe() {
-            why.push(format!(
+            why.push(bflink_i18n::trs(format!(
                 "Модель ({}) больше свободной видеопамяти ({}): bfmoe сам оставит на карте \
                  столько слоёв экспертов, сколько поместится, остальные посчитает процессор.",
                 gb(m.file_bytes),
                 gb(budget)
-            ));
+            )));
         } else if need > budget {
             why.push(
-                "Модель не помещается в видеопамять — в режиме «авто» bfmoe перейдёт на \
-                 процессор."
+                bflink_i18n::tr("Модель не помещается в видеопамять — в режиме «авто» bfmoe перейдёт на \
+                 процессор.")
                     .into(),
             );
         } else {
-            why.push(format!(
+            why.push(bflink_i18n::trs(format!(
                 "Модель ({}) помещается в видеопамять целиком.",
                 gb(m.file_bytes)
-            ));
+            )));
         }
     } else {
         let ctx = wanted_ctx(m, 8192);
         v.push(("bfmoe_device", Val::Text("cpu".into())));
         v.push(("ctx", Val::Int(ctx.into())));
-        why.push(format!(
+        why.push(bflink_i18n::trs(format!(
             "Видеокарты нет — считает процессор, контекст {ctx} токенов."
-        ));
+        )));
     }
-    why.push(format!("Потоков {threads} — по числу физических ядер."));
+    why.push(bflink_i18n::trs(format!("Потоков {threads} — по числу физических ядер.")));
     Tuning {
         engine: BFMOE,
         values: v,
         reasons: why,
         hint: Some(
-            "bfmoe — свой движок в разработке; llama.cpp пока обычно быстрее и надёжнее.".into(),
+            bflink_i18n::tr("bfmoe — свой движок в разработке; llama.cpp пока обычно быстрее и надёжнее.").into(),
         ),
     }
 }

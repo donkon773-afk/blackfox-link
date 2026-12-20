@@ -23,10 +23,10 @@ pub enum Fix {
 impl Fix {
     pub fn label(self) -> &'static str {
         match self {
-            Fix::FlashAttnOff => "Выключить Flash Attention и запустить",
-            Fix::WithoutMachines => "Запустить только на этом ПК",
-            Fix::CacheVF16 => "Кэш V в f16 и запустить",
-            Fix::HalveContext => "Уменьшить контекст вдвое и запустить",
+            Fix::FlashAttnOff => bflink_i18n::tr("Выключить Flash Attention и запустить"),
+            Fix::WithoutMachines => bflink_i18n::tr("Запустить только на этом ПК"),
+            Fix::CacheVF16 => bflink_i18n::tr("Кэш V в f16 и запустить"),
+            Fix::HalveContext => bflink_i18n::tr("Уменьшить контекст вдвое и запустить"),
         }
     }
 
@@ -37,23 +37,23 @@ impl Fix {
                 launch.flash_attn = "off".into();
                 if launch.cache_v != "f16" {
                     launch.cache_v = "f16".into();
-                    "Flash Attention выключен, кэш V — f16 (сжатый без Flash Attention не работает)."
+                    bflink_i18n::tr("Flash Attention выключен, кэш V — f16 (сжатый без Flash Attention не работает).")
                         .into()
                 } else {
-                    "Flash Attention выключен.".into()
+                    bflink_i18n::tr("Flash Attention выключен.").into()
                 }
             }
             Fix::WithoutMachines => {
                 launch.use_rpc = false;
-                "Машины в раскладке выключены: модель запускается только на этом ПК.".into()
+                bflink_i18n::tr("Машины в раскладке выключены: модель запускается только на этом ПК.").into()
             }
             Fix::CacheVF16 => {
                 launch.cache_v = "f16".into();
-                "Кэш V — f16.".into()
+                bflink_i18n::tr("Кэш V — f16.").into()
             }
             Fix::HalveContext => {
                 launch.ctx = (launch.ctx / 2).max(2048);
-                format!("Контекст уменьшен до {}.", launch.ctx)
+                bflink_i18n::trs(format!("Контекст уменьшен до {}.", launch.ctx))
             }
         }
     }
@@ -71,15 +71,15 @@ pub struct Diagnosis {
 /// (`-lv 4`); при обычном о них ничего не известно, и шаг не угадывается.
 fn stage(log: &str) -> &'static str {
     if log.contains("server is listening") || log.contains("listening on http") {
-        "во время работы"
+        bflink_i18n::tr("во время работы")
     } else if log.contains("sched_reserve") || log.contains("graph_reserve") {
-        "при резервировании памяти под вычисления (последний шаг загрузки)"
+        bflink_i18n::tr("при резервировании памяти под вычисления (последний шаг загрузки)")
     } else if log.contains("llama_kv_cache") || log.contains("llama_context:") {
-        "при создании кэша контекста"
+        bflink_i18n::tr("при создании кэша контекста")
     } else if log.contains("load_tensors") {
-        "при загрузке весов модели"
+        bflink_i18n::tr("при загрузке весов модели")
     } else {
-        "во время загрузки модели"
+        bflink_i18n::tr("во время загрузки модели")
     }
 }
 
@@ -118,8 +118,8 @@ pub fn server_exit(log: &str, launch: &LaunchConfig, machines: &[Machine]) -> Op
 
     if low.contains("quantized v cache requires flash_attn") {
         return Some(Diagnosis {
-            reason: "Сжатый кэш V работает только с Flash Attention, а он выключен \
-                     (или в режиме auto сборка решила его не включать)."
+            reason: bflink_i18n::tr("Сжатый кэш V работает только с Flash Attention, а он выключен \
+                     (или в режиме auto сборка решила его не включать).")
                 .into(),
             fixes: vec![Fix::CacheVF16],
         });
@@ -127,34 +127,34 @@ pub fn server_exit(log: &str, launch: &LaunchConfig, machines: &[Machine]) -> Op
 
     if used_rpc && (low.contains("failed to connect") || low.contains("connection refused")) {
         return Some(Diagnosis {
-            reason: format!(
+            reason: bflink_i18n::trs(format!(
                 "Нет связи с RPC-сервером машины {}. Проверьте на вкладке «Машины», \
                  что он запущен и порт открыт.",
-                names(&rpc, "из раскладки")
-            ),
+                names(&rpc, bflink_i18n::tr("из раскладки"))
+            )),
             fixes: vec![Fix::WithoutMachines],
         });
     }
 
     if used_rpc && (low.contains("remote rpc server crashed") || low.contains("recv failed")) {
-        let who = names(&rpc, "из раскладки");
+        let who = names(&rpc, bflink_i18n::tr("из раскладки"));
         let when = stage(log);
         let mut fixes = Vec::new();
         let reason = if launch.flash_attn != "off" {
             fixes.push(Fix::FlashAttnOff);
-            format!(
+            bflink_i18n::trs(format!(
                 "Упал RPC-сервер на машине {who} {when}. Чаще всего так падает Flash Attention \
                  на её видеокарте: у части карт и моделей его ядра не работают, а RPC-сервер \
                  завершается молча. Выключите Flash Attention (кэш V тогда f16) или запустите \
                  модель без машин — если она помещается на этом ПК, так обычно и быстрее: \
                  через сеть каждый токен ждёт обмена между машинами."
-            )
+            ))
         } else {
-            format!(
+            bflink_i18n::trs(format!(
                 "Упал RPC-сервер на машине {who} {when}. Flash Attention уже выключен — \
                  вероятнее всего, на машине не хватило видеопамяти. Уменьшите её долю слоёв \
                  или контекст, либо запустите модель без машин."
-            )
+            ))
         };
         fixes.push(Fix::WithoutMachines);
         if launch.flash_attn == "off" && launch.ctx > 4096 {
@@ -173,19 +173,19 @@ pub fn server_exit(log: &str, launch: &LaunchConfig, machines: &[Machine]) -> Op
             fixes.push(Fix::HalveContext);
         }
         return Some(Diagnosis {
-            reason: format!(
+            reason: bflink_i18n::trs(format!(
                 "Не хватило памяти {}. Уменьшите контекст, число слоёв на видеокарте \
                  или перенесите экспертов MoE на процессор.",
                 stage(log)
-            ),
+            )),
             fixes,
         });
     }
 
     if low.contains("unknown model architecture") {
         return Some(Diagnosis {
-            reason: "Эта сборка llama.cpp не знает архитектуру модели. Нужна более новая сборка \
-                     (вкладка «Движки») или другой движок."
+            reason: bflink_i18n::tr("Эта сборка llama.cpp не знает архитектуру модели. Нужна более новая сборка \
+                     (вкладка «Движки») или другой движок.")
                 .into(),
             fixes: Vec::new(),
         });
@@ -193,11 +193,11 @@ pub fn server_exit(log: &str, launch: &LaunchConfig, machines: &[Machine]) -> Op
 
     if low.contains("invalid argument") || low.contains("unknown argument") {
         return Some(Diagnosis {
-            reason: format!(
+            reason: bflink_i18n::trs(format!(
                 "Сборка llama.cpp не приняла ключ запуска: {}. Уберите его из «Доп. ключей» \
                  или обновите сборку.",
-                last_error(log).unwrap_or("см. лог")
-            ),
+                last_error(log).unwrap_or(bflink_i18n::tr("см. лог"))
+            )),
             fixes: Vec::new(),
         });
     }

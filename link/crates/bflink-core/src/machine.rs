@@ -67,16 +67,16 @@ impl Machine {
     pub fn validate(&self) -> Vec<String> {
         let mut errs = Vec::new();
         if self.name.trim().is_empty() {
-            errs.push("Не задано имя машины.".into());
+            errs.push(bflink_i18n::tr("Не задано имя машины.").into());
         }
         if self.host.trim().is_empty() {
-            errs.push("Не задан адрес машины.".into());
+            errs.push(bflink_i18n::tr("Не задан адрес машины.").into());
         }
         if self.agent_port == 0 || self.rpc_port == 0 {
-            errs.push("Порты должны быть от 1 до 65535.".into());
+            errs.push(bflink_i18n::tr("Порты должны быть от 1 до 65535.").into());
         }
         if self.agent_port == self.rpc_port {
-            errs.push("Порт агента и порт RPC не должны совпадать.".into());
+            errs.push(bflink_i18n::tr("Порт агента и порт RPC не должны совпадать.").into());
         }
         errs
     }

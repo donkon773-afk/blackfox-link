@@ -58,7 +58,7 @@ pub fn png(bgra: &[u8], width: usize, height: usize) -> Vec<u8> {
 
 #[cfg(not(windows))]
 pub fn run(_action: &str, _args: &Value) -> Value {
-    err("Dev Mode пока поддерживается только на Windows")
+    err(bflink_i18n::tr("Dev Mode пока поддерживается только на Windows"))
 }
 
 #[cfg(windows)]
@@ -94,11 +94,11 @@ mod win {
         }
         let mut sid = 0u32;
         if unsafe { ProcessIdToSessionId(std::process::id(), &mut sid) } == 0 || sid == 0 {
-            return err("Dev Mode требует интерактивную пользовательскую сессию Windows; служба Session 0 не поддерживается");
+            return err(bflink_i18n::tr("Dev Mode требует интерактивную пользовательскую сессию Windows; служба Session 0 не поддерживается"));
         }
         let desk = unsafe { OpenInputDesktop(0, 0, 0x0001) };
         if desk.is_null() {
-            return err("не удалось открыть активный рабочий стол Windows");
+            return err(bflink_i18n::tr("не удалось открыть активный рабочий стол Windows"));
         }
         let mut name = [0u16; 128];
         let mut need = 0u32;
@@ -108,7 +108,7 @@ mod win {
         }
         let n = String::from_utf16_lossy(&name[..name.iter().position(|c| *c == 0).unwrap_or(0)]);
         if n.to_lowercase() != "default" {
-            return err(format!("активен защищённый или заблокированный рабочий стол Windows ({n}); Dev Mode остановлен"));
+            return err(bflink_i18n::trs(format!("активен защищённый или заблокированный рабочий стол Windows ({n}); Dev Mode остановлен")));
         }
         let backend = std::env::var("BLACKFOX_GUI_BACKEND").unwrap_or_else(|_| "native".into()).to_lowercase();
         let (w, h) = unsafe { (GetSystemMetrics(0), GetSystemMetrics(1)) };
@@ -120,7 +120,7 @@ mod win {
             return err("Desktop dimensions changed; request a fresh screenshot");
         }
         if backend == "human" && action != "gui_screenshot" {
-            return err("человеческий бэкенд Dev Mode (BLACKFOX_GUI_BACKEND=human) в bf-agent не перенесён");
+            return err(bflink_i18n::tr("человеческий бэкенд Dev Mode (BLACKFOX_GUI_BACKEND=human) в bf-agent не перенесён"));
         }
         if backend != "native" && backend != "human" {
             return err("Unknown BLACKFOX_GUI_BACKEND");
@@ -136,10 +136,10 @@ mod win {
                 let y = args.get("y").and_then(super::super::py_int).unwrap_or(-1);
                 let clicks = args.get("clicks").and_then(super::super::py_int).unwrap_or(1).clamp(1, 2);
                 if !(0..w as i64).contains(&x) || !(0..h as i64).contains(&y) {
-                    return err(format!("координаты вне экрана {w}x{h}"));
+                    return err(bflink_i18n::trs(format!("координаты вне экрана {w}x{h}")));
                 }
                 if unsafe { SetCursorPos(x as i32, y as i32) } == 0 {
-                    return err("не удалось переместить указатель");
+                    return err(bflink_i18n::tr("не удалось переместить указатель"));
                 }
                 for _ in 0..clicks {
                     unsafe {
@@ -153,7 +153,7 @@ mod win {
             "gui_type" => {
                 let text = super::super::py_str(args.get("text").unwrap_or(&Value::Null));
                 if text.is_empty() || text.chars().count() > 2000 {
-                    return err("text обязателен и ограничен 2000 символами");
+                    return err(bflink_i18n::tr("text обязателен и ограничен 2000 символами"));
                 }
                 let mut ev = vec![];
                 for unit in text.encode_utf16() {
@@ -166,7 +166,7 @@ mod win {
                 }
                 let sent = unsafe { SendInput(ev.len() as u32, ev.as_ptr(), std::mem::size_of::<INPUT>() as i32) };
                 if sent as usize != ev.len() {
-                    return err(format!("Windows приняла только {sent} из {} событий ввода", ev.len()));
+                    return err(bflink_i18n::trs(format!("Windows приняла только {sent} из {} событий ввода", ev.len())));
                 }
                 json!({"ok": true, "output": {"action": "type", "characters": text.chars().count()}})
             }
@@ -177,7 +177,7 @@ mod win {
                     "BACKSPACE" => 0x08, "DELETE" => 0x2E, "SPACE" => 0x20, "F5" => 0x74, "CTRL+L" => 0x4C, "CTRL+A" => 0x41,
                     "CTRL+C" => 0x43, "CTRL+V" => 0x56, "CTRL+S" => 0x53, "CTRL+W" => 0x57, "CTRL+SHIFT+N" => 0x4E,
                     "CTRL+SHIFT+P" => 0x50, "ALT+F4" => 0x73,
-                    _ => return err("неподдерживаемая клавиша; разрешены ENTER, TAB, ESC, стрелки, BACKSPACE, DELETE, SPACE, F5, CTRL+L/A/C/V/S/W, CTRL+SHIFT+N/P и ALT+F4"),
+                    _ => return err(bflink_i18n::tr("неподдерживаемая клавиша; разрешены ENTER, TAB, ESC, стрелки, BACKSPACE, DELETE, SPACE, F5, CTRL+L/A/C/V/S/W, CTRL+SHIFT+N/P и ALT+F4")),
                 };
                 let mut mods: Vec<u8> = if key.starts_with("CTRL+") { vec![0x11] } else if key.starts_with("ALT+") { vec![0x12] } else { vec![] };
                 if key.contains("+SHIFT+") {
@@ -195,17 +195,17 @@ mod win {
                 }
                 json!({"ok": true, "output": {"action": "key", "key": key}})
             }
-            _ => err("неизвестное действие Dev Mode"),
+            _ => err(bflink_i18n::tr("неизвестное действие Dev Mode")),
         }
     }
 
     fn screenshot(sw: i32, sh: i32, args: &Value) -> Value {
         if sw < 1 || sh < 1 || sw as i64 * sh as i64 > 16_000_000 {
-            return err("не удалось определить безопасный размер рабочего стола");
+            return err(bflink_i18n::tr("не удалось определить безопасный размер рабочего стола"));
         }
         let (w, h) = match capture_size(sw, sh, args) {
             Ok(x) => x,
-            Err(e) => return err(format!("ошибка Dev Mode: {e}")),
+            Err(e) => return err(bflink_i18n::trs(format!("ошибка Dev Mode: {e}"))),
         };
         unsafe {
             let hdc = GetDC(std::ptr::null_mut());
@@ -219,7 +219,7 @@ mod win {
             } else {
                 BitBlt(mem, 0, 0, w, h, hdc, 0, 0, SRCCOPY | CAPTUREBLT) != 0 || BitBlt(mem, 0, 0, w, h, hdc, 0, 0, SRCCOPY) != 0
             };
-            let mut result = err("не удалось снять рабочий стол");
+            let mut result = err(bflink_i18n::tr("не удалось снять рабочий стол"));
             if ok {
                 let mut info: BITMAPINFO = std::mem::zeroed();
                 info.bmiHeader = BITMAPINFOHEADER {
@@ -238,7 +238,7 @@ mod win {
                 let mut px = vec![0u8; (w * h * 4) as usize];
                 SelectObject(mem, old);
                 if GetDIBits(hdc, bmp, 0, h as u32, px.as_mut_ptr().cast(), &mut info, DIB_RGB_COLORS) == 0 {
-                    result = err("не удалось прочитать пиксели рабочего стола");
+                    result = err(bflink_i18n::tr("не удалось прочитать пиксели рабочего стола"));
                 } else {
                     let data = png(&px, w as usize, h as usize);
                     result = json!({"ok": true, "output": {"data_url": format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(data)),

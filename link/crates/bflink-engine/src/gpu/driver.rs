@@ -115,20 +115,20 @@ unsafe impl Sync for Device {}
 impl Device {
     pub fn open() -> Result<Self, EngineError> {
         let api = api().ok_or_else(|| {
-            EngineError::Unsupported("нет nvcuda.dll: нужна видеокарта NVIDIA с драйвером".into())
+            EngineError::Unsupported(bflink_i18n::tr("нет nvcuda.dll: нужна видеокарта NVIDIA с драйвером").into())
         })?;
         let (mut index, mut context) = (0, std::ptr::null_mut());
         let mut name = [0 as c_char; 128];
         // SAFETY: все указатели ведут на локальные переменные нужного размера.
         unsafe {
-            check(api, (api.init)(0), "запуск")?;
-            check(api, (api.device_get)(&mut index, 0), "выбор карты")?;
+            check(api, (api.init)(0), bflink_i18n::tr("запуск"))?;
+            check(api, (api.device_get)(&mut index, 0), bflink_i18n::tr("выбор карты"))?;
             check(
                 api,
                 (api.device_name)(name.as_mut_ptr(), name.len() as i32, index),
-                "имя карты",
+                bflink_i18n::tr("имя карты"),
             )?;
-            check(api, (api.ctx_retain)(&mut context, index), "контекст")?;
+            check(api, (api.ctx_retain)(&mut context, index), bflink_i18n::tr("контекст"))?;
         }
         // SAFETY: драйвер завершает строку нулём в пределах буфера.
         let name = unsafe { CStr::from_ptr(name.as_ptr()) };
@@ -147,7 +147,7 @@ impl Device {
         check(
             self.api,
             unsafe { (self.api.ctx_set)(self.context) },
-            "контекст",
+            bflink_i18n::tr("контекст"),
         )
     }
 
@@ -158,14 +158,14 @@ impl Device {
         check(
             self.api,
             unsafe { (self.api.mem_info)(&mut free, &mut total) },
-            "память",
+            bflink_i18n::tr("память"),
         )?;
         Ok(free)
     }
 
     pub fn synchronize(&self) -> Result<(), EngineError> {
         // SAFETY: без аргументов.
-        check(self.api, unsafe { (self.api.ctx_sync)() }, "ожидание")
+        check(self.api, unsafe { (self.api.ctx_sync)() }, bflink_i18n::tr("ожидание"))
     }
 
     /// Компилирует PTX; текст ошибки компилятора попадает в сообщение.
@@ -186,7 +186,7 @@ impl Device {
                 values.as_mut_ptr(),
             )
         };
-        if let Err(e) = check(self.api, code, "компиляция ядер") {
+        if let Err(e) = check(self.api, code, bflink_i18n::tr("компиляция ядер")) {
             let end = log.iter().position(|&b| b == 0).unwrap_or(log.len());
             return Err(EngineError::Unsupported(format!(
                 "{e}\n{}",
@@ -205,7 +205,7 @@ impl Device {
         check(
             self.api,
             unsafe { (self.api.alloc)(&mut ptr, bytes.max(4)) },
-            "выделение видеопамяти",
+            bflink_i18n::tr("выделение видеопамяти"),
         )?;
         Ok(Buffer {
             api: self.api,
@@ -223,7 +223,7 @@ impl Device {
         check(
             self.api,
             unsafe { (self.api.upload)(to, from.as_ptr().cast(), std::mem::size_of_val(from)) },
-            "загрузка в видеопамять",
+            bflink_i18n::tr("загрузка в видеопамять"),
         )
     }
 
@@ -233,7 +233,7 @@ impl Device {
         check(
             self.api,
             unsafe { (self.api.download)(to.as_mut_ptr().cast(), from, std::mem::size_of_val(to)) },
-            "чтение из видеопамяти",
+            bflink_i18n::tr("чтение из видеопамяти"),
         )
     }
 
@@ -242,7 +242,7 @@ impl Device {
         check(
             self.api,
             unsafe { (self.api.memset)(at, 0, words) },
-            "обнуление",
+            bflink_i18n::tr("обнуление"),
         )
     }
 }
@@ -288,7 +288,7 @@ impl Module<'_> {
         check(
             self.device.api,
             unsafe { (self.device.api.module_function)(&mut function, self.handle, name.as_ptr()) },
-            "поиск ядра",
+            bflink_i18n::tr("поиск ядра"),
         )?;
         Ok(Kernel(function))
     }
@@ -339,6 +339,6 @@ impl Device {
                 std::ptr::null_mut(),
             )
         };
-        check(self.api, code, "запуск ядра")
+        check(self.api, code, bflink_i18n::tr("запуск ядра"))
     }
 }

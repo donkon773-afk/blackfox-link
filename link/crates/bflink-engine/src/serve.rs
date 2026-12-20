@@ -39,7 +39,7 @@ impl std::str::FromStr for Device {
             "auto" => Ok(Self::Auto),
             "cpu" => Ok(Self::Cpu),
             "cuda" | "gpu" => Ok(Self::Cuda),
-            _ => Err(format!("--device: auto, cpu или cuda, а не {name}")),
+            _ => Err(bflink_i18n::trs(format!("--device: auto, cpu или cuda, а не {name}"))),
         }
     }
 }
@@ -233,7 +233,7 @@ fn load(o: &Options) -> Result<Ready, EngineError> {
         .meta
         .get("tokenizer.chat_template")
         .and_then(Meta::as_str)
-        .ok_or_else(|| EngineError::Unsupported("в модели нет шаблона чата".into()))?
+        .ok_or_else(|| EngineError::Unsupported(bflink_i18n::tr("в модели нет шаблона чата").into()))?
         .to_string();
     // модель живёт столько же, сколько процесс сервера
     let model: &'static Model = Box::leak(Box::new(Model::load(&o.model, o.memory_limit)?));
@@ -281,26 +281,26 @@ pub const MEMORY_LIMIT: u64 = 16_000_000_000;
 /// Возьмётся ли сервер за модель: по заголовку, без чтения весов.
 pub fn check_model(path: &Path) -> Result<(), EngineError> {
     let info = bflink_gguf::read_file(path)?;
-    let text = |key: &str| info.meta.get(key).and_then(Meta::as_str).unwrap_or("нет");
+    let text = |key: &str| info.meta.get(key).and_then(Meta::as_str).unwrap_or(bflink_i18n::tr("нет"));
     let unsupported = |what: String| Err(EngineError::Unsupported(what));
     if !ARCHITECTURES.contains(&info.arch()) {
-        return unsupported(format!("архитектура «{}»", info.arch()));
+        return unsupported(bflink_i18n::trs(format!("архитектура «{}»", info.arch())));
     }
     let (model, pre) = (text("tokenizer.ggml.model"), text("tokenizer.ggml.pre"));
     if model != "gpt2" || crate::tokenizer::pattern(pre).is_none() {
-        return unsupported(format!(
+        return unsupported(bflink_i18n::trs(format!(
             "токенизатор {model}/{pre} (нужна модель семейства Qwen или gpt-oss)"
-        ));
+        )));
     }
     let mut size = 0;
     for t in &info.tensors {
         match byte_size(t.ggml_type, t.n_elements()) {
             Some(bytes) => size += bytes,
-            None => return unsupported(format!("формат весов тензора {}", t.name)),
+            None => return unsupported(bflink_i18n::trs(format!("формат весов тензора {}", t.name))),
         }
     }
     if size > MEMORY_LIMIT {
-        return unsupported(format!("модель больше {} ГБ", MEMORY_LIMIT / 1_000_000_000));
+        return unsupported(bflink_i18n::trs(format!("модель больше {} ГБ", MEMORY_LIMIT / 1_000_000_000)));
     }
     Ok(())
 }
@@ -366,7 +366,7 @@ fn read_request(socket: &TcpStream) -> io::Result<Request> {
         }
     }
     if length > MAX_BODY {
-        return Err(io::Error::other("слишком большой запрос"));
+        return Err(io::Error::other(bflink_i18n::tr("слишком большой запрос")));
     }
     let mut body = vec![0; length];
     reader.read_exact(&mut body)?;
@@ -410,7 +410,7 @@ fn handle(socket: TcpStream, ready: Option<&Ready>) -> io::Result<()> {
                 json!({ "status": "loading", "engine": "bfmoe", "api_version": API_VERSION });
             return reply(&socket, "503 Service Unavailable", &body);
         }
-        return error(&socket, "503 Service Unavailable", "модель загружается");
+        return error(&socket, "503 Service Unavailable", bflink_i18n::tr("модель загружается"));
     };
     match route {
         ("GET", "/health") => reply(
@@ -452,10 +452,10 @@ fn handle(socket: TcpStream, ready: Option<&Ready>) -> io::Result<()> {
         ("POST", "/v1/chat/completions") if !request.json => error(
             &socket,
             "415 Unsupported Media Type",
-            "нужен Content-Type: application/json",
+            bflink_i18n::tr("нужен Content-Type: application/json"),
         ),
         ("POST", "/v1/chat/completions") => chat(&socket, ready, &request.body),
-        _ => error(&socket, "404 Not Found", "такого адреса нет"),
+        _ => error(&socket, "404 Not Found", bflink_i18n::tr("такого адреса нет")),
     }
 }
 
@@ -478,11 +478,11 @@ fn content(v: &Value) -> String {
 }
 
 fn parse(body: &[u8]) -> Result<Ask, String> {
-    let v: Value = serde_json::from_slice(body).map_err(|e| format!("не JSON: {e}"))?;
+    let v: Value = serde_json::from_slice(body).map_err(|e| bflink_i18n::trs(format!("не JSON: {e}")))?;
     let messages: Vec<(String, String)> = v["messages"]
         .as_array()
         .filter(|a| !a.is_empty())
-        .ok_or("нужен непустой список messages")?
+        .ok_or(bflink_i18n::tr("нужен непустой список messages"))?
         .iter()
         .map(|m| {
             let role = m["role"].as_str().unwrap_or("user").to_string();
@@ -821,11 +821,11 @@ fn chat(socket: &TcpStream, ready: &Ready, body: &[u8]) -> io::Result<()> {
         return error(
             socket,
             "400 Bad Request",
-            format!(
+            bflink_i18n::trs(format!(
                 "диалог длиннее контекста: {} токенов из {}",
                 prompt.len(),
                 ready.ctx
-            ),
+            )),
         );
     }
     // кэш после паники может быть неполным — начинаем его заново

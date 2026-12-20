@@ -171,7 +171,7 @@ impl Default for State {
         let active_id = if let Some(first) = store.sessions.iter().find(|s| !s.archived) {
             first.id.clone()
         } else {
-            let mut s = Session::new("Новая сессия", None);
+            let mut s = Session::new(bflink_i18n::tr("Новая сессия"), None);
             s.output_style = settings.default_output_style;
             s.permission_mode = settings.default_permission_mode;
             s.keep_awake = settings.keep_awake_default;
@@ -348,7 +348,7 @@ impl State {
             if let Some(next) = self.store.sessions.iter().find(|s| !s.archived) {
                 self.active_id = next.id.clone();
             } else {
-                self.new_session("Новая сессия", None);
+                self.new_session(bflink_i18n::tr("Новая сессия"), None);
             }
         }
     }
@@ -470,7 +470,7 @@ pub fn attach_path(app: &mut App, path: &Path) {
                 s.pending_attachments.push(att.clone());
             }
             let _ = app.code.store.save_by_id(&active_id);
-            app.code.note = format!("Прикреплён: {} ({})", att.name, att.summary);
+            app.code.note = bflink_i18n::trs(format!("Прикреплён: {} ({})", att.name, att.summary));
         }
         Err(e) => app.code.note = e,
     }
@@ -488,7 +488,7 @@ pub fn paste_clipboard_image(app: &mut App) {
             attach_path(app, &tmp);
             let _ = fs::remove_file(&tmp);
         }
-        Ok(false) => app.code.note = "В буфере обмена нет изображения.".into(),
+        Ok(false) => app.code.note = bflink_i18n::tr("В буфере обмена нет изображения.").into(),
         Err(e) => app.code.note = e,
     }
 }
@@ -531,17 +531,17 @@ fn handle_command(app: &mut App, session_id: &str, raw: &str) -> bool {
             if let Some(s) = app.code.store.get_mut(session_id) {
                 s.push(
                     EntryKind::System,
-                    "Команды BFCode: /permissions, /config, /compact, /mcp, /ship, /steward, /explain-usage, /loop <сек> <задача>, /schedule, /workflow <задача>, ultracode. \
+                    bflink_i18n::tr("Команды BFCode: /permissions, /config, /compact, /mcp, /ship, /steward, /explain-usage, /loop <сек> <задача>, /schedule, /workflow <задача>, ultracode. \
                      Любой скилл — /имя (debug, refactor, write-tests, code-review, security-review, docx, xlsx, pdf, sql, regex, local-llm, sqf…), \
                      команды плагинов — /project-stats, /todo-report, /changelog, /what-changed, /pc-health, /llm-tune, /rpt. \
-                     Полный список — вкладка «Расширения».",
+                     Полный список — вкладка «Расширения»."),
                 );
             }
             let _ = app.code.store.save_by_id(session_id);
             true
         }
         "/permissions" => {
-            app.code.note = "Выберите режим разрешений в выпадающем списке над полем ввода.".into();
+            app.code.note = bflink_i18n::tr("Выберите режим разрешений в выпадающем списке над полем ввода.").into();
             true
         }
         "/config" => {
@@ -583,7 +583,7 @@ fn handle_command(app: &mut App, session_id: &str, raw: &str) -> bool {
             if let Some(s) = app.code.store.get_mut(session_id) {
                 s.push(
                     EntryKind::System,
-                    format!(
+                    bflink_i18n::trs(format!(
                         "Расход токенов: {} (вход {}, выход {}, ходов {}, сжатий {}). Диск: {}.",
                         total.total(),
                         total.prompt_tokens,
@@ -591,7 +591,7 @@ fn handle_command(app: &mut App, session_id: &str, raw: &str) -> bool {
                         total.turns,
                         total.compactions,
                         bflink_code::util::fmt_bytes(du.total())
-                    ),
+                    )),
                 );
             }
             let _ = app.code.store.save_by_id(session_id);
@@ -602,7 +602,7 @@ fn handle_command(app: &mut App, session_id: &str, raw: &str) -> bool {
             let secs = it.next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(60).max(10);
             let prompt = it.next().unwrap_or("").trim().to_string();
             if prompt.is_empty() {
-                app.code.note = "Использование: /loop <секунд> <задача>".into();
+                app.code.note = bflink_i18n::tr("Использование: /loop <секунд> <задача>").into();
             } else {
                 if let Some(s) = app.code.store.get_mut(session_id) {
                     s.loops.push(LoopJob {
@@ -613,7 +613,7 @@ fn handle_command(app: &mut App, session_id: &str, raw: &str) -> bool {
                         runs: 0,
                         last_run: now_unix(),
                     });
-                    s.push(EntryKind::System, format!("Запущен /loop каждые {secs} с: {prompt}"));
+                    s.push(EntryKind::System, bflink_i18n::trs(format!("Запущен /loop каждые {secs} с: {prompt}")));
                 }
                 let _ = app.code.store.save_by_id(session_id);
             }
@@ -621,7 +621,7 @@ fn handle_command(app: &mut App, session_id: &str, raw: &str) -> bool {
         }
         "/workflow" => {
             if rest.trim().is_empty() {
-                app.code.note = "Использование: /workflow <задача> (расходует много токенов)".into();
+                app.code.note = bflink_i18n::tr("Использование: /workflow <задача> (расходует много токенов)").into();
             } else {
                 launch_turn(app, session_id, format!("ultracode: {}", rest.trim()), false, None);
             }
@@ -636,7 +636,7 @@ fn handle_command(app: &mut App, session_id: &str, raw: &str) -> bool {
                     .into_iter()
                     .find(|(n, ..)| n.eq_ignore_ascii_case(name))
                 {
-                    let text = if rest.trim().is_empty() { prompt } else { format!("{prompt}\nУточнение: {}", rest.trim()) };
+                    let text = if rest.trim().is_empty() { prompt } else { bflink_i18n::trs(format!("{prompt}\nУточнение: {}", rest.trim())) };
                     launch_turn(app, session_id, text, false, (!skill.is_empty()).then_some(skill));
                     return true;
                 }
@@ -644,7 +644,7 @@ fn handle_command(app: &mut App, session_id: &str, raw: &str) -> bool {
             // Скилл `/имя ...`
             if let Some(skill_name) = cmd_low.strip_prefix('/') {
                 let prompt = if rest.trim().is_empty() {
-                    format!("Выполни задачу по скиллу /{skill_name}")
+                    bflink_i18n::trs(format!("Выполни задачу по скиллу /{skill_name}"))
                 } else {
                     rest.trim().to_string()
                 };
@@ -660,9 +660,9 @@ pub fn compact_session(app: &mut App, session_id: &str) {
     if let Some(s) = app.code.store.get_mut(session_id) {
         let folded = s.compact_local(4);
         if folded == 0 {
-            app.code.note = "Сжимать пока нечего (мало сообщений).".into();
+            app.code.note = bflink_i18n::tr("Сжимать пока нечего (мало сообщений).").into();
         } else {
-            app.code.note = format!("Контекст сжат: свёрнуто {folded} сообщений.");
+            app.code.note = bflink_i18n::trs(format!("Контекст сжат: свёрнуто {folded} сообщений."));
         }
     }
     let _ = app.code.store.save_by_id(session_id);
@@ -676,7 +676,7 @@ pub fn approve_plan(app: &mut App, session_id: &str) {
     launch_turn(
         app,
         session_id,
-        format!("План утверждён. Выполни все шаги плана:\n{plan}"),
+        bflink_i18n::trs(format!("План утверждён. Выполни все шаги плана:\n{plan}")),
         true,
         None,
     );
@@ -818,7 +818,7 @@ pub fn stop_session(app: &mut App, session_id: &str) {
         }
     }
     if let Some(s) = app.code.store.get_mut(session_id) {
-        s.push(EntryKind::System, "Останавливаю ход…");
+        s.push(EntryKind::System, bflink_i18n::tr("Останавливаю ход…"));
     }
 }
 
@@ -847,7 +847,7 @@ pub fn start_remote_control(app: &mut App) {
         app.code.secrets.remote_control_token.clone(),
     ) {
         Ok(srv) => {
-            app.code.note = format!("Remote Control запущен на порту {}", srv.port);
+            app.code.note = bflink_i18n::trs(format!("Remote Control запущен на порту {}", srv.port));
             app.code.remote_server = Some(srv);
         }
         Err(e) => app.code.note = e,
@@ -870,7 +870,7 @@ pub fn install_artifact(app: &mut App, session_id: &str, art_id: &str) {
                     }
                 }
                 let _ = app.code.store.save_by_id(session_id);
-                app.code.note = format!("Установлено приложение: {shortcut}");
+                app.code.note = bflink_i18n::trs(format!("Установлено приложение: {shortcut}"));
             }
             Err(e) => app.code.note = e,
         }
@@ -938,7 +938,7 @@ pub fn on_event(app: &mut App, session_id: String, ev: AgentEvent) {
             let new_id = app.code.new_session(format!("Hand-off: {title}"), dir);
             if let Some(ns) = app.code.store.get_mut(&new_id) {
                 ns.parent_session_id = Some(session_id.clone());
-                ns.push(EntryKind::System, format!("Перенесено из другой сессии: {paused_prompt}"));
+                ns.push(EntryKind::System, bflink_i18n::trs(format!("Перенесено из другой сессии: {paused_prompt}")));
             }
             let _ = app.code.store.save_by_id(&new_id);
         }
@@ -962,7 +962,7 @@ pub fn on_event(app: &mut App, session_id: String, ev: AgentEvent) {
             }
         }
         AgentEvent::MemoryUpdated { key, value } => {
-            app.code.note = format!("Память обновлена: {key} = {value}");
+            app.code.note = bflink_i18n::trs(format!("Память обновлена: {key} = {value}"));
         }
         AgentEvent::SettingsUpdated(new_s) => {
             app.code.settings = new_s;
@@ -982,7 +982,7 @@ pub fn on_event(app: &mut App, session_id: String, ev: AgentEvent) {
         }
         AgentEvent::Compacted(n) => {
             if let Some(s) = app.code.store.get_mut(&session_id) {
-                s.push(EntryKind::CompactMarker, format!("Сжато {n} сообщений."));
+                s.push(EntryKind::CompactMarker, bflink_i18n::trs(format!("Сжато {n} сообщений.")));
             }
         }
     }
@@ -1022,7 +1022,7 @@ pub fn on_turn_done(app: &mut App, session_id: String, done: Result<AgentOutcome
             }
             Err(e) => {
                 err_log = Some(format!("BFCode: {e}"));
-                s.push(EntryKind::Error, format!("Ошибка BFCode: {e}"));
+                s.push(EntryKind::Error, bflink_i18n::trs(format!("Ошибка BFCode: {e}")));
             }
         }
     }
@@ -1090,7 +1090,7 @@ pub fn on_browser(app: &mut App, ctx: &egui::Context, res: Result<BrowserSnapsho
 pub fn on_mcp_tools(app: &mut App, server: String, res: Result<Vec<McpToolInfo>, String>) {
     match res {
         Ok(tools) => {
-            app.code.note = format!("MCP {server}: найдено {} инструментов", tools.len());
+            app.code.note = bflink_i18n::trs(format!("MCP {server}: найдено {} инструментов", tools.len()));
             app.code.mcp_tools.insert(server, tools);
         }
         Err(e) => app.code.note = e,
@@ -1109,19 +1109,19 @@ pub fn on_pr_status(app: &mut App, session_id: String, res: Result<PrInfo, Strin
         let mut wake_prompt = None;
         if let Some(s) = app.code.store.get_mut(&session_id) {
             if !pr.checks_failed.is_empty() {
-                let msg = format!(
+                let msg = bflink_i18n::trs(format!(
                     "В PR #{} упал CI ({}). Проанализируй и исправь.",
                     pr.number,
                     pr.checks_failed.join(", ")
-                );
+                ));
                 s.push(EntryKind::System, format!("PR Watcher: {msg}"));
                 s.unread = true;
                 wake_prompt = Some(msg);
             } else if pr.mergeable == "CONFLICTING" {
-                let msg = format!(
+                let msg = bflink_i18n::trs(format!(
                     "В PR #{} обнаружен конфликт слияния. Помоги разрешить конфликт.",
                     pr.number
-                );
+                ));
                 s.push(EntryKind::System, format!("PR Watcher: {msg}"));
                 s.unread = true;
                 wake_prompt = Some(msg);
@@ -1307,30 +1307,30 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         crate::widgets::live_pill(
             ui,
             if busy { theme::SIGNAL } else { theme::OK },
-            if busy { "работает" } else { "готов" },
+            if busy { bflink_i18n::tr("работает") } else { bflink_i18n::tr("готов") },
             busy,
         );
-        ui.toggle_value(&mut app.code.show_sidebar, "Сессии");
-        ui.toggle_value(&mut app.code.show_inspector, "Панели");
-        if ui.small_button("+ Без папки").clicked() {
-            app.code.new_session("Новая сессия", None);
+        ui.toggle_value(&mut app.code.show_sidebar, bflink_i18n::tr("Сессии"));
+        ui.toggle_value(&mut app.code.show_inspector, bflink_i18n::tr("Панели"));
+        if ui.small_button(bflink_i18n::tr("+ Без папки")).clicked() {
+            app.code.new_session(bflink_i18n::tr("Новая сессия"), None);
         }
-        if ui.small_button("+ Проект…").clicked() {
+        if ui.small_button(bflink_i18n::tr("+ Проект…")).clicked() {
             if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                 let name = dir
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "Проект".into());
+                    .unwrap_or_else(|| bflink_i18n::tr("Проект").into());
                 app.code.new_session(name, Some(dir));
             }
         }
         if app.code.split_id.is_some() {
-            if ui.small_button("Закрыть Split").clicked() {
+            if ui.small_button(bflink_i18n::tr("Закрыть Split")).clicked() {
                 app.code.split_id = None;
             }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button("Настройки").clicked() {
+            if ui.small_button(bflink_i18n::tr("Настройки")).clicked() {
                 app.code.dock_tab = DockTab::More;
                 app.code.show_inspector = true;
             }
@@ -1406,10 +1406,10 @@ pub fn approval(app: &mut App, ctx: &egui::Context) {
             if primary(ui, true, ask.title.trim_end_matches('?')).clicked() {
                 decision = Some(true);
             }
-            if ui.button("Отклонить").clicked() {
+            if ui.button(bflink_i18n::tr("Отклонить")).clicked() {
                 decision = Some(false);
             }
-            muted(ui, "Esc — отклонить");
+            muted(ui, bflink_i18n::tr("Esc — отклонить"));
         });
     });
     if modal.should_close() || ctx.input(|i| i.key_pressed(Key::Escape)) {
@@ -1438,21 +1438,21 @@ fn draw_modals(app: &mut App, ctx: &egui::Context) {
     // 1. Подтверждение опасного режима Bypass.
     if let Some(sid) = app.code.bypass_confirm_for.clone() {
         let mut close = false;
-        egui::Window::new("Включить режим Bypass?")
+        egui::Window::new(bflink_i18n::tr("Включить режим Bypass?"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
-                ui.label(RichText::new("Внимание: в режиме Bypass агент выполняет правки, команды, удаление и действия без вопросов.").color(theme::ERR));
+                ui.label(RichText::new(bflink_i18n::tr("Внимание: в режиме Bypass агент выполняет правки, команды, удаление и действия без вопросов.")).color(theme::ERR));
                 ui.horizontal(|ui| {
-                    if ui.button(RichText::new("Включить Bypass").color(theme::ERR)).clicked() {
+                    if ui.button(RichText::new(bflink_i18n::tr("Включить Bypass")).color(theme::ERR)).clicked() {
                         if let Some(s) = app.code.store.get_mut(&sid) {
                             s.permission_mode = PermissionMode::Bypass;
                         }
                         let _ = app.code.store.save_by_id(&sid);
                         close = true;
                     }
-                    if ui.button("Отмена").clicked() {
+                    if ui.button(bflink_i18n::tr("Отмена")).clicked() {
                         close = true;
                     }
                 });
@@ -1465,29 +1465,29 @@ fn draw_modals(app: &mut App, ctx: &egui::Context) {
     // 2. Переименование сессии и группы.
     if let Some((id, mut title, mut group)) = app.code.rename_modal.take() {
         let mut keep = true;
-        egui::Window::new("Переименовать сессию")
+        egui::Window::new(bflink_i18n::tr("Переименовать сессию"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Имя:");
+                    ui.label(bflink_i18n::tr("Имя:"));
                     ui.text_edit_singleline(&mut title);
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Группа:");
+                    ui.label(bflink_i18n::tr("Группа:"));
                     ui.text_edit_singleline(&mut group);
                 });
                 ui.horizontal(|ui| {
-                    if primary(ui, !title.trim().is_empty(), "Сохранить").clicked() {
+                    if primary(ui, !title.trim().is_empty(), bflink_i18n::tr("Сохранить")).clicked() {
                         if let Some(s) = app.code.store.get_mut(&id) {
                             s.title = title.trim().to_string();
-                            s.group = if group.trim().is_empty() { "Общие".into() } else { group.trim().to_string() };
+                            s.group = if group.trim().is_empty() { bflink_i18n::tr("Общие").into() } else { group.trim().to_string() };
                         }
                         let _ = app.code.store.save_by_id(&id);
                         keep = false;
                     }
-                    if ui.button("Отмена").clicked() {
+                    if ui.button(bflink_i18n::tr("Отмена")).clicked() {
                         keep = false;
                     }
                 });
@@ -1500,12 +1500,12 @@ fn draw_modals(app: &mut App, ctx: &egui::Context) {
     // 3. Сохранить временную (scratch) сессию в постоянную папку.
     if let Some(sid) = app.code.save_scratch_modal.take() {
         if let Some(dest) = rfd::FileDialog::new()
-            .set_title("Выберите постоянную папку для сохранения файлов сессии")
+            .set_title(bflink_i18n::tr("Выберите постоянную папку для сохранения файлов сессии"))
             .pick_folder()
         {
             if let Some(s) = app.code.store.get_mut(&sid) {
                 match s.save_scratch_to(&dest) {
-                    Ok(n) => app.code.note = format!("Сохранено {n} файлов в {}", dest.display()),
+                    Ok(n) => app.code.note = bflink_i18n::trs(format!("Сохранено {n} файлов в {}", dest.display())),
                     Err(e) => app.code.note = e,
                 }
             }
@@ -1518,15 +1518,15 @@ fn draw_modals(app: &mut App, ctx: &egui::Context) {
     // 4. Создать Worktree.
     if let Some((sid, mut branch)) = app.code.worktree_modal.take() {
         let mut keep = true;
-        egui::Window::new("Новый git worktree")
+        egui::Window::new(bflink_i18n::tr("Новый git worktree"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
-                ui.label("Имя новой ветки для изолированного worktree:");
+                ui.label(bflink_i18n::tr("Имя новой ветки для изолированного worktree:"));
                 ui.text_edit_singleline(&mut branch);
                 ui.horizontal(|ui| {
-                    if primary(ui, !branch.trim().is_empty(), "Создать").clicked() {
+                    if primary(ui, !branch.trim().is_empty(), bflink_i18n::tr("Создать")).clicked() {
                         if let Some(dir) = app.code.store.get(&sid).map(Session::working_dir) {
                             match git_ops::worktree_create(&dir, &branch) {
                                 Ok(wt) => {
@@ -1538,7 +1538,7 @@ fn draw_modals(app: &mut App, ctx: &egui::Context) {
                                         s.branch = wt.branch;
                                     }
                                     let _ = app.code.store.save_by_id(&sid);
-                                    app.code.note = "Worktree создан и подключён.".into();
+                                    app.code.note = bflink_i18n::tr("Worktree создан и подключён.").into();
                                     app.code.refresh_git();
                                 }
                                 Err(e) => app.code.note = e,
@@ -1546,7 +1546,7 @@ fn draw_modals(app: &mut App, ctx: &egui::Context) {
                         }
                         keep = false;
                     }
-                    if ui.button("Отмена").clicked() {
+                    if ui.button(bflink_i18n::tr("Отмена")).clicked() {
                         keep = false;
                     }
                 });
@@ -1559,21 +1559,21 @@ fn draw_modals(app: &mut App, ctx: &egui::Context) {
     // 5. Добавить главу в оглавление.
     if let Some((sid, mut title)) = app.code.chapter_modal.take() {
         let mut keep = true;
-        egui::Window::new("Добавить главу в оглавление")
+        egui::Window::new(bflink_i18n::tr("Добавить главу в оглавление"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
                 ui.text_edit_singleline(&mut title);
                 ui.horizontal(|ui| {
-                    if primary(ui, !title.trim().is_empty(), "Добавить").clicked() {
+                    if primary(ui, !title.trim().is_empty(), bflink_i18n::tr("Добавить")).clicked() {
                         if let Some(s) = app.code.store.get_mut(&sid) {
                             s.push_chapter(title.trim());
                         }
                         let _ = app.code.store.save_by_id(&sid);
                         keep = false;
                     }
-                    if ui.button("Отмена").clicked() {
+                    if ui.button(bflink_i18n::tr("Отмена")).clicked() {
                         keep = false;
                     }
                 });
@@ -1586,14 +1586,14 @@ fn draw_modals(app: &mut App, ctx: &egui::Context) {
     // 6. Move to cloud / настройка облачного профиля OpenAI-API.
     if let Some(sid) = app.code.cloud_modal.clone() {
         let mut close = false;
-        egui::Window::new("Облако / Move to cloud (OpenAI-API)")
+        egui::Window::new(bflink_i18n::tr("Облако / Move to cloud (OpenAI-API)"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
-                muted(ui, "Ключ сохраняется отдельно в bfcode/secrets.json (не в terminal.json).");
+                muted(ui, bflink_i18n::tr("Ключ сохраняется отдельно в bfcode/secrets.json (не в terminal.json)."));
                 ui.horizontal(|ui| {
-                    ui.label("Профиль:");
+                    ui.label(bflink_i18n::tr("Профиль:"));
                     ui.text_edit_singleline(&mut app.code.new_cloud_name);
                 });
                 ui.horizontal(|ui| {
@@ -1601,7 +1601,7 @@ fn draw_modals(app: &mut App, ctx: &egui::Context) {
                     ui.text_edit_singleline(&mut app.code.new_cloud_url);
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Модель:");
+                    ui.label(bflink_i18n::tr("Модель:"));
                     ui.text_edit_singleline(&mut app.code.new_cloud_model);
                 });
                 ui.horizontal(|ui| {
@@ -1609,12 +1609,12 @@ fn draw_modals(app: &mut App, ctx: &egui::Context) {
                     ui.add(egui::TextEdit::singleline(&mut app.code.new_cloud_key).password(true));
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Ветка:");
+                    ui.label(bflink_i18n::tr("Ветка:"));
                     ui.text_edit_singleline(&mut app.code.new_cloud_branch);
                 });
                 ui.horizontal(|ui| {
                     let ok = !app.code.new_cloud_url.trim().is_empty();
-                    if primary(ui, ok, "Подключить и перенести").clicked() {
+                    if primary(ui, ok, bflink_i18n::tr("Подключить и перенести")).clicked() {
                         let name = if app.code.new_cloud_name.trim().is_empty() {
                             "Cloud API".into()
                         } else {
@@ -1639,13 +1639,13 @@ fn draw_modals(app: &mut App, ctx: &egui::Context) {
                                 label: name,
                                 branch,
                             };
-                            s.push(EntryKind::System, "Сессия перенесена в облачный/внешний профиль.");
+                            s.push(EntryKind::System, bflink_i18n::tr("Сессия перенесена в облачный/внешний профиль."));
                         }
                         let _ = app.code.store.save_by_id(&sid);
                         app.code.new_cloud_key.clear();
                         close = true;
                     }
-                    if ui.button("Отмена").clicked() {
+                    if ui.button(bflink_i18n::tr("Отмена")).clicked() {
                         close = true;
                     }
                 });

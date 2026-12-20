@@ -115,13 +115,13 @@ pub fn as_int(v: &Value) -> Result<i64, String> {
                     .filter(|f| f.is_finite())
                     .map(|f| f.trunc() as i64)
             })
-            .ok_or_else(|| format!("не целое число: {n}")),
+            .ok_or_else(|| bflink_i18n::trs(format!("не целое число: {n}"))),
         Value::Bool(b) => Ok(i64::from(*b)),
         Value::String(s) => s
             .trim()
             .parse::<i64>()
             .map_err(|_| format!("invalid literal for int() with base 10: '{s}'")),
-        other => Err(format!("не целое число: {other}")),
+        other => Err(bflink_i18n::trs(format!("не целое число: {other}"))),
     }
 }
 

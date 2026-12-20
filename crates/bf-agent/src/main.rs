@@ -129,11 +129,11 @@ impl Options {
         let mut modes = 0;
         let mut it = args.iter();
         while let Some(a) = it.next() {
-            let mut value = || it.next().with_context(|| format!("{a}: нужно значение"));
+            let mut value = || it.next().with_context(|| bflink_i18n::trs(format!("{a}: нужно значение")));
             match a.as_str() {
                 "--profile" => o.profile = value()?.clone(),
-                "--bind" => o.bind = Some(value()?.parse().context("--bind: нужен IPv4")?),
-                "--port" => o.port = Some(value()?.parse().context("--port: число 0–65535")?),
+                "--bind" => o.bind = Some(value()?.parse().context(bflink_i18n::tr("--bind: нужен IPv4"))?),
+                "--port" => o.port = Some(value()?.parse().context(bflink_i18n::tr("--port: число 0–65535"))?),
                 "--pair" => {
                     o.mode = Mode::Pair;
                     modes += 1;
@@ -162,14 +162,14 @@ impl Options {
                     o.hub.extra = true;
                     let h = &mut o.hub;
                     match k {
-                        "--hub-port" => h.port = Some(value()?.parse().context("--hub-port: число 1–65535")?),
-                        "--hub-bind" => h.bind = Some(value()?.parse().context("--hub-bind: нужен IP")?),
+                        "--hub-port" => h.port = Some(value()?.parse().context(bflink_i18n::tr("--hub-port: число 1–65535"))?),
+                        "--hub-bind" => h.bind = Some(value()?.parse().context(bflink_i18n::tr("--hub-bind: нужен IP"))?),
                         "--secret" => h.secret = Some(value()?.clone()),
                         "--token" => h.token = Some(value()?.clone()),
                         "--allow" => h.allow = Some(value()?.clone()),
                         "--shield" => h.shield = Some(PathBuf::from(value()?)),
                         "--shield-port" => {
-                            h.shield_port = Some(value()?.parse().context("--shield-port: число 1–65535")?)
+                            h.shield_port = Some(value()?.parse().context(bflink_i18n::tr("--shield-port: число 1–65535"))?)
                         }
                         "--mux" => h.mux = true,
                         "--creds-file" => h.creds_file = Some(PathBuf::from(value()?)),
@@ -223,6 +223,7 @@ fn pick(o: &Options, saved: &State) -> Option<Ipv4Addr> {
         .min_by_key(|&ip| rank(ip))
 }
 fn main() -> Result<()> {
+    bflink_i18n::init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(o) = Options::parse(&args)? else {
         println!("{HELP}");
@@ -263,7 +264,7 @@ fn hub_dir(o: &Options) -> Result<PathBuf> {
         Some(d) => Ok(d.clone()),
         None => Ok(std::env::current_exe()?
             .parent()
-            .context("папка bf-agent.exe")?
+            .context(bflink_i18n::tr("папка bf-agent.exe"))?
             .to_path_buf()),
     }
 }
@@ -278,7 +279,7 @@ fn hub_enroll(o: &Options) -> Result<()> {
     let params: serde_json::Value = if text.is_empty() {
         serde_json::json!({})
     } else {
-        serde_json::from_str(text).context("BlackFox: параметры зачисления не разобраны")?
+        serde_json::from_str(text).context(bflink_i18n::tr("BlackFox: параметры зачисления не разобраны"))?
     };
     ensure!(params.is_object(), "BlackFox: параметры зачисления не разобраны (ожидается объект JSON)");
     match bf_agent::hubnode::enroll::enroll_cli(&params, &dir) {
@@ -290,10 +291,10 @@ fn hub_enroll(o: &Options) -> Result<()> {
         }
         Err(e) => {
             let hint = match e.code.as_str() {
-                "mitm_suspected" => "Подключение небезопасно (mitm_suspected). Сообщите владельцу.",
-                "not_found" => "Код недействителен, попросите новый.",
-                "pair_self_blocked" => "На машине хаба агент не ставится.",
-                "locked" => "Слишком много попыток — подождите и повторите.",
+                "mitm_suspected" => bflink_i18n::tr("Подключение небезопасно (mitm_suspected). Сообщите владельцу."),
+                "not_found" => bflink_i18n::tr("Код недействителен, попросите новый."),
+                "pair_self_blocked" => bflink_i18n::tr("На машине хаба агент не ставится."),
+                "locked" => bflink_i18n::tr("Слишком много попыток — подождите и повторите."),
                 _ => "",
             };
             eprintln!(
@@ -377,17 +378,17 @@ fn start_hub(o: &Options, profile: &Path, sink: AuditSink) -> Result<Arc<bf_agen
 
 fn print_hub(n: &bf_agent::hubnode::HubNode) {
     let mode = if let Some(c) = n.creds() {
-        format!(
+        bflink_i18n::trs(format!(
             "подпись ключом узла v2 ({}){}",
             c.node_id,
-            if n.secret().is_empty() { "" } else { " и общим секретом" }
-        )
+            if n.secret().is_empty() { "" } else { bflink_i18n::tr(" и общим секретом") }
+        ))
     } else if !n.secret().is_empty() {
-        "подпись HMAC общим секретом".into()
+        bflink_i18n::tr("подпись HMAC общим секретом").into()
     } else if n.insecure_test() {
-        "ТЕСТОВЫЙ режим без секрета (только loopback)".into()
+        bflink_i18n::tr("ТЕСТОВЫЙ режим без секрета (только loopback)").into()
     } else {
-        "секрета нет — исполнение выключено, доступно только чтение".into()
+        bflink_i18n::tr("секрета нет — исполнение выключено, доступно только чтение").into()
     };
     println!(
         "Узел хаба v{} на {} · папка {} · {}",
@@ -476,7 +477,7 @@ fn run(o: &Options, dir: &Path) -> Result<()> {
             let mut last = String::new();
             loop {
                 if let Some(r) = bf_agent::machine::ops::keep_rpc(&node.machine) {
-                    let msg = r.unwrap_or_else(|e| format!("автозапуск rpc-server: {e:#}"));
+                    let msg = r.unwrap_or_else(|e| bflink_i18n::trs(format!("автозапуск rpc-server: {e:#}")));
                     if msg != last {
                         println!("{msg}");
                         last = msg;
@@ -523,7 +524,7 @@ fn port_busy(e: &anyhow::Error) -> bool {
 fn pair_mode(o: &Options, dir: &Path) -> Result<()> {
     let saved = State::load(dir)?;
     let port = o.port.unwrap_or(saved.port);
-    let ip = pick(o, &saved).context("Нет локальной сети: укажите --bind")?;
+    let ip = pick(o, &saved).context(bflink_i18n::tr("Нет локальной сети: укажите --bind"))?;
     let start = || Node::start_with(Addr::new(ip, port), dir, Confirm::Console);
     let mut restart = false;
     let node = match start() {
@@ -601,7 +602,7 @@ fn set_shell(dir: &Path, on: bool) -> Result<()> {
     let mut cfg = config::load(&path, &config::agent_defaults());
     cfg.insert("shell_enabled".into(), on.into());
     config::save(&path, &cfg)
-        .with_context(|| format!("Не удалось сохранить {}", path.display()))?;
+        .with_context(|| bflink_i18n::trs(format!("Не удалось сохранить {}", path.display())))?;
     println!(
         "Удалённая командная строка {}",
         if on { "ВКЛЮЧЕНА" } else { "выключена" }
