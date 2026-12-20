@@ -1,0 +1,8 @@
+dist/
+data/
+*.token
+agent.json
+terminal.json
+speed.json
+pc_peer.json
+target/

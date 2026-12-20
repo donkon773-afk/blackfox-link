@@ -1,0 +1,57 @@
+{
+  "id": "bf-system",
+  "name": "Состояние ПК",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "ОС, процессор, память, процессы, порты, видеокарты и диски этого компьютера.",
+  "tools": [
+    {
+      "name": "sys_overview",
+      "description": "ОС, процессор, ОЗУ, время работы, видеокарты, схема питания",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": {},
+      "read_only": true,
+      "timeout_secs": 30
+    },
+    {
+      "name": "top_processes",
+      "description": "Самые нагруженные процессы (замер ЦП за 1 с или по памяти)",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "count": "сколько процессов (15)", "sort": "cpu или mem" },
+      "read_only": true,
+      "timeout_secs": 30
+    },
+    {
+      "name": "listening_ports",
+      "description": "TCP-порты, открытые для входящих, и их программы",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": {},
+      "read_only": true,
+      "timeout_secs": 30
+    },
+    {
+      "name": "gpu_status",
+      "description": "Видеокарты NVIDIA: температура, загрузка, память, процессы",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": {},
+      "read_only": true,
+      "timeout_secs": 30
+    },
+    {
+      "name": "disk_space",
+      "description": "Свободное место на локальных дисках",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": {},
+      "read_only": true,
+      "timeout_secs": 30
+    }
+  ],
+  "commands": [
+    { "name": "pc-health", "description": "Быстрая проверка состояния ПК", "prompt": "Проверь состояние этого ПК: bf-system/sys_overview, bf-system/top_processes, bf-system/gpu_status и bf-system/disk_space. Кратко назови проблемы (нехватка памяти, места, перегрев) и что с ними сделать." }
+  ]
+}

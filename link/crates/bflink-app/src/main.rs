@@ -1,0 +1,49 @@
+//! BlackFox Link — терминал нескольких машин на egui.
+//!
+//! `bflink` — обычный запуск. `bflink --screenshot <папка>` сохраняет снимок каждой вкладки
+//! в PNG и выходит (для проверки вёрстки). С `--run <вопрос>` прогон ещё запускает выбранную
+//! модель, задаёт вопрос в чате и останавливает её.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod app;
+mod shots;
+mod theme;
+mod views;
+mod widgets;
+mod worker;
+
+fn main() -> eframe::Result {
+    let args: Vec<String> = std::env::args().collect();
+    let value = |name: &str| {
+        args.iter()
+            .position(|a| a == name)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
+    let shots = value("--screenshot").map(|dir| shots::Shots::new(dir.into(), value("--run")));
+    // для снимков длинных вкладок: BFLINK_SHOT_SIZE=1180x2400
+    let size = std::env::var("BFLINK_SHOT_SIZE")
+        .ok()
+        .filter(|_| shots.is_some())
+        .and_then(|s| {
+            let (w, h) = s.split_once('x')?;
+            Some([w.trim().parse().ok()?, h.trim().parse().ok()?])
+        })
+        .unwrap_or([1180.0, 800.0]);
+    let options = eframe::NativeOptions {
+        viewport: eframe::egui::ViewportBuilder::default()
+            .with_title("BlackFox Link")
+            .with_inner_size(size)
+            .with_min_inner_size([960.0, 640.0]),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "BlackFox Link",
+        options,
+        Box::new(move |cc| {
+            theme::apply(&cc.egui_ctx);
+            Ok(Box::new(app::App::new(cc.egui_ctx.clone(), shots)))
+        }),
+    )
+}

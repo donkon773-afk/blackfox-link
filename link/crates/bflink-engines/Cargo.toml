@@ -1,0 +1,16 @@
+[package]
+name = "bflink-engines"
+version = "0.2.0-dev"
+edition = "2021"
+publish = false
+
+[dependencies]
+bflink-core = { path = "../bflink-core" }
+bflink-engine = { path = "../bflink-engine" }
+bflink-gguf = { path = "../bflink-gguf" }
+bflink-sys = { path = "../bflink-sys" }
+serde_json.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,503 @@
+//! Модели на диске и скачивание с Hugging Face.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use bflink_core::paths;
+use bflink_engines::exl3::Exl3Model;
+use bflink_engines::llama::{estimate_fit, Memory, Verdict, UNSUPPORTED_ARCH};
+use bflink_engines::params::{self, Val};
+use bflink_engines::runtimes::EXL3;
+use bflink_hf::{secrets, split_parts, HfClient, HfFile, HfModel, Progress};
+use eframe::egui::{self, RichText, Ui};
+
+use crate::app::App;
+use crate::theme;
+use crate::widgets::{card, cell, gb, muted, primary, section, title};
+use crate::worker::{MachineState, ModelRow, Msg};
+
+#[derive(Default)]
+pub struct State {
+    pub rows: Vec<ModelRow>,
+    /// Папки моделей EXL3 (для ExLlamaV3).
+    pub exl3: Vec<Exl3Model>,
+    scanning: bool,
+    query: String,
+    hf_models: Vec<HfModel>,
+    hf_busy: bool,
+    hf_note: String,
+    repo: String,
+    files: Vec<HfFile>,
+    token_input: String,
+    target_dir: String,
+    pub progress: Option<(String, Progress)>,
+    cancel: Option<Arc<AtomicBool>>,
+    /// Скачанный файл: после пересканирования для него запускается автоподбор.
+    tune_after: Option<PathBuf>,
+}
+
+pub fn rescan(app: &mut App) {
+    let dirs = app.cfg.pc.model_dirs.clone();
+    app.models.scanning = true;
+    app.tx.spawn(move |tx| {
+        let mut rows: Vec<ModelRow> = bflink_gguf::scan_models(&dirs)
+            .into_iter()
+            .map(|m| ModelRow {
+                info: bflink_gguf::read_file(&m.path).ok(),
+                facts: bflink_engines::tune::facts_from_file(&m.path, m.size_bytes).ok(),
+                size_bytes: m.size_bytes,
+                path: m.path,
+            })
+            .collect();
+        rows.sort_by_key(|r| std::cmp::Reverse(r.size_bytes));
+        tx.send(Msg::Exl3(bflink_engines::exl3::scan(&dirs)));
+        tx.send(Msg::Models(rows));
+    });
+}
+
+pub fn on_models(app: &mut App, rows: Vec<ModelRow>) {
+    app.log(format!("Найдено моделей: {}", rows.len()));
+    app.models.rows = rows;
+    app.models.scanning = false;
+    if let Some(done) = app.models.tune_after.take() {
+        let base = split_base(&done);
+        let found = app
+            .models
+            .rows
+            .iter()
+            .find(|r| r.path.parent() == done.parent() && split_base(&r.path) == base)
+            .map(|r| r.path.clone());
+        match found {
+            Some(path) => crate::views::launch::tune_downloaded(app, &path),
+            None => app.log("Автоподбор: скачанная модель не найдена в папках моделей."),
+        }
+    }
+}
+
+/// Имя файла без номера части: `m-00002-of-00003.gguf` → `m`.
+fn split_base(path: &std::path::Path) -> String {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+    name.strip_suffix(".gguf")
+        .and_then(|stem| stem.rsplit_once("-of-"))
+        .filter(|(_, total)| digits(total))
+        .and_then(|(head, _)| head.rsplit_once('-'))
+        .filter(|(_, part)| digits(part))
+        .map_or_else(|| name.clone(), |(head, _)| head.to_string())
+}
+
+pub fn on_hf_models(app: &mut App, result: Result<Vec<HfModel>, String>) {
+    app.models.hf_busy = false;
+    match result {
+        Ok(m) => {
+            app.models.hf_note = if m.is_empty() {
+                "Ничего не найдено.".into()
+            } else {
+                String::new()
+            };
+            app.models.hf_models = m;
+        }
+        Err(e) => app.models.hf_note = e,
+    }
+}
+
+pub fn on_hf_files(app: &mut App, repo: String, result: Result<Vec<HfFile>, String>) {
+    app.models.hf_busy = false;
+    match result {
+        Ok(files) => {
+            app.models.repo = repo;
+            app.models.files = files;
+            app.models.hf_note.clear();
+        }
+        Err(e) => app.models.hf_note = e,
+    }
+}
+
+pub fn on_hf_done(app: &mut App, result: Result<PathBuf, String>) {
+    app.models.progress = None;
+    app.models.cancel = None;
+    match result {
+        Ok(p) => {
+            app.log(format!("Модель скачана: {}", p.display()));
+            app.models.tune_after = Some(p);
+            rescan(app);
+        }
+        Err(e) => {
+            app.log(format!("Загрузка: {e}"));
+            app.models.hf_note = e;
+        }
+    }
+}
+
+fn client() -> HfClient {
+    HfClient::new(secrets::load_token(&paths::secrets_path()))
+}
+
+/// Память этого ПК и машин, участвующих в схеме.
+pub fn memory(app: &App) -> (Memory, Vec<Memory>) {
+    let of = |s: &bflink_core::Snapshot| Memory {
+        vram_gb: s.gpus.first().and_then(|g| g.mem_total_mb).unwrap_or(0.0) / 1024.0,
+        ram_gb: s.ram.total_gb,
+    };
+    let others = app
+        .cfg
+        .machines
+        .iter()
+        .filter(|m| m.enabled)
+        .filter_map(|m| match app.machine_state(&m.id) {
+            Some(MachineState::Online(s, _)) => Some(of(&s.system)),
+            _ => None,
+        })
+        .collect();
+    (of(&app.poll.pc), others)
+}
+
+fn verdict(ui: &mut Ui, app: &App, bytes: u64) {
+    if app.poll.pc.ram.total_gb == 0.0 {
+        return;
+    }
+    let (pc, others) = memory(app);
+    let (text, color) = match estimate_fit(bytes as f64 / (1u64 << 30) as f64, pc, &others) {
+        Verdict::Fits => ("в видеопамять", theme::OK),
+        Verdict::Partly => ("частично на CPU", theme::SIGNAL),
+        Verdict::MostlyRam => ("в основном на CPU", theme::WARN),
+        Verdict::Disk => ("не помещается", theme::ERR),
+    };
+    ui.colored_label(color, text).on_hover_text(
+        "Грубая оценка по этому ПК и включённым машинам на связи, без кэша контекста.",
+    );
+}
+
+fn local(app: &mut App, ui: &mut Ui) {
+    ui.horizontal(|ui| {
+        section(ui, "На этом ПК");
+        if ui
+            .add_enabled(!app.models.scanning, egui::Button::new("Обновить"))
+            .clicked()
+        {
+            rescan(app);
+        }
+        if app.models.scanning {
+            ui.spinner();
+        }
+    });
+    muted(ui, app.cfg.pc.model_dirs.join("  ·  "));
+    let mut picked = None;
+    egui::Grid::new("local-models")
+        .num_columns(6)
+        .striped(true)
+        .show(ui, |ui| {
+            for h in [
+                "Файл",
+                "Размер",
+                "Архитектура",
+                "Слои · эксперты",
+                "Поместится",
+                "",
+            ] {
+                muted(ui, h);
+            }
+            ui.end_row();
+            for r in &app.models.rows {
+                let name = r
+                    .path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                cell(ui, 320.0, |ui| {
+                    ui.add(egui::Label::new(&name).truncate())
+                        .on_hover_text(r.path.display().to_string());
+                });
+                ui.label(RichText::new(gb(r.size_bytes)).monospace());
+                match &r.info {
+                    Some(i) => {
+                        if UNSUPPORTED_ARCH.contains(&i.arch()) {
+                            ui.colored_label(theme::ERR, i.arch())
+                                .on_hover_text("Эта сборка llama.cpp такую модель не загрузит.");
+                        } else {
+                            ui.label(format!("{} {}", i.arch(), i.quant()));
+                        }
+                        ui.label(if i.is_moe() {
+                            format!("{} · MoE {}/{}", i.layers(), i.experts_used(), i.experts())
+                        } else {
+                            format!("{}", i.layers())
+                        });
+                    }
+                    None => {
+                        ui.colored_label(theme::WARN, "не читается");
+                        ui.label("");
+                    }
+                }
+                verdict(ui, app, r.size_bytes);
+                if app.cfg.launch.model == r.path.to_string_lossy() {
+                    ui.colored_label(theme::ACCENT, "выбрана");
+                } else if ui.button("Выбрать").clicked() {
+                    picked = Some(r.path.to_string_lossy().into_owned());
+                }
+                ui.end_row();
+            }
+        });
+    if let Some(path) = picked {
+        app.cfg.launch.model = path;
+        app.save();
+    }
+}
+
+fn target_dir(app: &App) -> String {
+    app.cfg
+        .pc
+        .model_dirs
+        .iter()
+        .find(|d| std::path::Path::new(d).is_dir())
+        .or_else(|| app.cfg.pc.model_dirs.first())
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn download(app: &mut App, parts: Vec<HfFile>) {
+    let repo = app.models.repo.clone();
+    let dir = PathBuf::from(&app.models.target_dir);
+    let cancel = Arc::new(AtomicBool::new(false));
+    app.models.cancel = Some(cancel.clone());
+    let name = parts.first().map(|f| f.path.clone()).unwrap_or_default();
+    app.models.progress = Some((name, Progress { done: 0, total: 1 }));
+    app.log(format!("Загрузка из {repo} в {}", dir.display()));
+    app.tx.spawn(move |tx| {
+        let hf = client();
+        let mut last = Err("нет файлов".to_string());
+        for file in &parts {
+            let mut shown = Instant::now();
+            let result = hf.download(&repo, file, &dir, &cancel, |p| {
+                if shown.elapsed() >= Duration::from_millis(200) {
+                    shown = Instant::now();
+                    tx.send(Msg::HfProgress(file.path.clone(), p));
+                }
+            });
+            last = result.map_err(|e| e.to_string());
+            if last.is_err() {
+                break;
+            }
+        }
+        tx.send(Msg::HfDone(last));
+    });
+}
+
+fn hub(app: &mut App, ui: &mut Ui) {
+    section(ui, "Hugging Face");
+    if app.models.target_dir.is_empty() {
+        app.models.target_dir = target_dir(app);
+    }
+    ui.horizontal(|ui| {
+        let edit = ui.add(
+            egui::TextEdit::singleline(&mut app.models.query)
+                .hint_text("например, qwen3 8b")
+                .desired_width(300.0),
+        );
+        let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let ready = !app.models.hf_busy && !app.models.query.trim().is_empty();
+        if (primary(ui, ready, "Найти").clicked() || enter) && ready {
+            app.models.hf_busy = true;
+            app.models.files.clear();
+            app.models.repo.clear();
+            let query = app.models.query.trim().to_string();
+            app.tx.spawn(move |tx| {
+                tx.send(Msg::HfModels(
+                    client().search(&query, 20).map_err(|e| e.to_string()),
+                ))
+            });
+        }
+        if app.models.hf_busy {
+            ui.spinner();
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label("Скачивать в");
+        ui.add(egui::TextEdit::singleline(&mut app.models.target_dir).desired_width(300.0));
+        if let Some(free) = bflink_sys::disk_free_gb(std::path::Path::new(&app.models.target_dir)) {
+            muted(ui, format!("свободно {free:.0} ГБ"));
+        }
+    });
+    ui.collapsing(
+        "Токен Hugging Face (только для закрытых моделей)",
+        |ui| {
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut app.models.token_input)
+                        .password(true)
+                        .hint_text("hf_…"),
+                );
+                if ui.button("Сохранить").clicked() {
+                    let saved =
+                        secrets::save_token(&paths::secrets_path(), &app.models.token_input);
+                    app.models.token_input.clear();
+                    app.log(match saved {
+                        Ok(()) => "Токен Hugging Face записан в secrets.json.".into(),
+                        Err(e) => format!("Токен не сохранён: {e}"),
+                    });
+                }
+            });
+            muted(ui, "Пустое поле и «Сохранить» — удалить токен.");
+        },
+    );
+
+    if let Some((name, p)) = app.models.progress.clone() {
+        ui.label(format!("{name}: {} из {}", gb(p.done), gb(p.total)));
+        ui.add(
+            egui::ProgressBar::new((p.done as f64 / p.total.max(1) as f64) as f32)
+                .fill(theme::ACCENT),
+        );
+        if ui.button("Отменить").clicked() {
+            if let Some(c) = &app.models.cancel {
+                c.store(true, Ordering::Relaxed);
+            }
+        }
+    }
+    if !app.models.hf_note.is_empty() {
+        ui.colored_label(theme::WARN, &app.models.hf_note);
+    }
+
+    if app.models.repo.is_empty() {
+        let mut open = None;
+        for m in &app.models.hf_models {
+            ui.horizontal(|ui| {
+                if ui.button("Файлы").clicked() {
+                    open = Some(m.id.clone());
+                }
+                ui.label(&m.id);
+                muted(ui, format!("скачиваний {}  ♥ {}", m.downloads, m.likes));
+            });
+        }
+        if let Some(repo) = open {
+            app.models.hf_busy = true;
+            app.tx.spawn(move |tx| {
+                let files = client().files(&repo).map_err(|e| e.to_string());
+                tx.send(Msg::HfFiles(repo, files));
+            });
+        }
+        return;
+    }
+
+    ui.horizontal(|ui| {
+        if ui.button("← К списку").clicked() {
+            app.models.repo.clear();
+            app.models.files.clear();
+        }
+        ui.label(RichText::new(&app.models.repo).strong());
+    });
+    let mut wanted = None;
+    for f in &app.models.files {
+        let parts = split_parts(&app.models.files, &f.path);
+        // многочастную модель показываем одной строкой — по первой части
+        if parts.first().is_some_and(|p| p.path != f.path) {
+            continue;
+        }
+        let size: u64 = parts.iter().map(|p| p.size).sum();
+        ui.horizontal(|ui| {
+            let idle = app.models.progress.is_none();
+            if ui.add_enabled(idle, egui::Button::new("Скачать")).clicked() {
+                wanted = Some(parts.iter().map(|&p| p.clone()).collect::<Vec<_>>());
+            }
+            ui.label(RichText::new(gb(size)).monospace());
+            verdict(ui, app, size);
+            ui.label(&f.path);
+            if parts.len() > 1 {
+                muted(ui, format!("{} части", parts.len()));
+            }
+        });
+    }
+    if let Some(parts) = wanted {
+        download(app, parts);
+    }
+}
+
+/// Папки EXL3 для ExLlamaV3: выбор записывается в параметр «Папка модели EXL3».
+fn exl3(app: &mut App, ui: &mut Ui) {
+    section(ui, "Модели EXL3 (ExLlamaV3)");
+    if app.models.exl3.is_empty() {
+        muted(
+            ui,
+            "В папках моделей нет моделей EXL3. Это папка с config.json и файлами .safetensors, \
+             квантованная в EXL3; такие модели есть на Hugging Face (в названии обычно exl3).",
+        );
+        return;
+    }
+    let current = params::get(&app.cfg.launch, &app.cfg.pc, "exl3_dir").as_text();
+    let mut picked = None;
+    egui::Grid::new("exl3-models")
+        .num_columns(4)
+        .striped(true)
+        .show(ui, |ui| {
+            for h in ["Папка", "Размер", "Архитектура", ""] {
+                muted(ui, h);
+            }
+            ui.end_row();
+            for m in &app.models.exl3 {
+                cell(ui, 320.0, |ui| {
+                    ui.add(egui::Label::new(m.name()).truncate())
+                        .on_hover_text(m.dir.display().to_string());
+                });
+                ui.label(RichText::new(gb(m.size_bytes)).monospace());
+                let bits = m
+                    .bits
+                    .map(|b| format!(" {} бит", params::fmt_float(b)))
+                    .unwrap_or_default();
+                ui.label(format!("{}{bits}", m.arch));
+                let path = m.dir.to_string_lossy().into_owned();
+                if current.trim() == path {
+                    ui.colored_label(theme::ACCENT, "выбрана");
+                } else if ui.button("Выбрать").clicked() {
+                    picked = Some(path);
+                }
+                ui.end_row();
+            }
+        });
+    if let Some(path) = picked {
+        params::set(
+            &mut app.cfg.launch,
+            &mut app.cfg.pc,
+            "exl3_dir",
+            Val::Text(path),
+        );
+        app.save();
+    }
+}
+
+pub fn show(app: &mut App, ui: &mut Ui) {
+    title(
+        ui,
+        "Модели",
+        "Файлы GGUF и папки EXL3 на этом ПК, каталог Hugging Face.",
+    );
+    if app.cfg.launch.engine == EXL3 {
+        card(ui, |ui| exl3(app, ui));
+    }
+    card(ui, |ui| local(app, ui));
+    card(ui, |ui| hub(app, ui));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_base;
+    use std::path::Path;
+
+    #[test]
+    fn split_parts_share_a_base_name() {
+        assert_eq!(
+            split_base(Path::new(r"C:\m\Big-Q4-00002-of-00003.gguf")),
+            "big-q4"
+        );
+        assert_eq!(
+            split_base(Path::new(r"C:\m\Big-Q4-00001-of-00003.gguf")),
+            "big-q4"
+        );
+        assert_eq!(
+            split_base(Path::new(r"C:\m\Qwen3-0.6B-Q8_0.gguf")),
+            "qwen3-0.6b-q8_0.gguf"
+        );
+    }
+}

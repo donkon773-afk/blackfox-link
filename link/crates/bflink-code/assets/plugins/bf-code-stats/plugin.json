@@ -1,0 +1,30 @@
+{
+  "id": "bf-code-stats",
+  "name": "Статистика кода",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Строки кода по языкам и папкам, самые большие файлы проекта.",
+  "tools": [
+    {
+      "name": "loc",
+      "description": "Строки кода по расширениям и папкам верхнего уровня",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "path": "папка внутри проекта (по умолчанию корень)", "top": "сколько расширений показать (20)" },
+      "read_only": true,
+      "timeout_secs": 60
+    },
+    {
+      "name": "big_files",
+      "description": "Самые большие файлы проекта",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "path": "папка внутри проекта", "count": "сколько файлов (15)" },
+      "read_only": true,
+      "timeout_secs": 60
+    }
+  ],
+  "commands": [
+    { "name": "project-stats", "description": "Обзор размера проекта", "prompt": "Сделай обзор размера проекта: вызови bf-code-stats/loc и bf-code-stats/big_files, затем кратко опиши стек и где основная часть кода." }
+  ]
+}

@@ -1,0 +1,26 @@
+[package]
+name = "bflink-engine"
+version = "0.2.0-dev"
+edition = "2021"
+publish = false
+
+[dependencies]
+bflink-gguf = { path = "../bflink-gguf" }
+thiserror.workspace = true
+serde_json.workspace = true
+# предразбиение текста для токенизатора
+regex = "1"
+# шаблон чата из GGUF — это Jinja с питоновскими методами
+minijinja = { version = "2", features = ["json"] }
+minijinja-contrib = { version = "2", features = ["pycompat"] }
+# кластер: подпись входа воркера (HMAC-SHA256) и случайный вызов
+sha2 = "0.11"
+getrandom = "0.3"
+
+[[bin]]
+name = "bfmoe"
+path = "src/bin/bfmoe.rs"
+
+[dev-dependencies]
+tempfile.workspace = true
+ureq.workspace = true

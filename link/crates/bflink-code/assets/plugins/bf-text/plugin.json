@@ -1,0 +1,37 @@
+{
+  "id": "bf-text",
+  "name": "Текст и файлы",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Статистика текста, проверка кодировок и переводов строк, поиск одинаковых файлов.",
+  "tools": [
+    {
+      "name": "text_stats",
+      "description": "Строки, слова, символы и частые слова файла",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "path": "текстовый файл" },
+      "required": ["path"],
+      "read_only": true,
+      "timeout_secs": 30
+    },
+    {
+      "name": "encoding_check",
+      "description": "Файлы с BOM, не в UTF-8 или со смешанными переводами строк",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "path": "папка внутри проекта" },
+      "read_only": true,
+      "timeout_secs": 120
+    },
+    {
+      "name": "find_dupes",
+      "description": "Одинаковые по содержимому файлы (SHA256)",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "path": "папка внутри проекта", "min_bytes": "минимальный размер файла (1)" },
+      "read_only": true,
+      "timeout_secs": 120
+    }
+  ]
+}

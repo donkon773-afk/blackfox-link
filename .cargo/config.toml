@@ -1,0 +1,4 @@
+# Windows: the C runtime (vcruntime140.dll) is linked into every exe, so bf-agent.exe also starts on machines
+# without the Visual C++ Redistributable (otherwise: 0xC0000135, DLL not found).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

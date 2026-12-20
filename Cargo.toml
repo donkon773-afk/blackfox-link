@@ -1,0 +1,43 @@
+# BlackFox Link workspace: the Link app (link/crates/*), the machine node bf-agent and the shared crates it needs.
+# Each product keeps its own version in its crates, not in workspace.package.
+[workspace]
+resolver = "2"
+members = ["link/crates/*", "crates/bf-core", "crates/bf-agent", "hub/crates/bf-proto"]
+
+[workspace.dependencies]
+# общие
+serde = { version = "1", features = ["derive"] }
+# preserve_order — для хаба: ответы и файлы сохраняют порядок ключей как в Python-версии
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+tempfile = "3"
+base64 = "0.22"
+sha2 = { version = "0.10", features = ["oid"] }
+# link: сеть, TLS берётся у Windows (SChannel), C-компилятор не нужен
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+# hub
+getrandom = "0.4"
+hex = "0.4"
+hmac = "0.12"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+rsa = { version = "0.9", default-features = false, features = ["std", "u64_digit"] }
+subtle = "2"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-pemfile = "2"
+# контур Shield хаба: сертификаты ЦС кластера и ключи узлов — чистый Rust на ring
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem", "x509-parser"] }
+pkcs8 = { version = "0.10", features = ["encryption", "pem", "std"] }
+x509-parser = { version = "0.18", default-features = false }
+
+[profile.release]
+strip = true
+opt-level = 3
+
+# Зависимости всегда с -O3: PBKDF2 хаба (240 000 итераций) и сжатие OnePC без оптимизации
+# считаются секундами.
+[profile.dev.package."*"]
+opt-level = 3
+
+# Матричная арифметика bfmoe без оптимизации непригодна даже для тестов.
+[profile.dev.package.bflink-engine]
+opt-level = 3

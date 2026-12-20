@@ -1,0 +1,720 @@
+
+// dst[i] = src[i] * weight[i % cols] / rms(строка); строка = блок, 128 потоков
+.visible .entry rms_norm(.param .u64 psrc, .param .u64 pweight, .param .u64 pdst,
+    .param .u32 pcols, .param .f32 peps)
+{
+    .reg .pred %c;
+    .reg .b32 %cols, %i, %t, %a, %r;
+    .reg .f32 %sum, %v, %w, %eps, %ft;
+    .reg .b64 %src, %weight, %dst, %off, %p, %q;
+    .shared .align 4 .b8 partial[516];
+    ld.param.u64 %src, [psrc];
+    ld.param.u64 %weight, [pweight];
+    ld.param.u64 %dst, [pdst];
+    ld.param.u32 %cols, [pcols];
+    ld.param.f32 %eps, [peps];
+    mov.u32 %t, %tid.x;
+    mov.u32 %r, %ctaid.x;
+    mul.wide.u32 %off, %r, %cols;
+    shl.b64 %off, %off, 2;
+    add.u64 %src, %src, %off;
+    add.u64 %dst, %dst, %off;
+    mov.f32 %sum, 0f00000000;
+    mov.u32 %i, %t;
+SQUARES:
+    setp.ge.u32 %c, %i, %cols;
+    @%c bra SQUARED;
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %src, %off;
+    ld.global.f32 %v, [%p];
+    fma.rn.f32 %sum, %v, %v, %sum;
+    add.u32 %i, %i, 128;
+    bra SQUARES;
+SQUARED:
+    mov.u64 %q, partial;
+    mul.wide.u32 %off, %t, 4;
+    add.u64 %p, %q, %off;
+    st.shared.f32 [%p], %sum;
+    bar.sync 0;
+    setp.ne.u32 %c, %t, 0;
+    @%c bra SCALED;
+    mov.f32 %sum, 0f00000000;
+    mov.u32 %i, 0;
+REDUCE:
+    setp.ge.u32 %c, %i, 128;
+    @%c bra REDUCED;
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %q, %off;
+    ld.shared.f32 %v, [%p];
+    add.f32 %sum, %sum, %v;
+    add.u32 %i, %i, 1;
+    bra REDUCE;
+REDUCED:
+    cvt.rn.f32.u32 %ft, %cols;
+    div.rn.f32 %sum, %sum, %ft;
+    add.f32 %sum, %sum, %eps;
+    sqrt.rn.f32 %sum, %sum;
+    rcp.rn.f32 %sum, %sum;
+    st.shared.f32 [partial+512], %sum;
+SCALED:
+    bar.sync 0;
+    ld.shared.f32 %sum, [partial+512];
+    mov.u32 %i, %t;
+WRITE:
+    setp.ge.u32 %c, %i, %cols;
+    @%c bra DONE;
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %src, %off;
+    ld.global.f32 %v, [%p];
+    add.u64 %p, %weight, %off;
+    ld.global.f32 %w, [%p];
+    mul.f32 %v, %v, %sum;
+    mul.f32 %v, %v, %w;
+    add.u64 %p, %dst, %off;
+    st.global.f32 [%p], %v;
+    add.u32 %i, %i, 128;
+    bra WRITE;
+DONE:
+    ret;
+}
+
+// dst[i] += src[i % len]
+.visible .entry add_to(.param .u64 pdst, .param .u64 psrc, .param .u32 pn, .param .u32 plen)
+{
+    .reg .pred %c;
+    .reg .b32 %n, %len, %i, %a, %block, %t;
+    .reg .f32 %x, %y;
+    .reg .b64 %dst, %src, %off, %p, %q;
+    ld.param.u64 %dst, [pdst];
+    ld.param.u64 %src, [psrc];
+    ld.param.u32 %n, [pn];
+    ld.param.u32 %len, [plen];
+    mov.u32 %block, %ctaid.x;
+    mov.u32 %t, %tid.x;
+    mad.lo.u32 %i, %block, 256, %t;
+    setp.ge.u32 %c, %i, %n;
+    @%c bra DONE;
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %dst, %off;
+    rem.u32 %a, %i, %len;
+    mul.wide.u32 %off, %a, 4;
+    add.u64 %q, %src, %off;
+    ld.global.f32 %x, [%p];
+    ld.global.f32 %y, [%q];
+    add.f32 %x, %x, %y;
+    st.global.f32 [%p], %x;
+DONE:
+    ret;
+}
+
+// поворот пар чисел в строке длины d (голова); table[token][j] = (sin, cos)
+.visible .entry rope(.param .u64 pdata, .param .u64 ptable, .param .u32 phalf, .param .u32 pd,
+    .param .u32 pheads, .param .u32 pneox)
+{
+    .reg .pred %c, %n;
+    .reg .b32 %half, %d, %heads, %neox, %row, %j, %ia, %ib, %token, %a;
+    .reg .f32 %sin, %cos, %x, %y, %u, %v;
+    .reg .b64 %data, %table, %off, %pa, %pb, %line, %pt;
+    ld.param.u64 %data, [pdata];
+    ld.param.u64 %table, [ptable];
+    ld.param.u32 %half, [phalf];
+    ld.param.u32 %d, [pd];
+    ld.param.u32 %heads, [pheads];
+    ld.param.u32 %neox, [pneox];
+    mov.u32 %row, %ctaid.x;
+    mov.u32 %j, %tid.x;
+    mul.wide.u32 %off, %row, %d;
+    shl.b64 %off, %off, 2;
+    add.u64 %line, %data, %off;
+    div.u32 %token, %row, %heads;
+    setp.ne.u32 %n, %neox, 0;
+LOOP:
+    setp.ge.u32 %c, %j, %half;
+    @%c bra DONE;
+    // neox: пара (j, j + half), иначе (2j, 2j + 1)
+    shl.b32 %ia, %j, 1;
+    add.u32 %ib, %ia, 1;
+    @%n mov.u32 %ia, %j;
+    @%n add.u32 %ib, %j, %half;
+    mul.wide.u32 %off, %ia, 4;
+    add.u64 %pa, %line, %off;
+    mul.wide.u32 %off, %ib, 4;
+    add.u64 %pb, %line, %off;
+    mad.lo.u32 %a, %token, %half, %j;
+    mul.wide.u32 %off, %a, 8;
+    add.u64 %pt, %table, %off;
+    ld.global.f32 %sin, [%pt];
+    ld.global.f32 %cos, [%pt+4];
+    ld.global.f32 %x, [%pa];
+    ld.global.f32 %y, [%pb];
+    mul.f32 %u, %x, %cos;
+    mul.f32 %v, %y, %sin;
+    sub.f32 %u, %u, %v;
+    st.global.f32 [%pa], %u;
+    mul.f32 %u, %x, %sin;
+    mul.f32 %v, %y, %cos;
+    add.f32 %u, %u, %v;
+    st.global.f32 [%pb], %u;
+    add.u32 %j, %j, 64;
+    bra LOOP;
+DONE:
+    ret;
+}
+
+// одна голова одного токена на блок из 256 потоков: оценки, softmax, взвешенная сумма
+.visible .entry attention(.param .u64 pq, .param .u64 pk, .param .u64 pv, .param .u64 pout,
+    .param .u32 pd, .param .u32 pheads, .param .u32 pkvheads, .param .u32 ppast,
+    .param .f32 pscale, .param .u64 psinks, .param .u32 pwindow)
+{
+    .reg .pred %c;
+    .reg .b32 %d, %heads, %kvheads, %past, %t, %head, %token, %len, %j, %i, %a, %group, %kvrow;
+    .reg .b32 %window, %start;
+    .reg .b64 %sinks;
+    .reg .f32 %scale, %sum, %x, %y, %max, %total;
+    .reg .b64 %q, %k, %v, %out, %off, %p, %query, %key, %s, %part;
+    .shared .align 4 .b8 scores[POSITION_BYTES];
+    .shared .align 4 .b8 partial[1028];
+    ld.param.u64 %q, [pq];
+    ld.param.u64 %k, [pk];
+    ld.param.u64 %v, [pv];
+    ld.param.u64 %out, [pout];
+    ld.param.u32 %d, [pd];
+    ld.param.u32 %heads, [pheads];
+    ld.param.u32 %kvheads, [pkvheads];
+    ld.param.u32 %past, [ppast];
+    ld.param.f32 %scale, [pscale];
+    mov.u32 %t, %tid.x;
+    mov.u32 %head, %ctaid.x;
+    mov.u32 %token, %ctaid.y;
+    add.u32 %len, %past, %token;
+    add.u32 %len, %len, 1;
+    // первая видимая позиция: при окне — не дальше window - 1 назад
+    ld.param.u64 %sinks, [psinks];
+    ld.param.u32 %window, [pwindow];
+    mov.u32 %start, 0;
+    setp.eq.u32 %c, %window, 0;
+    @%c bra WINDOWED;
+    setp.le.u32 %c, %len, %window;
+    @%c bra WINDOWED;
+    sub.u32 %start, %len, %window;
+WINDOWED:
+    // строка запроса и результата этой пары (токен, голова)
+    mad.lo.u32 %a, %token, %heads, %head;
+    mul.lo.u32 %a, %a, %d;
+    mul.wide.u32 %off, %a, 4;
+    add.u64 %query, %q, %off;
+    add.u64 %out, %out, %off;
+    // начало нужной kv-головы внутри одной позиции
+    div.u32 %group, %heads, %kvheads;
+    div.u32 %a, %head, %group;
+    mul.lo.u32 %a, %a, %d;
+    mul.wide.u32 %off, %a, 4;
+    add.u64 %k, %k, %off;
+    add.u64 %v, %v, %off;
+    mul.lo.u32 %kvrow, %kvheads, %d;
+    mov.u64 %s, scores;
+    mov.u64 %part, partial;
+
+    mov.f32 %max, 0fFF800000;
+    add.u32 %j, %start, %t;
+SCORE:
+    setp.ge.u32 %c, %j, %len;
+    @%c bra SCORED;
+    mul.lo.u32 %a, %j, %kvrow;
+    mul.wide.u32 %off, %a, 4;
+    add.u64 %key, %k, %off;
+    mov.f32 %sum, 0f00000000;
+    mov.u32 %i, 0;
+DOT:
+    setp.ge.u32 %c, %i, %d;
+    @%c bra DOTTED;
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %query, %off;
+    ld.global.f32 %x, [%p];
+    add.u64 %p, %key, %off;
+    ld.global.f32 %y, [%p];
+    fma.rn.f32 %sum, %x, %y, %sum;
+    add.u32 %i, %i, 1;
+    bra DOT;
+DOTTED:
+    mul.f32 %sum, %sum, %scale;
+    mul.wide.u32 %off, %j, 4;
+    add.u64 %p, %s, %off;
+    st.shared.f32 [%p], %sum;
+    max.f32 %max, %max, %sum;
+    add.u32 %j, %j, 256;
+    bra SCORE;
+SCORED:
+    // наибольшая оценка по всем потокам
+    mul.wide.u32 %off, %t, 4;
+    add.u64 %p, %part, %off;
+    st.shared.f32 [%p], %max;
+    bar.sync 0;
+    setp.ne.u32 %c, %t, 0;
+    @%c bra MAXED;
+    mov.f32 %max, 0fFF800000;
+    mov.u32 %i, 0;
+MAX_ALL:
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %part, %off;
+    ld.shared.f32 %x, [%p];
+    max.f32 %max, %max, %x;
+    add.u32 %i, %i, 1;
+    setp.lt.u32 %c, %i, 256;
+    @%c bra MAX_ALL;
+    // «сток» участвует в softmax наравне с позициями, но значения у него нет
+    setp.eq.u64 %c, %sinks, 0;
+    @%c bra MAX_STORE;
+    mul.wide.u32 %off, %head, 4;
+    add.u64 %p, %sinks, %off;
+    ld.global.f32 %x, [%p];
+    max.f32 %max, %max, %x;
+MAX_STORE:
+    st.shared.f32 [partial+1024], %max;
+MAXED:
+    bar.sync 0;
+    ld.shared.f32 %max, [partial+1024];
+    // exp(s - max) и их сумма
+    mov.f32 %total, 0f00000000;
+    add.u32 %j, %start, %t;
+EXP:
+    setp.ge.u32 %c, %j, %len;
+    @%c bra EXPED;
+    mul.wide.u32 %off, %j, 4;
+    add.u64 %p, %s, %off;
+    ld.shared.f32 %x, [%p];
+    sub.f32 %x, %x, %max;
+    mul.f32 %x, %x, 0f3FB8AA3B;
+    ex2.approx.f32 %x, %x;
+    st.shared.f32 [%p], %x;
+    add.f32 %total, %total, %x;
+    add.u32 %j, %j, 256;
+    bra EXP;
+EXPED:
+    mul.wide.u32 %off, %t, 4;
+    add.u64 %p, %part, %off;
+    st.shared.f32 [%p], %total;
+    bar.sync 0;
+    setp.ne.u32 %c, %t, 0;
+    @%c bra SUMMED;
+    mov.f32 %total, 0f00000000;
+    mov.u32 %i, 0;
+SUM_ALL:
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %part, %off;
+    ld.shared.f32 %x, [%p];
+    add.f32 %total, %total, %x;
+    add.u32 %i, %i, 1;
+    setp.lt.u32 %c, %i, 256;
+    @%c bra SUM_ALL;
+    setp.eq.u64 %c, %sinks, 0;
+    @%c bra SUM_STORE;
+    mul.wide.u32 %off, %head, 4;
+    add.u64 %p, %sinks, %off;
+    ld.global.f32 %x, [%p];
+    sub.f32 %x, %x, %max;
+    mul.f32 %x, %x, 0f3FB8AA3B;
+    ex2.approx.f32 %x, %x;
+    add.f32 %total, %total, %x;
+SUM_STORE:
+    st.shared.f32 [partial+1024], %total;
+SUMMED:
+    bar.sync 0;
+    ld.shared.f32 %total, [partial+1024];
+    // поток t складывает число t результата по всем позициям
+    mov.u32 %i, %t;
+OUTPUT:
+    setp.ge.u32 %c, %i, %d;
+    @%c bra DONE;
+    mov.f32 %sum, 0f00000000;
+    mov.u32 %j, %start;
+WEIGHTED:
+    setp.ge.u32 %c, %j, %len;
+    @%c bra WEIGHTED_END;
+    mul.wide.u32 %off, %j, 4;
+    add.u64 %p, %s, %off;
+    ld.shared.f32 %x, [%p];
+    mad.lo.u32 %a, %j, %kvrow, %i;
+    mul.wide.u32 %off, %a, 4;
+    add.u64 %p, %v, %off;
+    ld.global.f32 %y, [%p];
+    fma.rn.f32 %sum, %x, %y, %sum;
+    add.u32 %j, %j, 1;
+    bra WEIGHTED;
+WEIGHTED_END:
+    div.rn.f32 %sum, %sum, %total;
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %out, %off;
+    st.global.f32 [%p], %sum;
+    add.u32 %i, %i, 256;
+    bra OUTPUT;
+DONE:
+    ret;
+}
+
+// строка i результата = строка index[i] источника
+.visible .entry gather(.param .u64 pdst, .param .u64 psrc, .param .u64 pindex, .param .u32 pcols)
+{
+    .reg .pred %c;
+    .reg .b32 %cols, %row, %i, %from, %t;
+    .reg .f32 %x;
+    .reg .b64 %dst, %src, %index, %off, %p;
+    ld.param.u64 %dst, [pdst];
+    ld.param.u64 %src, [psrc];
+    ld.param.u64 %index, [pindex];
+    ld.param.u32 %cols, [pcols];
+    mov.u32 %row, %ctaid.x;
+    mov.u32 %t, %tid.x;
+    mul.wide.u32 %off, %row, 4;
+    add.u64 %p, %index, %off;
+    ld.global.u32 %from, [%p];
+    mul.wide.u32 %off, %from, %cols;
+    shl.b64 %off, %off, 2;
+    add.u64 %src, %src, %off;
+    mul.wide.u32 %off, %row, %cols;
+    shl.b64 %off, %off, 2;
+    add.u64 %dst, %dst, %off;
+    mov.u32 %i, %t;
+LOOP:
+    setp.ge.u32 %c, %i, %cols;
+    @%c bra DONE;
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %src, %off;
+    ld.global.f32 %x, [%p];
+    add.u64 %p, %dst, %off;
+    st.global.f32 [%p], %x;
+    add.u32 %i, %i, 128;
+    bra LOOP;
+DONE:
+    ret;
+}
+
+// строка index[i] результата += weight[i] * строка i источника; номера в index разные
+.visible .entry scatter_add(.param .u64 pdst, .param .u64 psrc, .param .u64 pindex,
+    .param .u64 pweight, .param .u32 pcols, .param .u64 pbias)
+{
+    .reg .pred %c;
+    .reg .b32 %cols, %row, %i, %to, %t;
+    .reg .f32 %x, %y, %w;
+    .reg .b64 %dst, %src, %index, %weight, %bias, %off, %p, %q;
+    ld.param.u64 %bias, [pbias];
+    ld.param.u64 %dst, [pdst];
+    ld.param.u64 %src, [psrc];
+    ld.param.u64 %index, [pindex];
+    ld.param.u64 %weight, [pweight];
+    ld.param.u32 %cols, [pcols];
+    mov.u32 %row, %ctaid.x;
+    mov.u32 %t, %tid.x;
+    mul.wide.u32 %off, %row, 4;
+    add.u64 %p, %index, %off;
+    ld.global.u32 %to, [%p];
+    add.u64 %p, %weight, %off;
+    ld.global.f32 %w, [%p];
+    mul.wide.u32 %off, %row, %cols;
+    shl.b64 %off, %off, 2;
+    add.u64 %src, %src, %off;
+    mul.wide.u32 %off, %to, %cols;
+    shl.b64 %off, %off, 2;
+    add.u64 %dst, %dst, %off;
+    mov.u32 %i, %t;
+LOOP:
+    setp.ge.u32 %c, %i, %cols;
+    @%c bra DONE;
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %src, %off;
+    ld.global.f32 %x, [%p];
+    setp.eq.u64 %c, %bias, 0;
+    @%c bra BIASED;
+    add.u64 %p, %bias, %off;
+    ld.global.f32 %y, [%p];
+    add.f32 %x, %x, %y;
+BIASED:
+    add.u64 %q, %dst, %off;
+    ld.global.f32 %y, [%q];
+    fma.rn.f32 %y, %x, %w, %y;
+    st.global.f32 [%q], %y;
+    add.u32 %i, %i, 128;
+    bra LOOP;
+DONE:
+    ret;
+}
+
+// swiglu экспертов gpt-oss: gate[i] = f(gate[i] + gb, up[i] + ub); смещения по строке длины cols
+.visible .entry swiglu_oai(.param .u64 pgate, .param .u64 pup, .param .u64 pgbias,
+    .param .u64 pubias, .param .u32 pn, .param .u32 pcols)
+{
+    .reg .pred %c;
+    .reg .b32 %n, %cols, %i, %a, %block, %t;
+    .reg .f32 %g, %u, %b, %e;
+    .reg .b64 %gate, %up, %gbias, %ubias, %off, %p, %q;
+    ld.param.u64 %gate, [pgate];
+    ld.param.u64 %up, [pup];
+    ld.param.u64 %gbias, [pgbias];
+    ld.param.u64 %ubias, [pubias];
+    ld.param.u32 %n, [pn];
+    ld.param.u32 %cols, [pcols];
+    mov.u32 %block, %ctaid.x;
+    mov.u32 %t, %tid.x;
+    mad.lo.u32 %i, %block, 256, %t;
+    setp.ge.u32 %c, %i, %n;
+    @%c bra DONE;
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %gate, %off;
+    add.u64 %q, %up, %off;
+    ld.global.f32 %g, [%p];
+    ld.global.f32 %u, [%q];
+    rem.u32 %a, %i, %cols;
+    mul.wide.u32 %off, %a, 4;
+    setp.eq.u64 %c, %gbias, 0;
+    @%c bra NO_GATE_BIAS;
+    add.u64 %q, %gbias, %off;
+    ld.global.f32 %b, [%q];
+    add.f32 %g, %g, %b;
+NO_GATE_BIAS:
+    setp.eq.u64 %c, %ubias, 0;
+    @%c bra NO_UP_BIAS;
+    add.u64 %q, %ubias, %off;
+    ld.global.f32 %b, [%q];
+    add.f32 %u, %u, %b;
+NO_UP_BIAS:
+    min.f32 %g, %g, 0f40E00000;
+    min.f32 %u, %u, 0f40E00000;
+    max.f32 %u, %u, 0fC0E00000;
+    // g / (1 + exp(-1.702 g)) * (u + 1); 1.702 * log2 e = 2.455467
+    mul.f32 %e, %g, 0fC01D265F;
+    ex2.approx.f32 %e, %e;
+    add.f32 %e, %e, 0f3F800000;
+    div.rn.f32 %g, %g, %e;
+    add.f32 %u, %u, 0f3F800000;
+    mul.f32 %g, %g, %u;
+    st.global.f32 [%p], %g;
+DONE:
+    ret;
+}
+
+// y[token] = сумма по экспертам токена: weight[слот] * out[слот]
+.visible .entry expert_sum(.param .u64 pout, .param .u64 py, .param .u64 pslots,
+    .param .u64 pweights, .param .u32 pused, .param .u32 pcols)
+{
+    .reg .pred %c;
+    .reg .b32 %used, %cols, %token, %i, %k, %slot, %a, %t;
+    .reg .f32 %sum, %v, %w;
+    .reg .b64 %out, %y, %slots, %weights, %off, %p;
+    ld.param.u64 %out, [pout];
+    ld.param.u64 %y, [py];
+    ld.param.u64 %slots, [pslots];
+    ld.param.u64 %weights, [pweights];
+    ld.param.u32 %used, [pused];
+    ld.param.u32 %cols, [pcols];
+    mov.u32 %token, %ctaid.x;
+    mov.u32 %t, %tid.x;
+    mov.u32 %i, %t;
+COLUMNS:
+    setp.ge.u32 %c, %i, %cols;
+    @%c bra DONE;
+    mov.f32 %sum, 0f00000000;
+    mov.u32 %k, 0;
+EXPERTS:
+    mad.lo.u32 %a, %token, %used, %k;
+    mul.wide.u32 %off, %a, 4;
+    add.u64 %p, %slots, %off;
+    ld.global.u32 %slot, [%p];
+    mul.wide.u32 %off, %slot, 4;
+    add.u64 %p, %weights, %off;
+    ld.global.f32 %w, [%p];
+    mad.lo.u32 %a, %slot, %cols, %i;
+    mul.wide.u32 %off, %a, 4;
+    add.u64 %p, %out, %off;
+    ld.global.f32 %v, [%p];
+    fma.rn.f32 %sum, %v, %w, %sum;
+    add.u32 %k, %k, 1;
+    setp.lt.u32 %c, %k, %used;
+    @%c bra EXPERTS;
+    mad.lo.u32 %a, %token, %cols, %i;
+    mul.wide.u32 %off, %a, 4;
+    add.u64 %p, %y, %off;
+    st.global.f32 [%p], %sum;
+    add.u32 %i, %i, 256;
+    bra COLUMNS;
+DONE:
+    ret;
+}
+
+// gate = silu(gate + bg) * (up + bu); смещения необязательны (0 — нет)
+.visible .entry swiglu_silu(.param .u64 pgate, .param .u64 pup, .param .u64 pgbias,
+    .param .u64 pubias, .param .u32 pn, .param .u32 pcols)
+{
+    .reg .pred %c;
+    .reg .b32 %n, %cols, %i, %a, %block, %t;
+    .reg .f32 %g, %u, %b, %e;
+    .reg .b64 %gate, %up, %gbias, %ubias, %off, %p, %q;
+    ld.param.u64 %gate, [pgate];
+    ld.param.u64 %up, [pup];
+    ld.param.u64 %gbias, [pgbias];
+    ld.param.u64 %ubias, [pubias];
+    ld.param.u32 %n, [pn];
+    ld.param.u32 %cols, [pcols];
+    mov.u32 %block, %ctaid.x;
+    mov.u32 %t, %tid.x;
+    mad.lo.u32 %i, %block, 256, %t;
+    setp.ge.u32 %c, %i, %n;
+    @%c bra DONE;
+    mul.wide.u32 %off, %i, 4;
+    add.u64 %p, %gate, %off;
+    add.u64 %q, %up, %off;
+    ld.global.f32 %g, [%p];
+    ld.global.f32 %u, [%q];
+    rem.u32 %a, %i, %cols;
+    mul.wide.u32 %off, %a, 4;
+    setp.eq.u64 %c, %gbias, 0;
+    @%c bra NO_GATE_BIAS;
+    add.u64 %q, %gbias, %off;
+    ld.global.f32 %b, [%q];
+    add.f32 %g, %g, %b;
+NO_GATE_BIAS:
+    setp.eq.u64 %c, %ubias, 0;
+    @%c bra NO_UP_BIAS;
+    add.u64 %q, %ubias, %off;
+    ld.global.f32 %b, [%q];
+    add.f32 %u, %u, %b;
+NO_UP_BIAS:
+    // silu(g) * u = g / (1 + 2^(-g * log2 e)) * u
+    mul.f32 %e, %g, 0fBFB8AA3B;
+    ex2.approx.f32 %e, %e;
+    add.f32 %e, %e, 0f3F800000;
+    div.rn.f32 %g, %g, %e;
+    mul.f32 %g, %g, %u;
+    st.global.f32 [%p], %g;
+DONE:
+    ret;
+}
+
+// Выбор экспертов одного токена на карте, без возврата оценок процессору. Один поток.
+// Порядок как у top_experts: оценка по убыванию, при равенстве меньший номер. Веса —
+// softmax по выбранным. План в раскладке expert_batch: группы (эксперт, слот, 1),
+// токены слотов (0), веса, слоты токена; выбранные идут по возрастанию номера.
+.visible .entry route_one(.param .u64 pscores, .param .u64 pbias, .param .u64 pplan,
+    .param .u32 pexperts, .param .u32 pused)
+{
+    .reg .pred %c, %d, %f;
+    .reg .b32 %n, %k, %e, %r, %best, %last, %i, %a, %t;
+    .reg .f32 %s, %sb, %sl, %top, %sum, %w, %b;
+    .reg .b64 %scores, %bias, %plan, %off, %p;
+    mov.u32 %t, %tid.x;
+    setp.ne.u32 %c, %t, 0;
+    @%c bra DONE;
+    ld.param.u64 %scores, [pscores];
+    ld.param.u64 %bias, [pbias];
+    ld.param.u64 %plan, [pplan];
+    ld.param.u32 %n, [pexperts];
+    ld.param.u32 %k, [pused];
+    // смещение роутера прибавляем на месте
+    setp.eq.u64 %c, %bias, 0;
+    @%c bra PICKS;
+    mov.u32 %e, 0;
+BIAS:
+    mul.wide.u32 %off, %e, 4;
+    add.u64 %p, %scores, %off;
+    ld.global.f32 %s, [%p];
+    add.u64 %p, %bias, %off;
+    ld.global.f32 %b, [%p];
+    add.f32 %s, %s, %b;
+    add.u64 %p, %scores, %off;
+    st.global.f32 [%p], %s;
+    add.u32 %e, %e, 1;
+    setp.lt.u32 %c, %e, %n;
+    @%c bra BIAS;
+PICKS:
+    // k раз: лучший среди идущих после предыдущего выбранного
+    mov.u32 %last, 0xffffffff;
+    mov.f32 %sl, 0f7F800000;
+    mov.u32 %r, 0;
+PICK:
+    mov.u32 %best, 0;
+    mov.f32 %sb, 0fFF800000;
+    mov.u32 %e, 0;
+SCAN:
+    mul.wide.u32 %off, %e, 4;
+    add.u64 %p, %scores, %off;
+    ld.global.f32 %s, [%p];
+    setp.lt.f32 %c, %s, %sl;
+    setp.eq.f32 %d, %s, %sl;
+    setp.gt.u32 %f, %e, %last;
+    and.pred %d, %d, %f;
+    or.pred %c, %c, %d;
+    setp.gt.f32 %d, %s, %sb;
+    and.pred %c, %c, %d;
+    @%c mov.f32 %sb, %s;
+    @%c mov.u32 %best, %e;
+    add.u32 %e, %e, 1;
+    setp.lt.u32 %c, %e, %n;
+    @%c bra SCAN;
+    setp.eq.u32 %c, %r, 0;
+    @%c mov.f32 %top, %sb;
+    mov.f32 %sl, %sb;
+    mov.u32 %last, %best;
+    add.u32 %r, %r, 1;
+    setp.lt.u32 %c, %r, %k;
+    @%c bra PICK;
+    // выбран, если стоит не позже последнего: s > sl или (s == sl и e <= last)
+    mov.f32 %sum, 0f00000000;
+    mov.u32 %e, 0;
+TOTAL:
+    mul.wide.u32 %off, %e, 4;
+    add.u64 %p, %scores, %off;
+    ld.global.f32 %s, [%p];
+    setp.gt.f32 %c, %s, %sl;
+    setp.eq.f32 %d, %s, %sl;
+    setp.le.u32 %f, %e, %last;
+    and.pred %d, %d, %f;
+    or.pred %c, %c, %d;
+    sub.f32 %w, %s, %top;
+    mul.f32 %w, %w, 0f3FB8AA3B;
+    ex2.approx.f32 %w, %w;
+    @%c add.f32 %sum, %sum, %w;
+    add.u32 %e, %e, 1;
+    setp.lt.u32 %c, %e, %n;
+    @%c bra TOTAL;
+    mov.u32 %i, 0;
+    mov.u32 %e, 0;
+WRITE:
+    mul.wide.u32 %off, %e, 4;
+    add.u64 %p, %scores, %off;
+    ld.global.f32 %s, [%p];
+    setp.gt.f32 %c, %s, %sl;
+    setp.eq.f32 %d, %s, %sl;
+    setp.le.u32 %f, %e, %last;
+    and.pred %d, %d, %f;
+    or.pred %c, %c, %d;
+    @!%c bra NEXT;
+    sub.f32 %w, %s, %top;
+    mul.f32 %w, %w, 0f3FB8AA3B;
+    ex2.approx.f32 %w, %w;
+    div.rn.f32 %w, %w, %sum;
+    // группа: эксперт, слот, 1
+    mul.lo.u32 %a, %i, 3;
+    mul.wide.u32 %off, %a, 4;
+    add.u64 %p, %plan, %off;
+    st.global.u32 [%p], %e;
+    st.global.u32 [%p+4], %i;
+    mov.u32 %a, 1;
+    st.global.u32 [%p+8], %a;
+    // токен слота, вес, слот токена
+    mad.lo.u32 %a, %k, 3, %i;
+    mul.wide.u32 %off, %a, 4;
+    add.u64 %p, %plan, %off;
+    mov.u32 %a, 0;
+    st.global.u32 [%p], %a;
+    mul.wide.u32 %off, %k, 4;
+    add.u64 %p, %p, %off;
+    st.global.f32 [%p], %w;
+    add.u64 %p, %p, %off;
+    st.global.u32 [%p], %i;
+    add.u32 %i, %i, 1;
+NEXT:
+    add.u32 %e, %e, 1;
+    setp.lt.u32 %c, %e, %n;
+    @%c bra WRITE;
+DONE:
+    ret;
+}

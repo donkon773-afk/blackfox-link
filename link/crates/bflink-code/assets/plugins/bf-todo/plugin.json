@@ -1,0 +1,21 @@
+{
+  "id": "bf-todo",
+  "name": "TODO-сканер",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Находит TODO, FIXME, HACK, XXX и BUG с файлом и строкой.",
+  "tools": [
+    {
+      "name": "todos",
+      "description": "Метки TODO/FIXME/HACK/XXX/BUG с файлом и строкой",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "path": "папка внутри проекта", "tags": "метки через | (TODO|FIXME|HACK|XXX|BUG)", "max": "сколько строк показать (100)" },
+      "read_only": true,
+      "timeout_secs": 60
+    }
+  ],
+  "commands": [
+    { "name": "todo-report", "description": "Отчёт по TODO и план разбора", "prompt": "Собери все TODO/FIXME проекта (bf-todo/todos), сгруппируй по темам и важности и предложи, что исправить в первую очередь." }
+  ]
+}

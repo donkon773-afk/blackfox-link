@@ -1,0 +1,23 @@
+[package]
+name = "bflink-app"
+version = "0.2.0-dev"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "bflink"
+path = "src/main.rs"
+
+[dependencies]
+bf-core = { path = "../../../crates/bf-core" }
+bflink-code = { path = "../bflink-code" }
+bflink-core = { path = "../bflink-core" }
+bflink-engines = { path = "../bflink-engines" }
+bflink-gguf = { path = "../bflink-gguf" }
+bflink-hf = { path = "../bflink-hf" }
+bflink-net = { path = "../bflink-net" }
+bflink-setup = { path = "../bflink-setup" }
+bflink-sys = { path = "../bflink-sys" }
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "wgpu", "clipboard", "links"] }
+png = "0.18"
+rfd = "0.17"

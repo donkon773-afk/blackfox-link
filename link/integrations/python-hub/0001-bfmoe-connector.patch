@@ -1,0 +1,239 @@
+From 0a6268509c5250f17c4aab58932d10894336b02b Mon Sep 17 00:00:00 2001
+From: Hitomi <hitomi@users.noreply.local>
+Date: Sat, 12 Dec 2026 19:57:30 +0200
+Subject: [PATCH] =?UTF-8?q?=D0=94=D0=B2=D0=B8=D0=B6=D0=BE=D0=BA=20bfmoe=20?=
+ =?UTF-8?q?(BlackFox=20Link):=20=D0=B7=D0=B0=D0=BF=D1=83=D1=81=D0=BA=20?=
+ =?UTF-8?q?=D1=87=D0=B5=D1=80=D0=B5=D0=B7=20=D0=B0=D0=B3=D0=B5=D0=BD=D1=82?=
+ =?UTF-8?q?=D0=B0=20=D0=B8=20=D0=BE=D0=BF=D1=80=D0=B5=D0=B4=D0=B5=D0=BB?=
+ =?UTF-8?q?=D0=B5=D0=BD=D0=B8=D0=B5=20=D0=B2=20=D1=85=D0=B0=D0=B1=D0=B5?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- node_agent: движок bfmoe в ENGINES, поля профиля bfmoe_device и bfmoe_gpu_experts,
+  своя команда bfmoe serve (только 127.0.0.1); чужие параметры профиль отвергает
+- inference_adapters: BfmoeAdapter — OpenAI-совместимый, контекст и размещение из
+  /bfmoe/v1/status; определяется по /health (engine=bfmoe) после /props, чтобы
+  llama.cpp определялся без лишнего обращения
+- тесты команды, умолчаний, отказов и определения
+- node_agent.py после слияния нужно подписать обычной процедурой
+
+Проверено: настоящий bfmoe определяется и отвечает в чате с timings.
+Полный прогон: 12 падений есть и без этих правок (коммит 0ff7318), новых нет.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ inference_adapters.py            | 48 +++++++++++++++++++++++++++++++-
+ node_agent.py                    | 19 +++++++++++--
+ tests/test_inference_adapters.py | 22 +++++++++++++++
+ tests/test_model_engines.py      | 21 +++++++++++++-
+ 4 files changed, 105 insertions(+), 5 deletions(-)
+
+diff --git a/inference_adapters.py b/inference_adapters.py
+index 0d028c5..3f446e0 100644
+--- a/inference_adapters.py
++++ b/inference_adapters.py
+@@ -905,8 +905,43 @@ class LMStudioAdapter(OpenAICompatibleAdapter):
+         return out
+ 
+ 
++class BfmoeAdapter(OpenAICompatibleAdapter):
++    """bfmoe (BlackFox Link): OpenAI-совместимый API, timings как у llama-server, плюс /bfmoe/v1/status."""
++    backend = 'bfmoe'
++    REASONS = dict(OpenAICompatibleAdapter.REASONS,
++                   kv_block_api='bfmoe пока не отдаёт KV наружу',
++                   export_kv_blocks='bfmoe пока не отдаёт KV наружу',
++                   import_kv_blocks='bfmoe пока не принимает KV',
++                   slot_checkpoint='bfmoe не сохраняет состояние контекста',
++                   export_checkpoint='bfmoe не сохраняет состояние контекста',
++                   import_checkpoint='bfmoe не восстанавливает состояние контекста',
++                   activation_hooks='У bfmoe нет хуков активаций',
++                   trace_activations='У bfmoe нет хуков активаций',
++                   kv_quantization='KV у bfmoe в F32, через API не меняется')
++
++    def inspect_model(self, refresh=False):
++        info = super().inspect_model(refresh)
++        if 'placement' in info and not refresh:
++            return info
++        try:
++            status, _ = self.client.call('/bfmoe/v1/status', timeout=10)
++        except LlamaError as exc:
++            info['placement'] = {'error': exc.reason}
++            return info
++        placement = status.get('placement') if isinstance(status, dict) else None
++        placement = placement if isinstance(placement, dict) else {}
++        ctx = placement.get('context')
++        info['context_limit'] = metric(ctx if isinstance(ctx, int) else None, 'backend_reported', field='placement.context')
++        info['placement'] = {k: placement.get(k) for k in ('architecture', 'device', 'gpu', 'layers', 'moe_layers',
++                                                           'expert_layers_on_cpu', 'threads') if k in placement}
++        info['backend_build'] = 'bfmoe api %s' % status.get('api_version') if isinstance(status, dict) else 'unknown'
++        return info
++
++
+ def detect_adapter(endpoint, open_url=urllib.request.urlopen, hardware='', model=None, api_key=None, timeout=120):
+-    """llama.cpp if /props has build_info; LM Studio if /api/v0/models rows carry 'state'; else OpenAI-compatible."""
++    """llama.cpp if /props has build_info; bfmoe if /health names engine=bfmoe (bfmoe has no /props); LM Studio
++    if /api/v0/models rows carry 'state'; else OpenAI-compatible. llama.cpp is probed first: the hub detects in
++    the background while the first chat runs, so the common engine must not wait for an extra round trip."""
+     probe = _client(endpoint, open_url, 10)
+     tried = []
+     try:
+@@ -919,6 +954,17 @@ def detect_adapter(endpoint, open_url=urllib.request.urlopen, hardware='', model
+         tried.append('/props: нет build_info')
+     except LlamaError as exc:
+         tried.append('/props: ' + exc.reason)
++    try:
++        health, _ = probe.call('/health', timeout=10)
++        if isinstance(health, dict) and health.get('engine') == 'bfmoe':
++            adapter = BfmoeAdapter(endpoint, model=model, api_key=api_key, open_url=open_url, hardware=hardware,
++                                   timeout=timeout)
++            adapter.detection = {'kind': 'bfmoe', 'evidence': 'GET /health → engine=bfmoe api_version=%s'
++                                 % health.get('api_version'), 'reachable': True}
++            return adapter
++        tried.append('/health: не bfmoe')
++    except LlamaError as exc:
++        tried.append('/health: ' + exc.reason)
+     try:
+         data, _ = probe.call('/api/v0/models', timeout=10)
+         rows = data.get('data') if isinstance(data, dict) else None
+diff --git a/node_agent.py b/node_agent.py
+index 1a31b20..95e3c4c 100644
+--- a/node_agent.py
++++ b/node_agent.py
+@@ -3068,6 +3068,8 @@ sensenova_loop smollm3 spark2_5 stablelm starcoder starcoder2 step35 step5 t5 t5
+ _STRATA_ARCHS = '''qwen3 qwen3moe qwen35 qwen35moe qwen3next qwen4exp flint sensenova_loop gemma4 deepseek41 glm5-next
+ hy_v4_flash kolibri1 gigachat4 inkling2 inkling2_loop raon1'''.split()
+ _QUESTWEND_ARCHS = 'qwen3 qwen3moe qwen35 qwen35moe qwen3next qwen4exp lfm2 lfm2moe inkling2 inkling2_loop'.split()
++# bfmoe — движок BlackFox Link (Rust). Список совпадает с `bfmoe capabilities` (model.architectures).
++_BFMOE_ARCHS = 'llama qwen2 qwen3 qwen3moe gpt-oss'.split()
+ 
+ ENGINES = {
+     'llamacpp': {'title': 'llama.cpp', 'formats': ['gguf'], 'bin': 'llama-server', 'dirs': 'llama*', 'params': _LLAMA_PARAMS,
+@@ -3082,6 +3084,8 @@ ENGINES = {
+     'questwend': {'title': 'QuestWend', 'formats': ['gguf'], 'bin': 'qw-server', 'dirs': 'questwend*', 'archs': _QUESTWEND_ARCHS,
+                   'params': ('mmproj', 'experts', 'mtp', 'draft_tokens', 'tensor_split', 'reasoning'),
+                   'home': 'https://github.com/kishida/questwend'},
++    'bfmoe': {'title': 'BlackFox Link (bfmoe)', 'formats': ['gguf'], 'bin': 'bfmoe', 'dirs': 'bfmoe*', 'archs': _BFMOE_ARCHS,
++              'params': ('threads', 'bfmoe_device', 'bfmoe_gpu_experts'), 'home': ''},
+     'exllamav3': {'title': 'ExLlamaV3 (TabbyAPI)', 'formats': ['exl3'], 'bin': 'main.py', 'dirs': 'tabbyapi*', 'params': (),
+                   'home': 'https://github.com/turboderp-org/exllamav3'},
+ }
+@@ -3803,7 +3807,8 @@ def gguf_metadata(path):
+ # Поле профиля -> значение по умолчанию. Значение по умолчанию означает «флаг движку не передавать».
+ _PROFILE_EXTRA = dict(engine='llamacpp', flash_attn='', cache_type_k='', cache_type_v='', batch=0, ubatch=0, parallel=1,
+                       mlock=False, main_gpu=-1, split_mode='', tensor_split='', seed=-1, mmproj='', draft_model='',
+-                      mtp=False, draft_tokens=0, reasoning='', cache_ram_mib=-1, vram_margin_mib=0, experts='', idle_ttl_s=0, extra={})
++                      mtp=False, draft_tokens=0, reasoning='', cache_ram_mib=-1, vram_margin_mib=0, experts='', idle_ttl_s=0, extra={},
++                      bfmoe_device='', bfmoe_gpu_experts=-1)
+ 
+ 
+ def tiered_profile(raw):
+@@ -3820,7 +3825,8 @@ def tiered_profile(raw):
+     for key, low, high in [('port', 1024, 65535), ('context', 512, 262144), ('gpu_layers', -1, 1024), ('threads', 1, 256),
+                            ('moe_cache_mib', 0, 1048576), ('batch', 0, 65536), ('ubatch', 0, 65536), ('parallel', 1, 64),
+                            ('main_gpu', -1, 15), ('seed', -1, 2 ** 32 - 1), ('draft_tokens', 0, 64),
+-                           ('cache_ram_mib', -1, 1048576), ('vram_margin_mib', 0, 65536), ('idle_ttl_s', 0, 86400)]:
++                           ('cache_ram_mib', -1, 1048576), ('vram_margin_mib', 0, 65536), ('idle_ttl_s', 0, 86400),
++                           ('bfmoe_gpu_experts', -1, 1024)]:
+         if type(p[key]) is not int or not low <= p[key] <= high:
+             raise ValueError(key + ': целое вне диапазона')
+     for key in ('gpu_gib', 'ram_gib'):
+@@ -3837,7 +3843,8 @@ def tiered_profile(raw):
+     for key, allowed in (('engine', tuple(ENGINES)), ('flash_attn', ('', 'on', 'off', 'auto')),
+                          ('cache_type_k', CACHE_TYPES), ('cache_type_v', CACHE_TYPES),
+                          ('split_mode', ('', 'none', 'layer', 'row', 'tensor', 'graph')),
+-                         ('reasoning', ('', 'on', 'off', 'auto')), ('experts', ('', 'ram', 'ssd', 'auto'))):
++                         ('reasoning', ('', 'on', 'off', 'auto')), ('experts', ('', 'ram', 'ssd', 'auto')),
++                         ('bfmoe_device', ('', 'auto', 'cpu', 'cuda'))):
+         if not isinstance(p[key], str) or p[key] not in allowed:
+             raise ValueError(key + ': недопустимое значение')
+     if p['tensor_split'] and not re.fullmatch(r'\d+(\.\d+)?(,\d+(\.\d+)?){0,15}', p['tensor_split']):
+@@ -3944,6 +3951,12 @@ def _engine_command(p, exe, model, ngl):
+             cmd += ['--mmproj', _model_file(p['mmproj'], 'mmproj')]
+         if p['draft_model']:
+             cmd += ['--draft-model', _model_file(p['draft_model'], 'draft_model')]
++    elif engine == 'bfmoe':
++        # bfmoe сам решает, сколько слоёв экспертов поместится на карту; --gpu-experts только ограничивает сверху
++        cmd = [exe, 'serve', str(model), '--host', '127.0.0.1', '--port', port, '--ctx', ctx,
++               '--threads', str(p['threads']), '--alias', p['alias'], '--device', p['bfmoe_device'] or 'auto']
++        if p['bfmoe_gpu_experts'] >= 0:
++            cmd += ['--gpu-experts', str(p['bfmoe_gpu_experts'])]
+     else:                                   # questwend: на неизвестный флаг завершается с кодом 1
+         cmd = [exe, '-m', str(model), '--host', '127.0.0.1', '--port', port, '--n-ctx', ctx]
+         if p['gpu_gib']:
+diff --git a/tests/test_inference_adapters.py b/tests/test_inference_adapters.py
+index 8334373..527044d 100644
+--- a/tests/test_inference_adapters.py
++++ b/tests/test_inference_adapters.py
+@@ -221,6 +221,18 @@ class Fake:
+                 'runtime': {'name': 'llama.cpp-win-x86_64-vulkan', 'version': '1.0'}})
+         h.send_json(200, {'error': 'Unexpected endpoint or method.'})
+ 
++    def bfmoe_get(self, h, path, query, body):
++        if path == '/health':
++            return h.send_json(200, {'status': 'ok', 'engine': 'bfmoe', 'api_version': 1, 'model': 'gpt-test'})
++        if path == '/bfmoe/v1/status':
++            return h.send_json(200, {'engine': 'bfmoe', 'api_version': 1, 'model': 'gpt-test',
++                                     'placement': {'architecture': 'gpt-oss', 'device': 'cuda', 'context': self.n_ctx,
++                                                   'moe_layers': 24, 'expert_layers_on_cpu': 3}})
++        return self.openai_get(h, path, query, body)
++
++    def bfmoe_post(self, h, path, query, body):
++        return self.openai_post(h, path, query, body)
++
+     def openai_get(self, h, path, query, body):
+         if path == '/v1/models':
+             return h.send_json(200, {'object': 'list', 'data': [{'id': 'gpt-test', 'object': 'model'}]})
+@@ -683,3 +695,13 @@ def _serve_main(argv):
+ 
+ if __name__ == '__main__':
+     _serve_main(sys.argv[1:])
++
++
++def test_bfmoe_detected_by_health_and_reports_placement(fake):
++    a = ia.detect_adapter(fake(kind='bfmoe', n_ctx=8192).url)
++    assert type(a) is ia.BfmoeAdapter and 'engine=bfmoe' in a.detection['evidence']
++    info = a.inspect_model()
++    assert info['backend'] == 'bfmoe' and info['model'] == 'gpt-test'
++    assert info['context_limit']['value'] == 8192 and info['placement']['expert_layers_on_cpu'] == 3
++    # обычный OpenAI-совместимый сервер по-прежнему не принимается за bfmoe
++    assert type(ia.detect_adapter(fake(kind='openai').url)) is ia.OpenAICompatibleAdapter
+diff --git a/tests/test_model_engines.py b/tests/test_model_engines.py
+index 57db891..ec400dc 100644
+--- a/tests/test_model_engines.py
++++ b/tests/test_model_engines.py
+@@ -185,7 +185,7 @@ def test_download_sources_are_validated():
+ 
+ def test_engine_list_is_serialisable():
+     rows = na.engines_status()
+-    assert {r['id'] for r in rows} == {'llamacpp', 'ik_llama', 'rustingstrata', 'questwend', 'exllamav3'}
++    assert {r['id'] for r in rows} == {'llamacpp', 'ik_llama', 'rustingstrata', 'questwend', 'bfmoe', 'exllamav3'}
+     json.dumps(rows)
+ 
+ 
+@@ -199,3 +199,22 @@ def test_hub_security_classes():
+         assert hs.exec_class('download', {'source': source}) == 'danger', source
+     assert hs.exec_class('ollama_delete', {}) == 'danger'
+     assert hs.exec_class('ollama_status', {}) == 'safe'
++
++def test_bfmoe_command(files):
++    cmd = na.tiered_plan(dict(files, engine='bfmoe', alias='gpt-oss-20b', bfmoe_device='cuda', bfmoe_gpu_experts=21,
++                              threads=6))['command']
++    assert cmd[1] == 'serve' and value(cmd, '--host') == '127.0.0.1' and value(cmd, '--port') == '1237'
++    assert value(cmd, '--ctx') == '4096' and value(cmd, '--alias') == 'gpt-oss-20b' and value(cmd, '--threads') == '6'
++    assert value(cmd, '--device') == 'cuda' and value(cmd, '--gpu-experts') == '21'
++    assert not {'-ngl', '-c', '--mtp'} & set(cmd)
++
++
++def test_bfmoe_defaults_and_foreign_params(files):
++    cmd = na.tiered_plan(dict(files, engine='bfmoe'))['command']
++    assert value(cmd, '--device') == 'auto' and '--gpu-experts' not in cmd
++    with pytest.raises(ValueError, match='не поддерживает'):
++        na.tiered_plan(dict(files, engine='bfmoe', flash_attn='on'))
++    with pytest.raises(ValueError, match='не поддерживает'):
++        na.tiered_plan(dict(files, bfmoe_gpu_experts=4))               # у llama.cpp такого параметра нет
++    with pytest.raises(ValueError):
++        na.tiered_plan(dict(files, engine='bfmoe', bfmoe_device='metal'))
+-- 
+2.55.0.windows.3
+

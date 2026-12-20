@@ -1,0 +1,272 @@
+//! Запуск и остановка сервера модели на этом ПК: `llama-server` или `bfmoe`.
+
+use std::time::{Duration, Instant};
+
+use bflink_core::paths;
+use bflink_engines::launch::{command, distributed, flags_dir, problems};
+use bflink_engines::llama::{detect_flags, RpcNode};
+use bflink_engines::server::{running_any, Managed};
+use bflink_engines::Health;
+use eframe::egui::{self, Ui};
+
+use crate::app::App;
+use crate::theme;
+use crate::widgets::{card, muted, pill, primary, section};
+use crate::worker::Msg;
+
+#[derive(Default)]
+pub struct State {
+    /// Идёт запуск или остановка: кнопки заблокированы.
+    pub busy: bool,
+    /// Машины, чей RPC не отвечает; ждём решения владельца.
+    missing: Vec<String>,
+    pub note: String,
+    /// Когда эта программа запустила сервер (опросы старше не считаются).
+    pub started: Option<Instant>,
+    stopping: bool,
+}
+
+/// Чей лог и PID-файл: по выбранному в настройках движку.
+fn managed(engine: &str) -> Managed {
+    Managed::of_engine(engine, paths::home_dir())
+}
+
+/// Что вышло из запуска.
+pub enum Outcome {
+    Started(u32),
+    MissingRpc(Vec<String>),
+    Stopped(bool),
+    Failed(String),
+}
+
+pub fn health(app: &App) -> Health {
+    app.poll
+        .engines
+        .iter()
+        .find(|e| e.distributed)
+        .map_or(Health::Down, |e| e.status.health.clone())
+}
+
+/// `without_missing` — владелец согласился запустить без недоступных машин.
+pub fn start(app: &mut App, without_missing: bool) {
+    if app.server.busy {
+        return;
+    }
+    app.server.note.clear();
+    app.server.missing.clear();
+    let rpc = distributed(&app.cfg.launch.engine);
+    let errors = problems(&app.cfg.launch, &app.cfg.pc);
+    if !errors.is_empty() {
+        app.server.note = errors.join(" ");
+        return;
+    }
+    app.server.busy = true;
+    let launch = app.cfg.launch.clone();
+    let pc = app.cfg.pc.clone();
+    let flags = app.llama_flags.clone();
+    let nodes = if launch.use_rpc && rpc {
+        crate::views::launch::nodes(app)
+    } else {
+        Vec::new()
+    };
+    app.tx.spawn(move |tx| {
+        let run = || -> Outcome {
+            let managed = managed(&launch.engine);
+            if running_any(&paths::home_dir()).is_some() {
+                return Outcome::Failed("Модель уже запущена.".into());
+            }
+            if !bflink_sys::port_free(&pc.server_host, pc.server_port) {
+                return Outcome::Failed(format!(
+                    "Порт {} занят: возможно, модель запущена не этой программой. \
+                     Остановите её там, где запускали, или смените порт.",
+                    pc.server_port
+                ));
+            }
+            let (ready, missing): (Vec<_>, Vec<_>) = nodes.into_iter().partition(|(_, n)| {
+                n.addr.rsplit_once(':').is_some_and(|(host, port)| {
+                    port.parse().is_ok_and(|port| {
+                        bflink_net::tcp_probe(host, port, Duration::from_millis(1500)).is_some()
+                    })
+                })
+            });
+            if !missing.is_empty() && !without_missing {
+                return Outcome::MissingRpc(missing.into_iter().map(|(name, _)| name).collect());
+            }
+            let ready: Vec<RpcNode> = ready.into_iter().map(|(_, n)| n).collect();
+            // ключи сборки llama.cpp ещё не прочитаны — спросим сейчас
+            let flags = if rpc {
+                flags.or_else(|| detect_flags(&flags_dir(&launch, &pc)))
+            } else {
+                None
+            };
+            let cmd = command(&launch, &pc, &ready, flags.as_ref());
+            let pid = match managed.start(&cmd) {
+                Ok(pid) => pid,
+                Err(e) => return Outcome::Failed(format!("Не удалось запустить: {e}")),
+            };
+            // неверные ключи или модель валят процесс сразу
+            std::thread::sleep(Duration::from_millis(1500));
+            if managed.running().is_none() {
+                return Outcome::Failed(format!(
+                    "{} сразу завершился:\n{}",
+                    managed.name(),
+                    managed.log_tail(8)
+                ));
+            }
+            Outcome::Started(pid)
+        };
+        tx.send(Msg::Server(run()));
+    });
+}
+
+pub fn stop(app: &mut App) {
+    if app.server.busy {
+        return;
+    }
+    app.server.busy = true;
+    app.server.stopping = true;
+    // останавливается тот, кто запущен, а не тот, кто сейчас выбран в настройках
+    let engine = app
+        .poll
+        .server
+        .as_ref()
+        .map_or_else(|| app.cfg.launch.engine.clone(), |r| r.name.to_string());
+    app.tx.spawn(move |tx| {
+        let outcome = match managed(&engine).stop() {
+            Ok(stopped) => Outcome::Stopped(stopped),
+            Err(e) => Outcome::Failed(format!("Не удалось остановить: {e}")),
+        };
+        tx.send(Msg::Server(outcome));
+    });
+}
+
+pub fn on_outcome(app: &mut App, outcome: Outcome) {
+    app.server.busy = false;
+    match outcome {
+        Outcome::Started(pid) => {
+            app.server.started = Some(Instant::now());
+            app.log(format!(
+                "Сервер модели запущен, PID {pid}. Идёт загрузка модели."
+            ));
+        }
+        Outcome::MissingRpc(names) => app.server.missing = names,
+        Outcome::Stopped(stopped) => {
+            app.server.started = None;
+            app.log(if stopped {
+                "Модель остановлена."
+            } else {
+                "Останавливать было нечего."
+            });
+        }
+        Outcome::Failed(e) => {
+            app.log(e.clone());
+            app.server.note = e;
+            app.server.stopping = false;
+        }
+    }
+    app.refresh();
+}
+
+/// Вызывается на каждый опрос: замечает, что сервер завершился сам.
+pub fn on_poll(app: &mut App, taken: Instant, was_running: bool, is_running: bool) {
+    if is_running {
+        return;
+    }
+    let started_before = app.server.started.is_some_and(|t| taken > t);
+    if (was_running || started_before) && !app.server.stopping && !app.server.busy {
+        app.server.note = format!(
+            "Сервер модели больше не работает (завершился или остановлен не из этой программы):\n{}",
+            managed(&app.cfg.launch.engine).log_tail(8)
+        );
+        app.log("Сервер модели больше не работает, подробности в логе на вкладке «Запуск».");
+        app.server.started = None;
+    }
+    app.server.stopping = false;
+}
+
+fn uptime(secs: u64) -> String {
+    format!("{}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60)
+}
+
+pub fn controls(app: &mut App, ui: &mut Ui) {
+    let health = health(app);
+    let ours = app.poll.server.clone();
+    let port = app.cfg.pc.server_port;
+    card(ui, |ui| {
+        ui.horizontal(|ui| {
+            section(ui, "Модель");
+            match (&ours, &health) {
+                (Some(_), Health::Ready) => pill(ui, theme::OK, "готова к работе"),
+                (Some(_), _) => pill(ui, theme::WARN, "загружается"),
+                (None, Health::Ready) => pill(ui, theme::SIGNAL, "запущена не этой программой"),
+                (None, Health::Loading) => pill(ui, theme::WARN, "чужой сервер загружается"),
+                (None, Health::Down) => pill(ui, theme::TEXT3, "не запущена"),
+            }
+            if app.server.busy {
+                ui.spinner();
+            }
+        });
+        if let Some(r) = &ours {
+            muted(
+                ui,
+                format!(
+                    "{}, PID {}, порт {}, работает {}",
+                    r.name,
+                    r.pid,
+                    r.port().unwrap_or(port),
+                    uptime(r.uptime_secs())
+                ),
+            );
+        }
+        let external = ours.is_none() && health != Health::Down;
+        if external {
+            muted(
+                ui,
+                format!(
+                    "На порту {port} уже отвечает сервер. Остановить его можно там, где запускали."
+                ),
+            );
+        }
+        ui.horizontal(|ui| {
+            if ours.is_some() {
+                if ui
+                    .add_enabled(!app.server.busy, egui::Button::new("■  Остановить"))
+                    .clicked()
+                {
+                    stop(app);
+                }
+            } else if primary(ui, !app.server.busy && !external, "Запустить").clicked() {
+                start(app, false);
+            }
+        });
+        if !app.server.missing.is_empty() {
+            ui.colored_label(
+                theme::WARN,
+                format!(
+                    "RPC-сервер не отвечает: {}. Запустите его на вкладке «Машины».",
+                    app.server.missing.join(", ")
+                ),
+            );
+            if ui.button("Запустить без этих машин").clicked() {
+                start(app, true);
+            }
+        }
+        if !app.server.note.is_empty() {
+            ui.colored_label(theme::WARN, &app.server.note);
+        }
+    });
+}
+
+/// Хвост лога сервера модели, читается только пока раскрыт.
+pub fn log_card(ui: &mut Ui, engine: &str) {
+    card(ui, |ui| {
+        ui.collapsing("Лог сервера модели", |ui| {
+            let text = managed(engine).log_tail(60);
+            if text.is_empty() {
+                muted(ui, "Лог пуст.");
+            } else {
+                ui.add(egui::Label::new(egui::RichText::new(text).monospace().small()).wrap());
+            }
+        });
+    });
+}

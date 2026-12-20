@@ -1,0 +1,30 @@
+[package]
+name = "bflink-code"
+version = "0.2.0-dev"
+edition = "2021"
+publish = false
+description = "BFCode: универсальный десктопный помощник по коду, документам, текстам и медиа"
+
+[[bin]]
+name = "bfcode"
+path = "src/bin/bfcode.rs"
+
+[dependencies]
+bflink-core = { path = "../bflink-core" }
+base64 = "0.23"
+regex = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+tempfile.workspace = true
+ureq.workspace = true
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Power",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }

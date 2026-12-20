@@ -1,0 +1,39 @@
+{
+  "id": "bf-arma3",
+  "name": "Arma 3: журналы RPT",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Последние журналы RPT Arma 3, их хвост и ошибки скриптов с контекстом.",
+  "tools": [
+    {
+      "name": "rpt_list",
+      "description": "Список журналов RPT (новые сверху)",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "dir": "папка с RPT (по умолчанию %LOCALAPPDATA%\\Arma 3)" },
+      "read_only": true,
+      "timeout_secs": 20
+    },
+    {
+      "name": "rpt_tail",
+      "description": "Последние строки самого свежего RPT",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "lines": "сколько строк (80)", "dir": "папка с RPT" },
+      "read_only": true,
+      "timeout_secs": 20
+    },
+    {
+      "name": "rpt_errors",
+      "description": "Ошибки и предупреждения скриптов из свежего RPT с контекстом и повторами",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "count": "сколько последних ошибок (40)", "dir": "папка с RPT" },
+      "read_only": true,
+      "timeout_secs": 30
+    }
+  ],
+  "commands": [
+    { "name": "rpt", "description": "Разобрать ошибки последнего RPT", "prompt": "Разбери ошибки последнего журнала Arma 3 (bf-arma3/rpt_errors): сгруппируй по причине, найди в проекте файлы и строки, откуда они идут, и предложи исправления.", "skill": "sqf" }
+  ]
+}

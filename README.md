@@ -1,0 +1,218 @@
+# BlackFox Link
+
+**English** · [Українська](#українська)
+
+BlackFox Link is a Windows desktop app that turns several of your own computers into one
+local AI workstation. It runs a large language model split across a desktop PC and other machines
+(laptops, spare PCs), manages the inference engines, and includes **BFCode**, a local coding and
+document agent that works with your own models. No cloud and no central server are required.
+
+Written in Rust with [egui](https://github.com/emilk/egui). No Python needed.
+
+> **Status: experimental (0.2.0-dev).** Expect rough edges and breaking changes. The user interface is
+> currently in Russian.
+
+## Features
+
+**Machines and models**
+- **Machines**: add a laptop or another PC, see its CPU, RAM, GPU and engine state, start and stop
+  `rpc-server` remotely. Machines run the small `bf-agent` node. The agent is paired with the PC by a
+  code that a person confirms on that machine.
+- **One model on several computers**: llama.cpp `llama-server` on the PC plus `rpc-server` on the
+  machines, or the built-in **bfmoe** engine (GGUF: llama, qwen2/3, qwen3moe, gpt-oss; CPU and CUDA).
+- **Models**: local GGUF library with header metadata, Hugging Face search and resumable downloads.
+- **Engines**: llama.cpp, bfmoe, ik_llama.cpp, ExLlamaV3 (TabbyAPI) and others. About 60 engine
+  parameters, each with an explanation, presets and automatic tuning for your GPU memory.
+- **Launch and chat**: one-click launch of the whole cluster, a chat with the running model,
+  network and log views.
+
+**BFCode agent**
+- Works with code, documents (DOCX/PDF/PPTX/MD), spreadsheets (XLSX/CSV), text, images and archives.
+- **Tools made for small local models**:
+  - Files: `glob`, `grep` with context, `tree`, `outline` (functions and classes with line numbers),
+    `read` with line ranges, edits by exact text or by line numbers.
+  - Utilities: `calc` for exact arithmetic, `json_query`, `web_fetch`/`http`, `env_info`.
+  - Tool-call dialects of local models (`{"tool":…,"arguments":…}`, `read_file`, `file_path`…) are
+    normalised automatically.
+- **37 built-in skills** (debug, refactor, write-tests, code-review, security-review, sql, regex,
+  docx, xlsx, local-llm, …). A matching skill is picked automatically from the task text.
+- **Plugins with scripts**: a folder with `plugin.json` and PowerShell (or any other) scripts. Eight
+  built-in plugins provide 27 tools: code stats, TODO scanner, PC health (processes, ports, GPU,
+  disks), git history, developer checks, GGUF metadata, Arma 3 RPT logs and text/encoding checks.
+- **Connectors**: HTTP APIs described in `connectors.json`. llama.cpp, Ollama and LM Studio are
+  built in; SearXNG and GitHub are ready-made templates. API keys come from environment
+  variables (`${env:NAME}`).
+- **MCP** servers (stdio), hooks, project memory, `BFCODE.md` / `CLAUDE.md` / `AGENTS.md`
+  instructions.
+- **Permission modes**:
+  - read-only actions run freely;
+  - file edits, scripts of untrusted plugins and internet requests ask for confirmation unless
+    you choose otherwise;
+  - a "Plan" mode waits for your approval before changing anything.
+
+## Security model
+
+- `bf-agent` talks to Link over a Noise IK channel: the device code is the public key, so a machine
+  can't be impersonated on the network. It accepts only private subnet addresses, and only after
+  pairing.
+- Roles:
+  - *monitoring* is read-only;
+  - *full access* runs actions only after confirmation on the machine;
+  - *owner* runs actions without asking.
+
+  There are no arbitrary commands. The owner's shell stays off until it is enabled on the machine
+  itself.
+- llama.cpp `rpc-server` has no authentication, so its port is opened only for the PC's address.
+- Device keys are stored encrypted with Windows DPAPI for the current user.
+
+## Requirements
+
+- Windows 10 or 11, x64.
+- To build: [Rust](https://rustup.rs) stable (tested with 1.100) and the MSVC toolchain (Visual Studio
+  Build Tools).
+- For inference: [llama.cpp](https://github.com/ggml-org/llama.cpp) binaries and GGUF models. The
+  CUDA path of bfmoe needs an NVIDIA GPU and driver.
+
+## Build and run
+
+```powershell
+git clone https://github.com/donkon773-afk/blackfox-link
+cd blackfox-link
+cargo build --release -p bflink-app -p bf-agent
+.\target\release\bflink.exe
+```
+
+Tests: `cargo test --workspace`. Release package: `powershell -ExecutionPolicy Bypass -File link\scripts\release.ps1`
+creates `dist\BlackFoxLink-<version>-win-x64.zip`, which includes `bf-agent.exe`.
+
+**First machine**:
+1. In Link, open **Machines** → *Add machine* → *Build package* and copy the zip to the machine.
+2. On the machine, run `pair_agent.bat`. It shows the machine's address and code.
+3. In Link, enter the code, send the request and pick a role.
+4. On the machine, run `start_agent.bat` or `install_autostart.bat`.
+
+## Repository layout
+
+```
+link/crates/
+  bflink-app      the window: overview, machines, models, engines, launch, chat, BFCode, network, log
+  bflink-code     BFCode agent: tools, skills, plugins, connectors, MCP, sessions
+  bflink-core     configuration and shared types
+  bflink-net      client for bf-agent nodes, device key, discovery by code
+  bflink-setup    machine package builder and pairing wizard
+  bflink-engines  llama.cpp and other engines, parameter registry, presets, auto-tuning
+  bflink-engine   bfmoe inference engine (CPU / CUDA)
+  bflink-gguf     GGUF header reader
+  bflink-hf       Hugging Face search and downloads
+  bflink-sys      PC information (CPU, RAM, GPUs)
+crates/
+  bf-agent        the machine node (Noise channel, pairing, machine actions)
+  bf-core         device identity, Noise channel, protected storage
+hub/crates/
+  bf-proto        shared protocol contracts used by bf-agent
+link/docs         design notes (bfmoe, cluster, hub connector); mostly in Russian
+```
+
+More detail (in Russian): [link/README.md](link/README.md).
+
+## License
+
+[MIT](LICENSE)
+
+---
+
+## Українська
+
+**BlackFox Link** — настільна програма для Windows, яка об'єднує кілька ваших комп'ютерів в одну
+локальну робочу станцію для ШІ. Вона запускає велику мовну модель, розподілену між основним ПК та
+іншими машинами (ноутбуками, запасними ПК), керує рушіями інференсу й містить **BFCode** — локального
+агента для коду та документів, який працює з вашими власними моделями. Хмара й центральний сервер не
+потрібні.
+
+Написано на Rust з [egui](https://github.com/emilk/egui). Python не потрібен.
+
+> **Стан: експериментальний (0.2.0-dev).** Можливі недоліки та несумісні зміни. Інтерфейс програми
+> наразі російською мовою.
+
+### Можливості
+
+**Машини й моделі**
+- **Машини**: додайте ноутбук чи інший ПК, бачте його процесор, пам'ять, відеокарту та стан рушіїв,
+  віддалено запускайте й зупиняйте `rpc-server`. На машинах працює невеликий вузол `bf-agent`.
+  Вузол пов'язується з ПК за кодом, який людина підтверджує на самій машині.
+- **Одна модель на кількох комп'ютерах**: `llama-server` з llama.cpp на ПК і `rpc-server` на машинах
+  або власний рушій **bfmoe** (GGUF: llama, qwen2/3, qwen3moe, gpt-oss; CPU і CUDA).
+- **Моделі**: локальна бібліотека GGUF з метаданими, пошук на Hugging Face і завантаження з докачуванням.
+- **Рушії**: llama.cpp, bfmoe, ik_llama.cpp, ExLlamaV3 (TabbyAPI) та інші. Близько 60 параметрів
+  із поясненнями, набори параметрів і автоматичний підбір під пам'ять відеокарти.
+- **Запуск і чат**: запуск усього кластера однією кнопкою, чат із запущеною моделлю, мережа й журнал.
+
+**Агент BFCode**
+- Працює з кодом, документами (DOCX/PDF/PPTX/MD), таблицями (XLSX/CSV), текстами, зображеннями й архівами.
+- **Інструменти для невеликих локальних моделей**:
+  - Файли: `glob`, `grep` з контекстом, `tree`, `outline` (функції та класи з номерами рядків),
+    `read` за діапазоном рядків, правки за точним текстом або за номерами рядків.
+  - Утиліти: `calc` для точних обчислень, `json_query`, `web_fetch`/`http`, `env_info`.
+  - Різні формати викликів інструментів від локальних моделей (`{"tool":…,"arguments":…}`,
+    `read_file`, `file_path`…) приводяться до єдиного вигляду автоматично.
+- **37 вбудованих навичок (скілів)**: debug, refactor, write-tests, code-review, security-review, sql,
+  regex, docx, xlsx, local-llm… Відповідна навичка добирається автоматично за текстом завдання.
+- **Плагіни зі скриптами**: тека з `plugin.json` і скриптами PowerShell (або будь-якими іншими).
+  Вісім вбудованих плагінів дають 27 інструментів: статистика коду, пошук TODO, стан ПК (процеси,
+  порти, відеокарта, диски), історія git, перевірки для розробника, метадані GGUF, журнали RPT
+  Arma 3, перевірка тексту й кодувань.
+- **Конектори**: HTTP API, описані в `connectors.json`. llama.cpp, Ollama і LM Studio вбудовані;
+  SearXNG і GitHub — готові шаблони. Ключі API беруться зі змінних середовища (`${env:NAME}`).
+- **MCP**-сервери (stdio), хуки, пам'ять проєкту, інструкції `BFCODE.md` / `CLAUDE.md` / `AGENTS.md`.
+- **Режими дозволів**:
+  - дії лише для читання виконуються вільно;
+  - правки файлів, скрипти недовірених плагінів і запити в інтернет потребують підтвердження,
+    якщо ви не оберете інакше;
+  - режим «План» чекає вашого схвалення, перш ніж щось змінювати.
+
+### Безпека
+
+- `bf-agent` спілкується з Link каналом Noise IK: код пристрою — це відкритий ключ, тож підмінити
+  машину в мережі неможливо. Вузол приймає лише адреси приватної підмережі й лише після пов'язування.
+- Ролі:
+  - *моніторинг* — лише читання;
+  - *повний доступ* — дії лише після підтвердження на машині;
+  - *власник* — дії без запитань.
+
+  Довільних команд немає. Командний рядок власника вимкнено, доки його не ввімкнуть на самій машині.
+- `rpc-server` з llama.cpp не має автентифікації, тому його порт відкривається лише для адреси ПК.
+- Ключі пристроїв зберігаються зашифрованими через Windows DPAPI для поточного користувача.
+
+### Вимоги
+
+- Windows 10 або 11, x64.
+- Для збирання: стабільний [Rust](https://rustup.rs) (перевірено на 1.100) і інструменти MSVC
+  (Visual Studio Build Tools).
+- Для інференсу: бінарні файли [llama.cpp](https://github.com/ggml-org/llama.cpp) і моделі GGUF. Для
+  CUDA в bfmoe потрібні відеокарта NVIDIA й драйвер.
+
+### Збирання й запуск
+
+```powershell
+git clone https://github.com/donkon773-afk/blackfox-link
+cd blackfox-link
+cargo build --release -p bflink-app -p bf-agent
+.\target\release\bflink.exe
+```
+
+Тести: `cargo test --workspace`. Пакет випуску: `powershell -ExecutionPolicy Bypass -File link\scripts\release.ps1`
+створює `dist\BlackFoxLink-<версія>-win-x64.zip`, разом із `bf-agent.exe`.
+
+**Перша машина**:
+1. У Link відкрийте **Машини** → «Додати машину» → «Зібрати пакет» і скопіюйте zip на машину.
+2. На машині запустіть `pair_agent.bat`. Він покаже адресу й код машини.
+3. У Link введіть код, надішліть запит і оберіть роль.
+4. На машині запустіть `start_agent.bat` або `install_autostart.bat`.
+
+### Будова репозиторію
+
+Див. розділ [Repository layout](#repository-layout) вище.
+
+### Ліцензія
+
+[MIT](LICENSE)

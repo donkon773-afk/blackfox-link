@@ -1,0 +1,60 @@
+{
+  "id": "bf-git",
+  "name": "Git: история",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Журнал коммитов, авторство строк, содержимое коммита, ветки и история файла.",
+  "tools": [
+    {
+      "name": "git_log",
+      "description": "Последние коммиты (всего проекта или файла)",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "count": "сколько коммитов (20)", "path": "файл или папка (необязательно)" },
+      "read_only": true,
+      "timeout_secs": 30
+    },
+    {
+      "name": "git_blame",
+      "description": "Кто и когда менял строки файла",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "path": "файл", "start": "первая строка (1)", "end": "последняя строка (start+59)" },
+      "required": ["path"],
+      "read_only": true,
+      "timeout_secs": 30
+    },
+    {
+      "name": "git_show",
+      "description": "Сообщение, файлы и diff коммита",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "rev": "коммит или HEAD~1 (HEAD)" },
+      "read_only": true,
+      "timeout_secs": 30
+    },
+    {
+      "name": "git_branches",
+      "description": "Ветки (локальные и удалённые) по дате последнего коммита",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": {},
+      "read_only": true,
+      "timeout_secs": 30
+    },
+    {
+      "name": "git_file_history",
+      "description": "История изменений одного файла (с переименованиями)",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "path": "файл", "count": "сколько коммитов (15)" },
+      "required": ["path"],
+      "read_only": true,
+      "timeout_secs": 30
+    }
+  ],
+  "commands": [
+    { "name": "changelog", "description": "Changelog по последним коммитам", "prompt": "Составь changelog по последним 30 коммитам (bf-git/git_log count=30): сгруппируй на Добавлено/Изменено/Исправлено, пиши для пользователей.", "skill": "changelog" },
+    { "name": "what-changed", "description": "Что изменилось недавно", "prompt": "Расскажи, что изменилось в проекте за последние 15 коммитов: bf-git/git_log, затем bf-git/git_show для самых крупных." }
+  ]
+}

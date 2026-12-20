@@ -1,0 +1,31 @@
+{
+  "id": "bf-llm",
+  "name": "Локальные модели",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Список файлов GGUF и их метаданные: архитектура, контекст, слои, головы внимания, шаблон чата.",
+  "tools": [
+    {
+      "name": "gguf_list",
+      "description": "Файлы моделей GGUF в папке (или в стандартных папках LM Studio)",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "path": "папка с моделями (можно вне проекта)" },
+      "read_only": true,
+      "timeout_secs": 60
+    },
+    {
+      "name": "gguf_meta",
+      "description": "Метаданные модели GGUF без загрузки весов",
+      "command": "powershell",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
+      "params": { "path": "путь к файлу .gguf" },
+      "required": ["path"],
+      "read_only": true,
+      "timeout_secs": 90
+    }
+  ],
+  "commands": [
+    { "name": "llm-tune", "description": "Подобрать параметры llama.cpp под модель", "prompt": "Подбери параметры запуска llama.cpp для модели: прочитай метаданные (bf-llm/gguf_meta), состояние GPU (bf-system/gpu_status), посчитай бюджет видеопамяти через calc и предложи команду llama-server.", "skill": "local-llm" }
+  ]
+}
