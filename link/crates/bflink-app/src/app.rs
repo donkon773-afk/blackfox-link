@@ -375,7 +375,8 @@ impl App {
                     views::models::on_models(self, rows);
                 }
                 Msg::Exl3(found) => self.models.exl3 = found,
-                Msg::Strata(packs) => self.models.strata = packs,
+                // на учебных снимках настоящих моделей быть не должно
+                Msg::Strata(packs) => self.models.strata = if self.demo { Vec::new() } else { packs },
                 Msg::HfModels(r) => views::models::on_hf_models(self, r),
                 Msg::HfFiles(repo, r) => views::models::on_hf_files(self, repo, r),
                 Msg::HfProgress(name, p) => self.models.progress = Some((name, p)),
