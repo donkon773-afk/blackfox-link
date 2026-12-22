@@ -43,6 +43,28 @@ Written in Rust with [egui](https://github.com/emilk/egui). No Python needed.
 
 </details>
 
+## Screenshots
+
+Taken on a demo profile with a small local model (Qwen3-0.6B).
+
+<table>
+  <tr>
+    <td align="center" valign="top"><a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" width="420" alt="Overview: this PC and connected machines"></a><br><sub>Overview: this PC and connected machines</sub></td>
+    <td align="center" valign="top"><a href="docs/screenshots/launch.png"><img src="docs/screenshots/launch.png" width="420" alt="A running model and ready-made presets"></a><br><sub>A running model and ready-made presets</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="docs/screenshots/launch-parameters.png"><img src="docs/screenshots/launch-parameters.png" width="420" alt="llama.cpp parameters"></a><br><sub>llama.cpp parameters</sub></td>
+    <td align="center" valign="top"><a href="docs/screenshots/parameter-help.png"><img src="docs/screenshots/parameter-help.png" width="420" alt="Built-in explanation of a parameter"></a><br><sub>Built-in explanation of a parameter</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="docs/screenshots/chat.png"><img src="docs/screenshots/chat.png" width="420" alt="Chat with the local model"></a><br><sub>Chat with the local model</sub></td>
+    <td align="center" valign="top"><a href="docs/screenshots/models.png"><img src="docs/screenshots/models.png" width="420" alt="Local GGUF files and Hugging Face"></a><br><sub>Local GGUF files and Hugging Face</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="docs/screenshots/bfcode.png"><img src="docs/screenshots/bfcode.png" width="420" alt="BFCode, the local coding agent"></a><br><sub>BFCode, the local coding agent</sub></td>
+  </tr>
+</table>
+
 ## Features
 
 **Machines and models**
