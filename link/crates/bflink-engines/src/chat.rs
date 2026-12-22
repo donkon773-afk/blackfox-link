@@ -33,16 +33,17 @@ pub struct Summary {
     pub cancelled: bool,
 }
 
-/// `base` — адрес сервера без пути. Отмена проверяется между кусками ответа;
+/// `base` — адрес сервера без пути, `key` — его ключ, если сервер закрыт. Отмена проверяется между кусками ответа;
 /// закрытие соединения останавливает генерацию и на стороне llama-server.
 pub fn stream(
     base: &str,
+    key: Option<&str>,
     messages: &[Message],
     sampling: Sampling,
     cancel: &AtomicBool,
     mut on_piece: impl FnMut(Piece),
 ) -> Result<Summary, String> {
-    let body = json!({
+    let mut body = json!({
         "messages": messages
             .iter()
             .map(|m| json!({ "role": m.role, "content": m.content }))
@@ -51,6 +52,11 @@ pub fn stream(
         "temperature": sampling.temperature,
         "max_tokens": sampling.max_tokens,
     });
+    if bflink_core::strata::seen(base) {
+        // Strata считает рассуждения в тот же предел: без своей доли они съели бы весь ответ
+        body["reasoning_budget_tokens"] = json!(sampling.max_tokens);
+        body["max_tokens"] = json!(sampling.max_tokens * 2);
+    }
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .proxy(None)
         .http_status_as_error(false)
@@ -59,9 +65,13 @@ pub fn stream(
         .build()
         .into();
     let started = Instant::now();
-    let mut response = agent
+    let mut request = agent
         .post(format!("{base}/v1/chat/completions"))
-        .header("Content-Type", "application/json")
+        .header("Content-Type", "application/json");
+    if let Some(key) = key {
+        request = request.header("Authorization", format!("Bearer {key}"));
+    }
+    let mut response = request
         .send(body.to_string())
         .map_err(|e| bflink_i18n::trs(format!("нет связи с моделью: {e}")))?;
     let status = response.status().as_u16();
@@ -171,7 +181,7 @@ mod tests {
             content: "привет".into(),
         }];
         let mut got = Vec::new();
-        let result = stream(base, &messages, SAMPLING, &AtomicBool::new(cancel), |p| {
+        let result = stream(base, None, &messages, SAMPLING, &AtomicBool::new(cancel), |p| {
             got.push(p)
         });
         (result, got)

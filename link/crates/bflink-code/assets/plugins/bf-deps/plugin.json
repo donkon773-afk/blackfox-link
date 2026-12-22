@@ -1,0 +1,31 @@
+{
+  "id": "bf-deps",
+  "name": "Зависимости проекта",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Повторы и устаревшие версии в Cargo.lock, package-lock.json, uv.lock, poetry.lock и requirements.txt. Работает без сети.",
+  "tools": [
+    {
+      "name": "deps_check",
+      "description": "Повторы версий и устаревшие зависимости по lock-файлам, без сети",
+      "command": "python",
+      "args": [
+        "-I",
+        "-B",
+        "{{plugin_dir}}/tools.py"
+      ],
+      "params": {
+        "path": "папка проекта (по умолчанию корень)"
+      },
+      "read_only": true,
+      "timeout_secs": 60
+    }
+  ],
+  "commands": [
+    {
+      "name": "deps",
+      "description": "Проверить зависимости",
+      "prompt": "Запусти bf-deps/deps_check и объясни результат: какие повторы увеличивают сборку, какие обновления безопасны (совместимые версии), какие требуют правок кода. Предложи порядок обновления. Ничего не меняй."
+    }
+  ]
+}

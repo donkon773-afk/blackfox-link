@@ -1,0 +1,32 @@
+{
+  "id": "bf-api",
+  "name": "Проба локального API",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Запрос GET или HEAD к адресу на этом компьютере: код ответа, время, заголовки и строение JSON без значений.",
+  "tools": [
+    {
+      "name": "api_try",
+      "description": "Проверить адрес на localhost: код, время, вид JSON (GET или HEAD)",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{{plugin_dir}}/tools.ps1"
+      ],
+      "params": {
+        "url": "http://127.0.0.1:порт/путь",
+        "method": "GET (по умолчанию) или HEAD",
+        "timeout": "секунд (10, не больше 60)"
+      },
+      "required": [
+        "url"
+      ],
+      "read_only": true,
+      "timeout_secs": 70
+    }
+  ]
+}

@@ -10,6 +10,7 @@ path = "src/main.rs"
 
 [dependencies]
 bflink-i18n = { path = "../bflink-i18n" }
+bf-apps = { path = "../../../crates/bf-apps" }
 bf-core = { path = "../../../crates/bf-core" }
 bflink-code = { path = "../bflink-code" }
 bflink-core = { path = "../bflink-core" }

@@ -1,0 +1,69 @@
+[
+  {
+    "find": {"exe": ["bflink.exe"], "dirs": ["%LOCALAPPDATA%\\Programs\\BlackFox Link", "%ProgramFiles%\\BlackFox Link"]},
+    "app": {
+      "id": "link", "title": "BlackFox Link", "about": "Машины, модели, движки, чат и BFCode в одном окне",
+      "color": "#f97316", "glyph": "L", "ports": [47890],
+      "health": {"kind": "process"}, "launch": {"policy": "user", "agent": false}
+    }
+  },
+  {
+    "find": {"exe": ["bfcode.exe"], "beside": "link"},
+    "app": {
+      "id": "bfcode", "title": "BF-Code", "about": "Помощник по коду и документам в терминале; с окном — вкладка BFCode в Link",
+      "color": "#fbbf24", "glyph": "C",
+      "health": {"kind": "process"}, "open": {"exe": false}, "launch": {"policy": "never", "agent": false}
+    }
+  },
+  {
+    "find": {"exe": ["bfcloud.exe"], "beside": "link"},
+    "app": {
+      "id": "bfcloud", "title": "BFCloud", "about": "Облачные и локальные ИИ-агенты: выбор под задачу и цепочки шагов",
+      "color": "#60a5fa", "glyph": "B",
+      "health": {"kind": "process"}, "launch": {"policy": "user", "agent": false}
+    }
+  },
+  {
+    "find": {"exe": ["strata-desktop.exe"], "dirs": ["%LOCALAPPDATA%\\Programs\\Strata", "%ProgramFiles%\\Strata"]},
+    "app": {
+      "id": "strata", "title": "Strata", "about": "Локальные модели больше видеопамяти: части модели лежат в ОЗУ и на SSD",
+      "color": "#22d3ee", "glyph": "S", "ports": [18500, 47831],
+      "health": {"kind": "process"}, "launch": {"policy": "confirm", "agent": false}
+    }
+  },
+  {
+    "find": {"exe": ["bf-hub.exe"], "listener": {"port": 8765, "process": ["bf-hub.exe"]}},
+    "app": {
+      "id": "hub", "title": "BlackFox Hub", "about": "Узлы, модели и задачи всей сети BlackFox",
+      "color": "#a78bfa", "glyph": "H", "ports": [8765],
+      "health": {"kind": "tcp"}, "launch": {"policy": "never", "agent": false}, "protected": true
+    }
+  },
+  {
+    "find": {"exe": ["bf-harness.exe"], "listener": {"port": 5833, "process": ["bf-harness.exe", "pythonw.exe", "python.exe"]}},
+    "app": {
+      "id": "harness", "title": "Multi-Harness", "about": "Общий пульт ИИ-агентов для ПК и телефона",
+      "color": "#fb7185", "glyph": "M", "ports": [5833],
+      "health": {"kind": "http", "url": "http://127.0.0.1:5833/api/health"},
+      "launch": {"policy": "never", "agent": false}, "protected": true,
+      "mcp": {"name": "blackfox-harness", "url": "http://127.0.0.1:5833/mcp/bfcode"}
+    }
+  },
+  {
+    "find": {"exe": ["onepc-plus.exe", "onepc.exe"], "dirs": ["%ProgramFiles%\\OnePC Plus", "%LOCALAPPDATA%\\Programs\\OnePC Plus"]},
+    "app": {
+      "id": "onepc", "title": "OnePC Plus", "about": "Второй ПК рядом: экран, файлы, процессы и вычисления",
+      "color": "#34d399", "glyph": "O", "ports": [45331, 45321],
+      "health": {"kind": "onepc_dpapi"}, "launch": {"policy": "confirm", "agent": false}, "protected": true,
+      "mcp": {"name": "onepc", "command": "{exe}", "args": ["mcp"]}
+    }
+  },
+  {
+    "find": {"exe": ["war-architect.exe"], "dirs": ["%LOCALAPPDATA%\\Programs\\War Architect"]},
+    "app": {
+      "id": "war-architect", "title": "War Architect", "about": "Подготовка и оптимизация Arma 3",
+      "color": "#f87171", "glyph": "W",
+      "health": {"kind": "process"}, "launch": {"policy": "user", "agent": false}
+    }
+  }
+]

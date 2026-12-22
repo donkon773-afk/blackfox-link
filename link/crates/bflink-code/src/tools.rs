@@ -59,9 +59,12 @@ fn alias(action: &str) -> &str {
         "stat" | "info" | "fileinfo" | "file_stat" => "file_info",
         "remove" | "rm" | "delete_file" | "unlink" => "delete",
         "tests" | "run_tests" => "test",
+        "bash_output" | "read_output" | "background_output" => "shell_output",
+        "kill_shell" | "kill_bash" | "stop_shell" => "shell_stop",
         "plugin" | "run_plugin" | "plugin_tool" | "call_tool" => "tool",
         "connector" | "call_connector" | "api_call" => "connector",
         "mcp" | "call_mcp" | "mcp_tool" => "mcp_call",
+        "mcp_list" | "list_mcp" | "mcp_help" | "mcp_search" => "mcp_tools",
         "memory" | "remember" | "save_memory" => "memory_write",
         "environment" | "system_info" | "sysinfo" => "env_info",
         "jq" | "json" | "json_get" => "json_query",
@@ -320,7 +323,8 @@ fn glob(p: &Project, req: &Value, base: &Path) -> Result<String> {
     } else {
         String::new()
     };
-    Ok(bflink_i18n::trs(format!("{total} совпадений:\n{}{more}", hits.join("\n"))))
+    // имена файлов и строки уходят модели как есть: перевод сломал бы путь и точную замену
+    Ok(format!("{}\n{}{more}", bflink_i18n::trs(format!("{total} совпадений:")), hits.join("\n")))
 }
 
 fn grep(p: &Project, req: &Value, base: &Path) -> Result<String> {
@@ -399,10 +403,11 @@ fn grep(p: &Project, req: &Value, base: &Path) -> Result<String> {
     } else {
         String::new()
     };
-    Ok(bflink_i18n::trs(format!(
-        "{hits} совпадений в {files_hit} файлах:\n{}{tail}",
+    Ok(format!(
+        "{}\n{}{tail}",
+        bflink_i18n::trs(format!("{hits} совпадений в {files_hit} файлах:")),
         clip_chars(&out.join("\n"), 9000)
-    )))
+    ))
 }
 
 fn tree(p: &Project, req: &Value, base: &Path) -> Result<String> {
@@ -504,7 +509,12 @@ fn outline(p: &Project, base: &Path) -> Result<String> {
     if rows.is_empty() {
         return Ok(bflink_i18n::trs(format!("{}: {total} строк, заголовков не найдено", p.relative(base))));
     }
-    Ok(bflink_i18n::trs(format!("{} — {total} строк, {} заголовков:\n{}", p.relative(base), rows.len(), rows.join("\n"))))
+    Ok(format!(
+        "{} — {}\n{}",
+        p.relative(base),
+        bflink_i18n::trs(format!("{total} строк, {} заголовков:", rows.len())),
+        rows.join("\n")
+    ))
 }
 
 fn file_info(p: &Project, base: &Path) -> Result<String> {
@@ -927,21 +937,21 @@ fn type_name(v: &Value) -> String {
 
 // ------------------------------------------------------------ сеть
 
+/// Имя или адрес узла из URL: без порта, имени пользователя и скобок IPv6, строчными буквами.
+pub(crate) fn url_host(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let host_port = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host_port.rsplit_once('@').map_or(host_port, |(_, h)| h);
+    match host.strip_prefix('[') {
+        Some(h) => h.split(']').next().unwrap_or(""),
+        None => host.split(':').next().unwrap_or(""),
+    }
+    .to_lowercase()
+}
+
 /// Адрес этого ПК или локальной сети: такие запросы не уходят в интернет.
 pub fn is_local_url(url: &str) -> bool {
-    let rest = url
-        .split_once("://")
-        .map_or(url, |(_, r)| r);
-    let host_port = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let host = host_port
-        .rsplit_once('@')
-        .map_or(host_port, |(_, h)| h);
-    let host = if let Some(h) = host.strip_prefix('[') {
-        h.split(']').next().unwrap_or("")
-    } else {
-        host.split(':').next().unwrap_or("")
-    }
-    .to_lowercase();
+    let host = url_host(url);
     if host == "localhost" || host.ends_with(".localhost") || host == "::1" {
         return true;
     }
@@ -1142,7 +1152,7 @@ const fn doc(name: &'static str, group: &'static str, read_only: bool, summary: 
     ToolDoc { name, group, read_only, summary, example }
 }
 
-static CATALOG: [ToolDoc; 46] = [
+static CATALOG: [ToolDoc; 49] = [
     doc("list", "Файлы", true, "Содержимое папки", r#"{"action":"list","path":"src"}"#),
     doc("tree", "Файлы", true, "Дерево папки с размерами (depth 1–8)", r#"{"action":"tree","path":".","depth":2}"#),
     doc("glob", "Файлы", true, "Файлы по шаблону: *.rs, src/**/*.py, *.{md,txt}", r#"{"action":"glob","pattern":"**/*.rs"}"#),
@@ -1160,6 +1170,8 @@ static CATALOG: [ToolDoc; 46] = [
     doc("delete", "Правка", false, "Удалить файл", r#"{"action":"delete","path":"old.txt"}"#),
     doc("test", "Запуск", false, "Тесты: cargo, pytest, unittest", r#"{"action":"test","runner":"cargo"}"#),
     doc("shell", "Запуск", false, "Команда PowerShell в папке проекта", r#"{"action":"shell","command":"Get-ChildItem"}"#),
+    doc("shell_output", "Запуск", true, "Новый вывод фоновой команды (shell с \"background\":true)", r#"{"action":"shell_output","id":"b1"}"#),
+    doc("shell_stop", "Запуск", false, "Остановить фоновую команду", r#"{"action":"shell_stop","id":"b1"}"#),
     doc("terminal_read", "Запуск", true, "Последний вывод терминала BFCode", r#"{"action":"terminal_read"}"#),
     doc("calc", "Расчёты", true, "Точный расчёт: + - * / % ^, sqrt, log, round(x;2), min(a;b)", r#"{"action":"calc","expr":"(1024*0.85)^2/3"}"#),
     doc("now", "Расчёты", true, "Сегодняшние дата, время и день недели", r#"{"action":"now"}"#),
@@ -1180,6 +1192,7 @@ static CATALOG: [ToolDoc; 46] = [
     doc("connector", "Расширения", false, "Вызов коннектора (HTTP API из connectors.json)", r#"{"action":"connector","name":"llama","endpoint":"health"}"#),
     doc("tool", "Расширения", false, "Инструмент плагина (скрипт)", r#"{"action":"tool","name":"bf-todo/todos","args":{"path":"."}}"#),
     doc("mcp_call", "Расширения", false, "Инструмент MCP-сервера", r#"{"action":"mcp_call","server":"fs","tool":"read_file","args":{}}"#),
+    doc("mcp_tools", "Расширения", true, "Найти инструмент MCP и его параметры", r#"{"action":"mcp_tools","server":"arma3","query":"class"}"#),
     doc("skill_list", "Расширения", true, "Список скиллов", r#"{"action":"skill_list"}"#),
     doc("skill_load", "Расширения", true, "Подробные инструкции скилла", r#"{"action":"skill_load","name":"debug"}"#),
     doc("tool_help", "Расширения", true, "Подробности и пример действия", r#"{"action":"tool_help","name":"grep"}"#),
@@ -1193,6 +1206,22 @@ static CATALOG: [ToolDoc; 46] = [
 
 pub fn catalog() -> &'static [ToolDoc] {
     &CATALOG
+}
+
+/// Действия движка, которых нет в справочнике: они нужны интерфейсу или редки.
+const EXTRA_ACTIONS: [&str; 14] = [
+    "archive_create", "git_branch", "git_push", "browser_open", "windows_list", "screen_shot", "computer_click",
+    "computer_type", "artifact_save", "chapter", "side_session", "handoff", "list_agents", "send_message",
+];
+
+/// Знает ли движок такое действие (иначе это может быть имя инструмента MCP).
+pub fn known_action(action: &str) -> bool {
+    CATALOG.iter().any(|d| d.name == action) || EXTRA_ACTIONS.contains(&action)
+}
+
+/// Имена всех действий движка.
+pub fn action_names() -> impl Iterator<Item = &'static str> {
+    CATALOG.iter().map(|d| d.name).chain(EXTRA_ACTIONS)
 }
 
 /// Справка по действию или их краткий список.

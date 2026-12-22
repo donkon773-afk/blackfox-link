@@ -1,0 +1,37 @@
+{
+  "id": "bf-lint",
+  "name": "Проверка кода линтером",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "cargo clippy, ruff и eslint, если они установлены: короткий список замечаний по файлам. Ничего не скачивает и не исправляет сам.",
+  "tools": [
+    {
+      "name": "lint",
+      "description": "Запустить линтеры проекта (clippy, ruff, eslint) и показать замечания кратко",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{{plugin_dir}}/tools.ps1"
+      ],
+      "params": {
+        "path": "папка проекта (по умолчанию корень)",
+        "tool": "clippy, ruff или eslint (по умолчанию все подходящие)",
+        "package": "крейт для clippy",
+        "count": "сколько замечаний показать (40)"
+      },
+      "read_only": false,
+      "timeout_secs": 600
+    }
+  ],
+  "commands": [
+    {
+      "name": "lint",
+      "description": "Проверить проект линтером и разобрать замечания",
+      "prompt": "Запусти bf-lint/lint. Раздели замечания на настоящие ошибки, спорные места и стиль. По первым покажи файл, строку и правку; стиль просто перечисли числом. Ничего не меняй без согласия."
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "id": "bf-logs",
+  "name": "Журналы программ",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Хвост журнала и сгруппированные ошибки: что повторяется, сколько раз, когда началось.",
+  "tools": [
+    {
+      "name": "log_tail",
+      "description": "Последние строки журнала, можно с отбором по тексту",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{{plugin_dir}}/tools.ps1"
+      ],
+      "params": {
+        "path": "файл журнала в проекте",
+        "lines": "сколько строк (80)",
+        "grep": "показать только строки с этим текстом"
+      },
+      "required": [
+        "path"
+      ],
+      "read_only": true,
+      "timeout_secs": 30
+    },
+    {
+      "name": "log_errors",
+      "description": "Ошибки журнала группами: сколько раз, первая и последняя строка",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{{plugin_dir}}/tools.ps1"
+      ],
+      "params": {
+        "path": "файл журнала в проекте",
+        "count": "сколько групп (20)"
+      },
+      "required": [
+        "path"
+      ],
+      "read_only": true,
+      "timeout_secs": 60
+    }
+  ],
+  "commands": [
+    {
+      "name": "log-report",
+      "description": "Разобрать ошибки журнала",
+      "prompt": "Найди в проекте файлы журналов (спроси, какой нужен, если их несколько), запусти bf-logs/log_errors и объясни: что сломалось первым, что лишь следствие, какой код это пишет и что проверить дальше."
+    }
+  ]
+}

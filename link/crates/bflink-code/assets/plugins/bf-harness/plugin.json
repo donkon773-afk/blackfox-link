@@ -1,0 +1,27 @@
+{
+  "id": "bf-harness",
+  "name": "Multi-Harness: состояние",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Отвечает ли локальный хаб BlackFox Multi-Harness и какой он версии. Без токена.",
+  "tools": [
+    {
+      "name": "harness_health",
+      "description": "Отвечает ли локальный Multi-Harness и его версия",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{{plugin_dir}}/tools.ps1"
+      ],
+      "params": {
+        "port": "порт (5833)"
+      },
+      "read_only": true,
+      "timeout_secs": 60
+    }
+  ]
+}

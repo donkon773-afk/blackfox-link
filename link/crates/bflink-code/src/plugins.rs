@@ -19,7 +19,8 @@
 //!
 //! «Только чтение» из манифеста действует лишь для плагинов, которым пользователь доверяет
 //! (встроенный набор доверен сразу): иначе любой чужой плагин объявил бы себя безопасным
-//! и запускался бы без вопроса.
+//! и запускался бы без вопроса. Плагин из папки проекта приходит вместе с чужим репозиторием:
+//! доверия у него не бывает, и плагин пользователя с тем же id он не подменяет.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -60,7 +61,7 @@ pub struct PluginTool {
     pub read_only: bool,
 }
 
-/// Команда `/имя`: готовый запрос к агенту (и, по желанию, скилл).
+/// Команда `/имя`: готовый запрос к агенту (и, по желанию, скилл и агент).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PluginCommand {
     pub name: String,
@@ -69,6 +70,9 @@ pub struct PluginCommand {
     pub prompt: String,
     #[serde(default)]
     pub skill: String,
+    /// Агент, на которого команда переключает сессию.
+    #[serde(default)]
+    pub agent: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -103,6 +107,9 @@ pub struct PluginDef {
     /// Пользователь доверяет плагину: его инструменты «только чтение» идут без вопроса.
     #[serde(skip)]
     pub trusted: bool,
+    /// Лежит в папке проекта, а не в профиле: доверять ему нельзя.
+    #[serde(skip)]
+    pub project: bool,
 }
 
 impl PluginDef {
@@ -172,7 +179,9 @@ fn roots(project_root: Option<&Path>) -> Vec<PathBuf> {
 pub fn load_plugins(project_root: Option<&Path>) -> Vec<PluginDef> {
     let state = PluginState::load();
     let mut out: Vec<PluginDef> = Vec::new();
+    let home = plugins_home();
     for root in roots(project_root) {
+        let own = root == home;
         let Ok(rd) = fs::read_dir(&root) else { continue };
         let mut dirs: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
         dirs.sort();
@@ -189,13 +198,17 @@ pub fn load_plugins(project_root: Option<&Path>) -> Vec<PluginDef> {
                 p.name = p.id.clone();
             }
             p.path = dir.to_string_lossy().into_owned();
-            p.builtin = dir.join(BUILTIN_MARK).is_file();
+            if !own && out.iter().any(|x| x.id.eq_ignore_ascii_case(&p.id)) {
+                continue;
+            }
+            // метку встроенного набора и доверие папка проекта выдала бы себе сама
+            p.builtin = own && dir.join(BUILTIN_MARK).is_file();
+            p.project = !own;
             let choice = state.plugins.get(&p.id).cloned().unwrap_or_default();
             if let Some(e) = choice.enabled {
                 p.enabled = e;
             }
-            p.trusted = choice.trusted.unwrap_or(p.builtin);
-            // проектный плагин с тем же id заменяет общий
+            p.trusted = own && choice.trusted.unwrap_or(p.builtin);
             if let Some(pos) = out.iter().position(|x| x.id == p.id) {
                 out[pos] = p;
             } else {
@@ -262,6 +275,31 @@ fn substitute(template: &str, plugin_dir: &Path, work_dir: &Path, args: &serde_j
         s = s.replace(&format!("{{{{{k}}}}}"), &arg_text(v));
     }
     s
+}
+
+/// Уведут ли такие аргументы инструмент в сеть: `\\узел\папка` Windows открывает по сети, а в имени
+/// узла ушёл бы и текст проекта. Такой вызов «только чтением» не считается.
+pub fn reach_network(args: &Value) -> bool {
+    match args {
+        Value::String(s) => network_path(s),
+        Value::Array(a) => a.iter().any(reach_network),
+        Value::Object(o) => o.iter().any(|(k, v)| reach_network(v) || (k.eq_ignore_ascii_case("host") && !local_host(&arg_text(v)))),
+        _ => false,
+    }
+}
+
+/// Черта бывает и прямой, а перед путём может стоять имя провайдера PowerShell: `FileSystem::\\узел`,
+/// `FileSystem::\??\UNC\узел`.
+fn network_path(text: &str) -> bool {
+    let p = text.trim_matches(|c: char| c.is_whitespace() || matches!(c, '"' | '\'')).replace('/', "\\").to_lowercase();
+    let p = p.rsplit("::").next().unwrap_or(&p).trim_start();
+    p.starts_with("\\\\") || p.starts_with("\\?") || p.starts_with("file:")
+}
+
+fn local_host(host: &str) -> bool {
+    let host = host.trim().to_lowercase();
+    let url = format!("http://{host}/");
+    host.is_empty() || host == "::1" || (crate::tools::url_host(&url) == host && crate::tools::is_local_url(&url))
 }
 
 /// Запускает инструмент плагина. Аргументы — объект JSON.
@@ -364,12 +402,23 @@ pub fn commands(plugins: &[PluginDef]) -> Vec<(String, String, String, String)> 
         .collect()
 }
 
+/// Агент, на которого переключает команда `/имя`, если он указан в манифесте.
+pub fn command_agent(plugins: &[PluginDef], name: &str) -> Option<String> {
+    plugins
+        .iter()
+        .filter(|p| p.enabled)
+        .flat_map(|p| &p.commands)
+        .find(|c| c.name.eq_ignore_ascii_case(name))
+        .map(|c| c.agent.trim().to_string())
+        .filter(|a| !a.is_empty())
+}
+
 // ------------------------------------------------------------ встроенный набор
 
 /// Файл-метка встроенного плагина: внутри — версия набора.
 const BUILTIN_MARK: &str = ".bfcode-builtin";
 /// Поднимать при любом изменении файлов набора: установленные копии обновятся.
-pub const BUILTIN_PACK_VERSION: &str = "2026.12.20-1";
+pub const BUILTIN_PACK_VERSION: &str = "2026.12.22-4";
 
 /// Общее начало всех `tools.ps1`: `Arg`, `InRoot`, `RelPath`, `Get-ProjectFiles`, `Size`.
 const PRELUDE: &str = include_str!("../assets/plugins/_prelude.ps1");
@@ -390,8 +439,23 @@ const BUILTIN_FILES: &[(&str, &str, &str)] = &[
     ("bf-llm", "tools.ps1", include_str!("../assets/plugins/bf-llm/tools.ps1")),
     ("bf-arma3", "plugin.json", include_str!("../assets/plugins/bf-arma3/plugin.json")),
     ("bf-arma3", "tools.ps1", include_str!("../assets/plugins/bf-arma3/tools.ps1")),
+    ("bf-arma3", "commands.txt", include_str!("../assets/plugins/bf-arma3/commands.txt")),
     ("bf-text", "plugin.json", include_str!("../assets/plugins/bf-text/plugin.json")),
     ("bf-text", "tools.ps1", include_str!("../assets/plugins/bf-text/tools.ps1")),
+    ("bf-lint", "plugin.json", include_str!("../assets/plugins/bf-lint/plugin.json")),
+    ("bf-lint", "tools.ps1", include_str!("../assets/plugins/bf-lint/tools.ps1")),
+    ("bf-sqlite", "plugin.json", include_str!("../assets/plugins/bf-sqlite/plugin.json")),
+    ("bf-sqlite", "tools.py", include_str!("../assets/plugins/bf-sqlite/tools.py")),
+    ("bf-logs", "plugin.json", include_str!("../assets/plugins/bf-logs/plugin.json")),
+    ("bf-logs", "tools.ps1", include_str!("../assets/plugins/bf-logs/tools.ps1")),
+    ("bf-deps", "plugin.json", include_str!("../assets/plugins/bf-deps/plugin.json")),
+    ("bf-deps", "tools.py", include_str!("../assets/plugins/bf-deps/tools.py")),
+    ("bf-api", "plugin.json", include_str!("../assets/plugins/bf-api/plugin.json")),
+    ("bf-api", "tools.ps1", include_str!("../assets/plugins/bf-api/tools.ps1")),
+    ("bf-strata", "plugin.json", include_str!("../assets/plugins/bf-strata/plugin.json")),
+    ("bf-strata", "tools.ps1", include_str!("../assets/plugins/bf-strata/tools.ps1")),
+    ("bf-harness", "plugin.json", include_str!("../assets/plugins/bf-harness/plugin.json")),
+    ("bf-harness", "tools.ps1", include_str!("../assets/plugins/bf-harness/tools.ps1")),
 ];
 
 /// Ставит или обновляет встроенный набор в `%APPDATA%\BlackFoxLink\bfcode\plugins`.
@@ -470,6 +534,27 @@ mod tests {
         assert!(find_tool(&plugins, "same").is_err());
         assert_eq!(find_tool(&plugins, "b/same").unwrap().0.id, "b");
         assert!(find_tool(&plugins, "off").is_err());
+    }
+
+    #[test]
+    fn network_arguments_are_seen_in_any_spelling() {
+        use serde_json::json;
+        for args in [
+            json!({"path": r"\\host\share"}), json!({"path": "//host/share"}), json!({"path": r" /\host\x"}), json!({"path": r"\\?\UNC\host\x"}),
+            json!({"path": r"FileSystem::\\host\x"}), json!({"path": "file://host/x"}), json!({"path": r"\??\UNC\host\x"}),
+            json!({"path": r"FileSystem::\??\UNC\host\x"}), json!({"path": r"Microsoft.PowerShell.Core\FileSystem:://host/x"}), json!({"deep": {"list": [1, r"\\host\x"]}}),
+            json!({"host": "text.example.com", "port": 80}), json!({"Host": "127.0.0.1/x.example.com"}), json!({"host": 134744072}),
+        ] {
+            assert!(reach_network(&args), "{args}");
+        }
+        for args in [
+            json!({}), Value::Null, json!({"path": r"D:\models"}), json!({"path": r"D:\\models\\a.gguf"}), json!({"path": "src/a.rs"}),
+            json!({"url": "http://127.0.0.1:8080/x"}), json!({"grep": r"a\\b // c"}), json!({"sql": "SELECT 'http://x'"}), json!({"dir": r"%LOCALAPPDATA%\Arma 3"}),
+            json!({"host": "127.0.0.1", "port": 80}), json!({"host": "192.168.0.5"}), json!({"host": "localhost"}), json!({"host": "::1"}),
+            json!({"path": r"FileSystem::D:\models"}), json!({"text": "std::fs::read"}),
+        ] {
+            assert!(!reach_network(&args), "{args}");
+        }
     }
 
     /// Полный путь: установка набора → manifest → run_tool → PowerShell → вывод с кириллицей.

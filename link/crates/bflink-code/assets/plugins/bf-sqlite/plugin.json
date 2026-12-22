@@ -1,0 +1,48 @@
+{
+  "id": "bf-sqlite",
+  "name": "SQLite: чтение баз",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Схема и запросы SELECT к файлам SQLite из папки проекта. Базу не меняет: она открывается только для чтения.",
+  "tools": [
+    {
+      "name": "sql_schema",
+      "description": "Таблицы SQLite: колонки, ключи, индексы, число строк",
+      "command": "python",
+      "args": [
+        "-I",
+        "-B",
+        "{{plugin_dir}}/tools.py"
+      ],
+      "params": {
+        "path": "файл базы в проекте"
+      },
+      "required": [
+        "path"
+      ],
+      "read_only": true,
+      "timeout_secs": 30
+    },
+    {
+      "name": "sql_query",
+      "description": "Один запрос SELECT к базе SQLite (только чтение)",
+      "command": "python",
+      "args": [
+        "-I",
+        "-B",
+        "{{plugin_dir}}/tools.py"
+      ],
+      "params": {
+        "path": "файл базы в проекте",
+        "sql": "запрос SELECT, WITH или EXPLAIN QUERY PLAN",
+        "limit": "сколько строк (50, не больше 500)"
+      },
+      "required": [
+        "path",
+        "sql"
+      ],
+      "read_only": true,
+      "timeout_secs": 30
+    }
+  ]
+}

@@ -8,16 +8,25 @@
 //! Перенос Python-версии `bflink/bfcode.py` один к одному: те же действия, тексты ошибок,
 //! лимиты и проверки путей, чтобы обе версии вели себя одинаково на одних задачах.
 
+pub mod arma;
 pub mod agent;
 pub mod attachments;
 pub mod automation;
+pub mod background;
+pub mod checkpoints;
+mod context;
 mod diff;
 pub mod extensibility;
 pub mod connectors;
+pub mod endpoints;
 pub mod git_ops;
+pub mod mcp;
+mod pages;
+pub mod permissions;
 pub mod plugins;
 pub mod providers;
 pub mod qr;
+mod reply;
 pub mod session;
 pub mod tools;
 pub mod util;
@@ -151,6 +160,16 @@ pub(crate) fn linked(meta: &fs::Metadata) -> bool {
 
 fn is_linked(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| linked(&m))
+}
+
+/// Короткое имя Windows (`ENV~1`, `GIT~1`) открывает файл в обход [`allowed`]: проверяется
+/// настоящее имя. Обычный файл с `~1` в имени под запрет не попадает.
+fn is_short_name(path: &Path, name: &str) -> bool {
+    let tilde = name.as_bytes().windows(2).any(|w| w[0] == b'~' && w[1].is_ascii_digit());
+    tilde
+        && fs::canonicalize(path).is_ok_and(|real| {
+            real.file_name().is_none_or(|r| r.to_string_lossy().to_lowercase() != name.to_lowercase())
+        })
 }
 
 pub(crate) fn read_file(path: &Path) -> Result<String> {
@@ -301,6 +320,9 @@ impl Project {
                     if is_linked(&path) {
                         return Err(bad(bflink_i18n::tr("Ссылки запрещены")));
                     }
+                    if is_short_name(&path, p) {
+                        return Err(bad(bflink_i18n::tr("Путь запрещён")));
+                    }
                 }
                 _ => return Err(bad(bflink_i18n::tr("Путь запрещён"))),
             }
@@ -381,6 +403,17 @@ impl Project {
         approve: &mut dyn FnMut(&str, &str) -> bool,
         readonly: bool,
     ) -> Result<String> {
+        self.execute_until(request, approve, readonly, None)
+    }
+
+    /// То же, что [`Self::execute`]; `stop` прерывает запущенные тесты.
+    pub(crate) fn execute_until(
+        &mut self,
+        request: &Value,
+        approve: &mut dyn FnMut(&str, &str) -> bool,
+        readonly: bool,
+        stop: Option<&AtomicBool>,
+    ) -> Result<String> {
         let action = text_arg(request, "action")?;
         let name = match &request["path"] {
             Value::Null => ".",
@@ -428,7 +461,7 @@ impl Project {
                 return tools::project_tool(self, action, request, &path)
             }
             _ if readonly => return Err(bad(bflink_i18n::tr("Только чтение"))),
-            "test" => return self.test(text_arg(request, "runner")?, approve),
+            "test" => return self.test(text_arg(request, "runner")?, approve, stop),
             _ => {}
         }
         let existed = fs::symlink_metadata(&path).is_ok();
@@ -583,7 +616,7 @@ impl Project {
         Ok(bflink_i18n::trs(format!("Записан {name}")))
     }
 
-    fn test(&self, runner: &str, approve: &mut dyn FnMut(&str, &str) -> bool) -> Result<String> {
+    fn test(&self, runner: &str, approve: &mut dyn FnMut(&str, &str) -> bool, stop: Option<&AtomicBool>) -> Result<String> {
         let python = std::env::var("BFCODE_PYTHON").unwrap_or_else(|_| "python".into());
         let command: Vec<String> = match runner {
             "unittest" => vec![python, "-m".into(), "unittest".into(), "discover".into(), "-s".into(), "tests".into()],
@@ -620,7 +653,7 @@ impl Project {
             if let Some(status) = child.try_wait()? {
                 break status;
             }
-            let reason = if self.stop.as_ref().is_some_and(|f| f.load(Ordering::Relaxed)) {
+            let reason = if self.stop.as_deref().into_iter().chain(stop).any(|f| f.load(Ordering::Relaxed)) {
                 bflink_i18n::tr("Тесты остановлены").to_string()
             } else if started.elapsed() > TEST_TIMEOUT {
                 bflink_i18n::trs(format!("Тесты не уложились в {} с", TEST_TIMEOUT.as_secs()))

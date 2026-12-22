@@ -1,0 +1,27 @@
+{
+  "id": "bf-strata",
+  "name": "Strata: состояние",
+  "version": "1.0.0",
+  "author": "BlackFox",
+  "description": "Запущен ли локальный сервер моделей Strata, какая модель загружена, контекст и скорость.",
+  "tools": [
+    {
+      "name": "strata_status",
+      "description": "Strata: запущена ли, какая модель, контекст, скорость",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{{plugin_dir}}/tools.ps1"
+      ],
+      "params": {
+        "port": "порт, если он нестандартный"
+      },
+      "read_only": true,
+      "timeout_secs": 60
+    }
+  ]
+}

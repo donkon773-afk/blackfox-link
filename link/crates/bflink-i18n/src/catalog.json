@@ -1884,10 +1884,10 @@
 "uk": "У буфері обміну немає зображення."
 },
 {
-"ru": "Команды BFCode: /permissions, /config, /compact, /mcp, /ship, /steward, /explain-usage, /loop <сек> <задача>, /schedule, /workflow <задача>, ultracode. Любой скилл — /имя (debug, refactor, write-tests, code-review, security-review, docx, xlsx, pdf, sql, regex, local-llm, sqf…), команды плагинов — /project-stats, /todo-report, /changelog, /what-changed, /pc-health, /llm-tune, /rpt. Полный список — вкладка «Расширения».",
+"ru": "Команды BFCode: /permissions, /config, /compact, /mcp, /ship, /steward, /explain-usage, /loop <сек> <задача>, /schedule, /workflow <задача>, ultracode. /rewind — вернуть файлы к состоянию до последнего хода, /rewind list — список ходов. Любой скилл — /имя (debug, refactor, write-tests, code-review, security-review, docx, xlsx, pdf, sql, regex, local-llm…), команды плагинов — /project-stats, /todo-report, /changelog, /what-changed, /pc-health, /llm-tune, /lint, /deps, /log-report. Arma 3 — /arma <задача>, /arma-check, /arma-rpt, /arma-mod, /arma-mission, /arma-class. Полный список — вкладка «Расширения».",
 "kind": "plain",
-"en": "BFCode commands: /permissions, /config, /compact, /mcp, /ship, /steward, /explain-usage, /loop <sec> <task>, /schedule, /workflow <task>, ultracode. Any skill — /name (debug, refactor, write-tests, code-review, security-review, docx, xlsx, pdf, sql, regex, local-llm, sqf…), plugin commands — /project-stats, /todo-report, /changelog, /what-changed, /pc-health, /llm-tune, /rpt. Full list — the “Extensions” tab.",
-"uk": "Команди BFCode: /permissions, /config, /compact, /mcp, /ship, /steward, /explain-usage, /loop <сек> <завдання>, /schedule, /workflow <завдання>, ultracode. Будь-яка навичка — /ім'я (debug, refactor, write-tests, code-review, security-review, docx, xlsx, pdf, sql, regex, local-llm, sqf…), команди плагінів — /project-stats, /todo-report, /changelog, /what-changed, /pc-health, /llm-tune, /rpt. Повний список — вкладка «Розширення»."
+"en": "BFCode commands: /permissions, /config, /compact, /mcp, /ship, /steward, /explain-usage, /loop <sec> <task>, /schedule, /workflow <task>, ultracode. /rewind — restore files to how they were before the last turn, /rewind list — list of turns. Any skill — /name (debug, refactor, write-tests, code-review, security-review, docx, xlsx, pdf, sql, regex, local-llm…), plugin commands — /project-stats, /todo-report, /changelog, /what-changed, /pc-health, /llm-tune, /lint, /deps, /log-report. Arma 3 — /arma <task>, /arma-check, /arma-rpt, /arma-mod, /arma-mission, /arma-class. Full list — the “Extensions” tab.",
+"uk": "Команди BFCode: /permissions, /config, /compact, /mcp, /ship, /steward, /explain-usage, /loop <сек> <завдання>, /schedule, /workflow <завдання>, ultracode. /rewind — повернути файли до стану перед останнім ходом, /rewind list — список ходів. Будь-яка навичка — /ім'я (debug, refactor, write-tests, code-review, security-review, docx, xlsx, pdf, sql, regex, local-llm…), команди плагінів — /project-stats, /todo-report, /changelog, /what-changed, /pc-health, /llm-tune, /lint, /deps, /log-report. Arma 3 — /arma <завдання>, /arma-check, /arma-rpt, /arma-mod, /arma-mission, /arma-class. Повний список — вкладка «Розширення»."
 },
 {
 "ru": "Выберите режим разрешений в выпадающем списке над полем ввода.",
@@ -9708,10 +9708,10 @@
 "uk": "\n… і ще {} (уточніть шаблон)"
 },
 {
-"ru": "{} совпадений:\n{}{}",
+"ru": "{} совпадений:",
 "kind": "template",
-"en": "{} matches:\n{}{}",
-"uk": "{} збігів:\n{}{}"
+"en": "{} matches:",
+"uk": "{} збігів:"
 },
 {
 "ru": "Нужен pattern (регулярное выражение)",
@@ -9738,10 +9738,10 @@
 "uk": "\n… показано перші {} збігів, уточніть pattern або glob"
 },
 {
-"ru": "{} совпадений в {} файлах:\n{}{}",
+"ru": "{} совпадений в {} файлах:",
 "kind": "template",
-"en": "{} matches in {} files:\n{}{}",
-"uk": "{} збігів у {} файлах:\n{}{}"
+"en": "{} matches in {} files:",
+"uk": "{} збігів у {} файлах:"
 },
 {
 "ru": "… (дерево обрезано: уменьшите depth или укажите вложенную папку)",
@@ -9798,10 +9798,10 @@
 "uk": "{}: {} рядків, заголовків не знайдено"
 },
 {
-"ru": "{} — {} строк, {} заголовков:\n{}",
+"ru": "{} строк, {} заголовков:",
 "kind": "template",
-"en": "{} — {} lines, {} headings:\n{}",
-"uk": "{} — {} рядків, {} заголовків:\n{}"
+"en": "{} lines, {} headings:",
+"uk": "{} рядків, {} заголовків:"
 },
 {
 "ru": "{}/ — папка: файлов {}{}, {}; изменена {}",
@@ -13150,5 +13150,2975 @@
 "kind": "plain",
 "en": "None set. Paths are added on the “Engines” tab.",
 "uk": "Не задано. Шляхи додаються на вкладці «Рушії»."
+},
+{
+"ru": "Запустить MCP-сервер из папки проекта?",
+"kind": "plain",
+"en": "Start the MCP server from the project folder?",
+"uk": "Запустити MCP-сервер із теки проєкту?"
+},
+{
+"ru": "Сервер описан в папке проекта и запустит:",
+"kind": "plain",
+"en": "The server comes from the project folder and will run:",
+"uk": "Сервер описано в теці проєкту, він запустить:"
+},
+{
+"ru": "Вложение",
+"kind": "plain",
+"en": "Attachment",
+"uk": "Вкладення"
+},
+{
+"ru": "Личные инструкции из профиля (CLAUDE.md, BFCODE.md, предпочтения) не отправлены: модель работает не на этом ПК",
+"kind": "plain",
+"en": "Personal instructions from your profile (CLAUDE.md, BFCODE.md, preferences) were not sent: the model does not run on this PC",
+"uk": "Особисті інструкції з профілю (CLAUDE.md, BFCODE.md, уподобання) не надіслано: модель працює не на цьому ПК"
+},
+{
+"ru": "Не найден агент, выбранный для сессии:",
+"kind": "plain",
+"en": "The agent chosen for this session was not found:",
+"uk": "Не знайдено агента, вибраного для сесії:"
+},
+{
+"ru": "Выполнять хуки этого проекта?",
+"kind": "plain",
+"en": "Run this project's hooks?",
+"uk": "Виконувати хуки цього проєкту?"
+},
+{
+"ru": "Эти команды из папки проекта будут запускаться сами, без вопроса. «Всегда» действует, пока файл не изменится.",
+"kind": "plain",
+"en": "These commands from the project folder will run on their own, without asking. “Always” holds until the file changes.",
+"uk": "Ці команди з теки проєкту запускатимуться самі, без запитання. «Завжди» діє, доки файл не зміниться."
+},
+{
+"ru": "Хуки проекта не выполняются: вы им не доверяете",
+"kind": "plain",
+"en": "Project hooks do not run: you have not trusted them",
+"uk": "Хуки проєкту не виконуються: ви їм не довіряєте"
+},
+{
+"ru": "Действие отклонено пользователем.",
+"kind": "plain",
+"en": "The action was denied by the user.",
+"uk": "Дію відхилено користувачем."
+},
+{
+"ru": "Модель несколько раз прислала действие с ошибкой, оно не выполнено.",
+"kind": "plain",
+"en": "The model sent a malformed action several times; it was not run.",
+"uk": "Модель кілька разів надіслала дію з помилкою, її не виконано."
+},
+{
+"ru": "Ответ модели не разобран, прошу повторить",
+"kind": "plain",
+"en": "Could not parse the model's reply, asking it to try again",
+"uk": "Відповідь моделі не розібрано, прошу повторити"
+},
+{
+"ru": "Запрос не поместился в контекст модели, сокращаю переписку",
+"kind": "plain",
+"en": "The request did not fit the model's context, shortening the conversation",
+"uk": "Запит не вмістився в контекст моделі, скорочую листування"
+},
+{
+"ru": "Правило не сохранено:",
+"kind": "plain",
+"en": "The rule was not saved:",
+"uk": "Правило не збережено:"
+},
+{
+"ru": "Запустить команду в фоне?",
+"kind": "plain",
+"en": "Run the command in the background?",
+"uk": "Запустити команду у фоні?"
+},
+{
+"ru": "Нужен id",
+"kind": "plain",
+"en": "id is required",
+"uk": "Потрібен id"
+},
+{
+"ru": "Открыть страницу в браузере?",
+"kind": "plain",
+"en": "Open the page in the browser?",
+"uk": "Відкрити сторінку в браузері?"
+},
+{
+"ru": "Сохранить заметку в память проекта?",
+"kind": "plain",
+"en": "Save a note to project memory?",
+"uk": "Зберегти нотатку в пам'ять проєкту?"
+},
+{
+"ru": "Сохранить артефакт?",
+"kind": "plain",
+"en": "Save the artifact?",
+"uk": "Зберегти артефакт?"
+},
+{
+"ru": "Нет такого субагента:",
+"kind": "plain",
+"en": "No such subagent:",
+"uk": "Немає такого субагента:"
+},
+{
+"ru": "Отправить сообщение другой сессии?",
+"kind": "plain",
+"en": "Send a message to another session?",
+"uk": "Надіслати повідомлення іншій сесії?"
+},
+{
+"ru": "Правка не выполнена: не удалось сохранить прежнее содержимое файла:",
+"kind": "plain",
+"en": "The change was not made: could not save the file's previous content:",
+"uk": "Зміну не виконано: не вдалося зберегти попередній вміст файлу:"
+},
+{
+"ru": "Слишком много фоновых команд: сначала остановите лишние (shell_stop)",
+"kind": "plain",
+"en": "Too many background commands: stop some first (shell_stop)",
+"uk": "Забагато фонових команд: спершу зупиніть зайві (shell_stop)"
+},
+{
+"ru": "Нет фоновой команды с номером",
+"kind": "plain",
+"en": "No background command with number",
+"uk": "Немає фонової команди з номером"
+},
+{
+"ru": "Новый вывод фоновой команды (shell с \"background\":true)",
+"kind": "plain",
+"en": "New output of a background command (shell with \"background\":true)",
+"uk": "Новий вивід фонової команди (shell з \"background\":true)"
+},
+{
+"ru": "Остановить фоновую команду",
+"kind": "plain",
+"en": "Stop a background command",
+"uk": "Зупинити фонову команду"
+},
+{
+"ru": "Такой точки возврата нет",
+"kind": "plain",
+"en": "No such restore point",
+"uk": "Такої точки повернення немає"
+},
+{
+"ru": "Этот файл в выбранном ходе не менялся",
+"kind": "plain",
+"en": "This file was not changed in the chosen turn",
+"uk": "Цей файл у вибраному ході не змінювався"
+},
+{
+"ru": "Правок, которые можно вернуть, нет.",
+"kind": "plain",
+"en": "There are no changes to undo.",
+"uk": "Немає змін, які можна повернути."
+},
+{
+"ru": "Ходы с правками (!rewind <номер> вернёт файлы к состоянию до хода):",
+"kind": "plain",
+"en": "Turns with changes (!rewind <number> returns files to their state before the turn):",
+"uk": "Ходи зі змінами (!rewind <номер> поверне файли до стану перед ходом):"
+},
+{
+"ru": "Файлы уже в прежнем состоянии.",
+"kind": "plain",
+"en": "The files are already in their previous state.",
+"uk": "Файли вже в попередньому стані."
+},
+{
+"ru": "Возвращены файлы:",
+"kind": "plain",
+"en": "Restored files:",
+"uk": "Повернуто файли:"
+},
+{
+"ru": "Ничего не возвращено: после правок агента эти файлы изменились или слишком велики для копии:",
+"kind": "plain",
+"en": "Nothing was restored: these files changed after the agent's edits or are too large for a copy:",
+"uk": "Нічого не повернуто: після змін агента ці файли змінилися або завеликі для копії:"
+},
+{
+"ru": "Чтобы всё равно вернуть прежнее содержимое: !rewind force",
+"kind": "plain",
+"en": "To restore the previous content anyway: !rewind force",
+"uk": "Щоб усе одно повернути попередній вміст: !rewind force"
+},
+{
+"ru": "Не удалось вернуть файлы:",
+"kind": "plain",
+"en": "Could not restore files:",
+"uk": "Не вдалося повернути файли:"
+},
+{
+"ru": "Хук",
+"kind": "plain",
+"en": "Hook",
+"uk": "Хук"
+},
+{
+"ru": "правки файлов проекта",
+"kind": "plain",
+"en": "edits to project files",
+"uk": "зміни файлів проєкту"
+},
+{
+"ru": "Изменённые файлы",
+"kind": "plain",
+"en": "Changed files",
+"uk": "Змінені файли"
+},
+{
+"ru": "Сначала остановите ход: файлы сейчас меняет агент.",
+"kind": "plain",
+"en": "Stop the turn first: the agent is changing files right now.",
+"uk": "Спершу зупиніть хід: файли зараз змінює агент."
+},
+{
+"ru": "Субагент",
+"kind": "plain",
+"en": "Subagent",
+"uk": "Субагент"
+},
+{
+"ru": "Ещё в очереди:",
+"kind": "plain",
+"en": "More in the queue:",
+"uk": "Ще в черзі:"
+},
+{
+"ru": "Разрешить один раз",
+"kind": "plain",
+"en": "Allow once",
+"uk": "Дозволити один раз"
+},
+{
+"ru": "Больше не спрашивать до закрытия программы:",
+"kind": "plain",
+"en": "Do not ask again until the app closes:",
+"uk": "Більше не питати до закриття програми:"
+},
+{
+"ru": "На эту сессию",
+"kind": "plain",
+"en": "For this session",
+"uk": "На цю сесію"
+},
+{
+"ru": "Правило сохранится в permissions.json профиля.",
+"kind": "plain",
+"en": "The rule will be saved to permissions.json in your profile.",
+"uk": "Правило збережеться в permissions.json профілю."
+},
+{
+"ru": "Всегда",
+"kind": "plain",
+"en": "Always",
+"uk": "Завжди"
+},
+{
+"ru": "Причина отказа для агента (необязательно)",
+"kind": "plain",
+"en": "Reason for the agent (optional)",
+"uk": "Причина відмови для агента (необов'язково)"
+},
+{
+"ru": "Enter — разрешить один раз, Esc — отклонить",
+"kind": "plain",
+"en": "Enter — allow once, Esc — deny",
+"uk": "Enter — дозволити один раз, Esc — відхилити"
+},
+{
+"ru": "укажите либо задачу, либо --prompt-file",
+"kind": "plain",
+"en": "give either a task or --prompt-file",
+"uk": "вкажіть або завдання, або --prompt-file"
+},
+{
+"ru": "укажите либо --resume, либо --continue",
+"kind": "plain",
+"en": "give either --resume or --continue",
+"uk": "вкажіть або --resume, або --continue"
+},
+{
+"ru": "укажите либо --port, либо --endpoint",
+"kind": "plain",
+"en": "give either --port or --endpoint",
+"uk": "вкажіть або --port, або --endpoint"
+},
+{
+"ru": "неизвестный --output: {}",
+"kind": "template",
+"en": "unknown --output: {}",
+"uk": "невідомий --output: {}"
+},
+{
+"ru": "Сохранённых сессий нет.",
+"kind": "plain",
+"en": "No saved sessions.",
+"uk": "Збережених сесій немає."
+},
+{
+"ru": "только чтение",
+"kind": "plain",
+"en": "read-only",
+"uk": "лише читання"
+},
+{
+"ru": "порт BFCode",
+"kind": "plain",
+"en": "BFCode port",
+"uk": "порт BFCode"
+},
+{
+"ru": "Профиль",
+"kind": "plain",
+"en": "Profile",
+"uk": "Профіль"
+},
+{
+"ru": "запись есть",
+"kind": "plain",
+"en": "writable",
+"uk": "запис є"
+},
+{
+"ru": "НЕТ ЗАПИСИ",
+"kind": "plain",
+"en": "NOT WRITABLE",
+"uk": "НЕМАЄ ЗАПИСУ"
+},
+{
+"ru": "сессий",
+"kind": "plain",
+"en": "sessions",
+"uk": "сесій"
+},
+{
+"ru": "Серверы моделей на этом ПК",
+"kind": "plain",
+"en": "Model servers on this PC",
+"uk": "Сервери моделей на цьому ПК"
+},
+{
+"ru": "отвечает",
+"kind": "plain",
+"en": "answers",
+"uk": "відповідає"
+},
+{
+"ru": "порт занят, но это не готовый сервер модели",
+"kind": "plain",
+"en": "the port is in use, but it is not a ready model server",
+"uk": "порт зайнятий, але це не готовий сервер моделі"
+},
+{
+"ru": "серверов нет (добавить: bfcode mcp add)",
+"kind": "plain",
+"en": "no servers (to add one: bfcode mcp add)",
+"uk": "серверів немає (додати: bfcode mcp add)"
+},
+{
+"ru": "описан в папке проекта, сам не запускается",
+"kind": "plain",
+"en": "comes from the project folder, not started automatically",
+"uk": "описаний у теці проєкту, сам не запускається"
+},
+{
+"ru": "инструментов",
+"kind": "plain",
+"en": "tools",
+"uk": "інструментів"
+},
+{
+"ru": "ошибка",
+"kind": "plain",
+"en": "error",
+"uk": "помилка"
+},
+{
+"ru": "Ни один сервер модели не отвечает: запустите модель в BlackFox Link.",
+"kind": "plain",
+"en": "No model server answers: start a model in BlackFox Link.",
+"uk": "Жоден сервер моделі не відповідає: запустіть модель у BlackFox Link."
+},
+{
+"ru": "mcp.json не читается, исправьте его вручную",
+"kind": "plain",
+"en": "mcp.json cannot be read, fix it by hand",
+"uk": "mcp.json не читається, виправте його вручну"
+},
+{
+"ru": "нет такого MCP-сервера",
+"kind": "plain",
+"en": "no such MCP server",
+"uk": "немає такого MCP-сервера"
+},
+{
+"ru": "нужно ИМЯ=ЗНАЧЕНИЕ",
+"kind": "plain",
+"en": "NAME=VALUE is needed",
+"uk": "потрібно НАЗВА=ЗНАЧЕННЯ"
+},
+{
+"ru": "--timeout: нужно число секунд от 1 до 1800",
+"kind": "plain",
+"en": "--timeout: a number of seconds from 1 to 1800 is needed",
+"uk": "--timeout: потрібне число секунд від 1 до 1800"
+},
+{
+"ru": "команда сервера пишется после «--»",
+"kind": "plain",
+"en": "the server command goes after “--”",
+"uk": "команда сервера пишеться після «--»"
+},
+{
+"ru": "не указано имя сервера",
+"kind": "plain",
+"en": "the server name is missing",
+"uk": "не вказано назву сервера"
+},
+{
+"ru": "укажите либо --url, либо команду после «--»",
+"kind": "plain",
+"en": "give either --url or a command after “--”",
+"uk": "вкажіть або --url, або команду після «--»"
+},
+{
+"ru": "не указаны ни --url, ни команда после «--»",
+"kind": "plain",
+"en": "neither --url nor a command after “--” is given",
+"uk": "не вказано ні --url, ні команди після «--»"
+},
+{
+"ru": "--url должен начинаться с http:// или https://",
+"kind": "plain",
+"en": "--url must start with http:// or https://",
+"uk": "--url має починатися з http:// або https://"
+},
+{
+"ru": "сервер с таким именем уже есть, сначала удалите его",
+"kind": "plain",
+"en": "a server with this name already exists, remove it first",
+"uk": "сервер із такою назвою вже є, спершу видаліть його"
+},
+{
+"ru": "не понял команду mcp",
+"kind": "plain",
+"en": "the mcp command was not understood",
+"uk": "не зрозумів команду mcp"
+},
+{
+"ru": "MCP-серверов нет.",
+"kind": "plain",
+"en": "No MCP servers.",
+"uk": "MCP-серверів немає."
+},
+{
+"ru": "Удалён",
+"kind": "plain",
+"en": "Removed",
+"uk": "Видалено"
+},
+{
+"ru": "без вопроса",
+"kind": "plain",
+"en": "without a question",
+"uk": "без запитання"
+},
+{
+"ru": "по режиму разрешений",
+"kind": "plain",
+"en": "by the permission mode",
+"uk": "за режимом дозволів"
+},
+{
+"ru": "всегда с вопросом",
+"kind": "plain",
+"en": "always asks",
+"uk": "завжди із запитанням"
+},
+{
+"ru": "bfcode mcp list [--json]\nbfcode mcp get ИМЯ [--json]\nbfcode mcp test ИМЯ          подключиться и показать инструменты\nbfcode mcp remove ИМЯ\nbfcode mcp add ИМЯ [ключи] --url АДРЕС\nbfcode mcp add ИМЯ [ключи] -- КОМАНДА [АРГУМЕНТЫ]\n\n--env ИМЯ=ЗНАЧЕНИЕ     переменная для процесса; ${env:ИМЯ} возьмёт значение из окружения\n--header ИМЯ=ЗНАЧЕНИЕ  заголовок HTTP; ключ лучше не хранить в файле: Bearer ${env:ИМЯ}\n--trust                доверять: инструменты «только чтение» идут без вопроса\n--read-only А,Б        инструменты, которые только читают, если сервер их не помечает\n--featured А,Б         инструменты, которые модель видит сразу\n--confirm А,Б          инструменты, которые спрашивают всегда, в любом режиме\n--timeout СЕКУНДЫ      срок одного вызова (по умолчанию 60)",
+"kind": "plain",
+"en": "bfcode mcp list [--json]\nbfcode mcp get NAME [--json]\nbfcode mcp test NAME         connect and show the tools\nbfcode mcp remove NAME\nbfcode mcp add NAME [options] --url ADDRESS\nbfcode mcp add NAME [options] -- COMMAND [ARGUMENTS]\n\n--env NAME=VALUE       variable for the process; ${env:NAME} takes the value from the environment\n--header NAME=VALUE    HTTP header; better not to keep the key in the file: Bearer ${env:NAME}\n--trust                trust it: read-only tools run without a question\n--read-only A,B        tools that only read, if the server does not mark them\n--featured A,B         tools the model sees right away\n--confirm A,B          tools that always ask, in any mode\n--timeout SECONDS      time limit of one call (60 by default)",
+"uk": "bfcode mcp list [--json]\nbfcode mcp get НАЗВА [--json]\nbfcode mcp test НАЗВА        підключитися й показати інструменти\nbfcode mcp remove НАЗВА\nbfcode mcp add НАЗВА [ключі] --url АДРЕСА\nbfcode mcp add НАЗВА [ключі] -- КОМАНДА [АРГУМЕНТИ]\n\n--env НАЗВА=ЗНАЧЕННЯ     змінна для процесу; ${env:НАЗВА} візьме значення з оточення\n--header НАЗВА=ЗНАЧЕННЯ  заголовок HTTP; ключ краще не зберігати у файлі: Bearer ${env:НАЗВА}\n--trust                  довіряти: інструменти «лише читання» йдуть без запитання\n--read-only А,Б          інструменти, які лише читають, якщо сервер їх не позначає\n--featured А,Б           інструменти, які модель бачить одразу\n--confirm А,Б            інструменти, які запитують завжди, у будь-якому режимі\n--timeout СЕКУНДИ        строк одного виклику (типово 60)"
+},
+{
+"ru": "папка запуска не похожа на проект; разрешите папки ключом --allow",
+"kind": "plain",
+"en": "the start folder does not look like a project; allow folders with --allow",
+"uk": "тека запуску не схожа на проєкт; дозвольте теки ключем --allow"
+},
+{
+"ru": "нет такой папки",
+"kind": "plain",
+"en": "no such folder",
+"uk": "немає такої теки"
+},
+{
+"ru": "Нет агента",
+"kind": "plain",
+"en": "No agent",
+"uk": "Немає агента"
+},
+{
+"ru": "Есть",
+"kind": "plain",
+"en": "Available",
+"uk": "Є"
+},
+{
+"ru": "сессия не сохранена",
+"kind": "plain",
+"en": "the session was not saved",
+"uk": "сесію не збережено"
+},
+{
+"ru": "Сервер модели не отвечает:",
+"kind": "plain",
+"en": "The model server does not answer:",
+"uk": "Сервер моделі не відповідає:"
+},
+{
+"ru": "Справка: bfcode --help",
+"kind": "plain",
+"en": "Help: bfcode --help",
+"uk": "Довідка: bfcode --help"
+},
+{
+"ru": "файл с задачей пуст",
+"kind": "plain",
+"en": "the task file is empty",
+"uk": "файл із завданням порожній"
+},
+{
+"ru": "нет такой сессии",
+"kind": "plain",
+"en": "no such session",
+"uk": "немає такої сесії"
+},
+{
+"ru": "в этой папке ещё нет сессий",
+"kind": "plain",
+"en": "there are no sessions in this folder yet",
+"uk": "у цій теці ще немає сесій"
+},
+{
+"ru": "эта сессия работает на другой машине или в облаке: продолжите её в BlackFox Link",
+"kind": "plain",
+"en": "this session runs on another machine or in the cloud: continue it in BlackFox Link",
+"uk": "ця сесія працює на іншій машині або в хмарі: продовжте її в BlackFox Link"
+},
+{
+"ru": "Отклонено: вопросы выключены. Что можно делать без вопроса, задаёт --permission.",
+"kind": "plain",
+"en": "Refused: questions are turned off. --permission sets what may be done without one.",
+"uk": "Відхилено: запитання вимкнено. Що можна робити без запитання, задає --permission."
+},
+{
+"ru": "BFCode — универсальный помощник BlackFox Link\n\nbfcode ЗАДАЧА [ключи]                 выполнить задачу\nbfcode sessions [--json]              сохранённые сессии\nbfcode agents [--json]                агенты для --agent\nbfcode doctor [--json] [--port ПОРТ]  серверы моделей, MCP-серверы и папка профиля\nbfcode mcp list|get|test|add|remove   MCP-серверы (подробно: bfcode mcp --help)\nbfcode serve-mcp [--allow ПАПКА]...   дать другим ассистентам локальную модель (MCP, stdio)\n\nЗАДАЧА         что сделать; @путь подставит файл проекта в задачу\n--             дальше только текст задачи\n--root         папка проекта (по умолчанию текущая)\n--port         порт локальной модели на 127.0.0.1 (по умолчанию из terminal.json)\n--model        имя модели для сервера, где их несколько\n--read-only    только смотреть: без правок и запуска тестов\n--verbose      показывать сырые ответы модели\n\nЛюбой ключ ниже включает движок v2: документы, таблицы, архивы, фото, git, браузер, MCP, сессии.\n--v2           только включить его\n--prompt-file  взять задачу из файла (- значит stdin)\n--attach       прикрепить файл (можно указать несколько раз)\n--resume       продолжить сессию по номеру\n--continue     продолжить последнюю сессию этой папки\n--permission   ask|auto-edit|plan|auto|bypass (по умолчанию ask)\n--agent        агент из списка bfcode agents\n--effort       low|medium|high|max (по умолчанию medium)\n--style        concise|standard|explanatory|formal|creative\n--endpoint     адрес сервера модели вместо --port; ключ берётся из BFCODE_API_KEY\n--output       text или jsonl: по событию JSON в строке\n--no-input     не задавать вопросов: что требует разрешения, отклоняется\n\nКоды выхода: 0 — готово, 1 — ошибка, 2 — действие не разрешено, 3 — сервер модели не отвечает.",
+"kind": "plain",
+"en": "BFCode — general-purpose assistant for BlackFox Link\n\nbfcode TASK [options]                 run a task\nbfcode sessions [--json]              saved sessions\nbfcode agents [--json]                agents for --agent\nbfcode doctor [--json] [--port PORT]  model servers, MCP servers and the profile folder\nbfcode mcp list|get|test|add|remove   MCP servers (details: bfcode mcp --help)\nbfcode serve-mcp [--allow FOLDER]...  give other assistants the local model (MCP, stdio)\n\nTASK           what to do; @path inserts a project file into the task\n--             everything after it is the task text\n--root         project folder (current folder by default)\n--port         port of the local model on 127.0.0.1 (from terminal.json by default)\n--model        model name for a server that has several\n--read-only    only look: no edits and no test runs\n--verbose      show raw model replies\n\nAny option below turns on the v2 engine: documents, spreadsheets, archives, photos, git, browser, MCP, sessions.\n--v2           only turn it on\n--prompt-file  take the task from a file (- means stdin)\n--attach       attach a file (can be repeated)\n--resume       continue a session by its id\n--continue     continue the latest session of this folder\n--permission   ask|auto-edit|plan|auto|bypass (ask by default)\n--agent        an agent from the bfcode agents list\n--effort       low|medium|high|max (medium by default)\n--style        concise|standard|explanatory|formal|creative\n--endpoint     model server address instead of --port; the key is taken from BFCODE_API_KEY\n--output       text or jsonl: one JSON event per line\n--no-input     ask nothing: whatever needs permission is refused\n\nExit codes: 0 — done, 1 — error, 2 — action not permitted, 3 — the model server does not answer.",
+"uk": "BFCode — універсальний помічник BlackFox Link\n\nbfcode ЗАВДАННЯ [ключі]               виконати завдання\nbfcode sessions [--json]              збережені сесії\nbfcode agents [--json]                агенти для --agent\nbfcode doctor [--json] [--port ПОРТ]  сервери моделей, MCP-сервери й тека профілю\nbfcode mcp list|get|test|add|remove   MCP-сервери (докладно: bfcode mcp --help)\nbfcode serve-mcp [--allow ТЕКА]...    дати іншим асистентам локальну модель (MCP, stdio)\n\nЗАВДАННЯ       що зробити; @шлях підставить файл проєкту в завдання\n--             далі лише текст завдання\n--root         тека проєкту (типово поточна)\n--port         порт локальної моделі на 127.0.0.1 (типово з terminal.json)\n--model        назва моделі для сервера, де їх кілька\n--read-only    лише дивитися: без правок і запуску тестів\n--verbose      показувати сирі відповіді моделі\n\nБудь-який ключ нижче вмикає рушій v2: документи, таблиці, архіви, фото, git, браузер, MCP, сесії.\n--v2           лише ввімкнути його\n--prompt-file  узяти завдання з файлу (- означає stdin)\n--attach       прикріпити файл (можна вказати кілька разів)\n--resume       продовжити сесію за номером\n--continue     продовжити останню сесію цієї теки\n--permission   ask|auto-edit|plan|auto|bypass (типово ask)\n--agent        агент зі списку bfcode agents\n--effort       low|medium|high|max (типово medium)\n--style        concise|standard|explanatory|formal|creative\n--endpoint     адреса сервера моделі замість --port; ключ береться з BFCODE_API_KEY\n--output       text або jsonl: по події JSON у рядку\n--no-input     не ставити запитань: що потребує дозволу, відхиляється\n\nКоди виходу: 0 — готово, 1 — помилка, 2 — дію не дозволено, 3 — сервер моделі не відповідає."
+},
+{
+"ru": "Arma 3: SQF, миссии, моды, разбор RPT и War Architect",
+"kind": "plain",
+"en": "Arma 3: SQF, missions, mods, RPT analysis and War Architect",
+"uk": "Arma 3: SQF, місії, моди, розбір RPT і War Architect"
+},
+{
+"ru": "В этой папке нет сервера Arma 3: нужны run_server.py и папка arma_mcp",
+"kind": "plain",
+"en": "This folder has no Arma 3 server: it needs run_server.py and the arma_mcp folder",
+"uk": "У цій теці немає сервера Arma 3: потрібні run_server.py і тека arma_mcp"
+},
+{
+"ru": "Сервер Arma 3 не найден: укажите папку, где лежат run_server.py и arma_mcp",
+"kind": "plain",
+"en": "Arma 3 server not found: choose the folder that contains run_server.py and arma_mcp",
+"uk": "Сервер Arma 3 не знайдено: вкажіть теку, де лежать run_server.py і arma_mcp"
+},
+{
+"ru": "Arma 3: журналы RPT, команды SQF, классы модов, правка миссий, мост к игре",
+"kind": "plain",
+"en": "Arma 3: RPT logs, SQF commands, mod classes, mission edits, bridge to the game",
+"uk": "Arma 3: журнали RPT, команди SQF, класи модів, редагування місій, міст до гри"
+},
+{
+"ru": "Сервер на порту {}",
+"kind": "template",
+"en": "Server on port {}",
+"uk": "Сервер на порту {}"
+},
+{
+"ru": "папка Strata (пусто — искать самому)",
+"kind": "plain",
+"en": "Strata folder (empty — find it automatically)",
+"uk": "тека Strata (порожньо — шукати самостійно)"
+},
+{
+"ru": "Приложение Strata отдаёт модель по ключу. Введите ключ из его раздела Serving.",
+"kind": "plain",
+"en": "The Strata app serves the model with a key. Enter the key from its Serving section.",
+"uk": "Застосунок Strata віддає модель за ключем. Введіть ключ із його розділу Serving."
+},
+{
+"ru": "Этот сервер запущен не через Link и закрыт ключом. Введите ключ API, с которым его запускали.",
+"kind": "plain",
+"en": "This server was not started from Link and needs a key. Enter the API key it was started with.",
+"uk": "Цей сервер запущено не через Link, і він закритий ключем. Введіть ключ API, з яким його запускали."
+},
+{
+"ru": "Link сохранит ключ отдельно от остальных настроек и будет отправлять только на этот адрес.",
+"kind": "plain",
+"en": "Link stores the key apart from the other settings and sends it only to this address.",
+"uk": "Link збереже ключ окремо від решти налаштувань і надсилатиме його лише на цю адресу."
+},
+{
+"ru": "ключ API",
+"kind": "plain",
+"en": "API key",
+"uk": "ключ API"
+},
+{
+"ru": "Сохранить ключ",
+"kind": "plain",
+"en": "Save key",
+"uk": "Зберегти ключ"
+},
+{
+"ru": "Ключ сохранён, проверяю.",
+"kind": "plain",
+"en": "Key saved, checking it.",
+"uk": "Ключ збережено, перевіряю."
+},
+{
+"ru": "Ключ не сохранён: {}",
+"kind": "template",
+"en": "The key was not saved: {}",
+"uk": "Ключ не збережено: {}"
+},
+{
+"ru": "нужен ключ",
+"kind": "plain",
+"en": "key needed",
+"uk": "потрібен ключ"
+},
+{
+"ru": "модель выгружена",
+"kind": "plain",
+"en": "model unloaded",
+"uk": "модель вивантажено"
+},
+{
+"ru": ", видит изображения",
+"kind": "plain",
+"en": ", sees images",
+"uk": ", бачить зображення"
+},
+{
+"ru": "Контекст: {} токенов",
+"kind": "template",
+"en": "Context: {} tokens",
+"uk": "Контекст: {} токенів"
+},
+{
+"ru": "моделей Strata не найдено",
+"kind": "plain",
+"en": "no Strata models found",
+"uk": "моделей Strata не знайдено"
+},
+{
+"ru": "медленная для агента",
+"kind": "plain",
+"en": "slow for the agent",
+"uk": "повільна для агента"
+},
+{
+"ru": "не хватает файлов",
+"kind": "plain",
+"en": "files missing",
+"uk": "бракує файлів"
+},
+{
+"ru": "Link добавит к ней случайный ключ доступа и свои служебные файлы. Для ручного запуска откройте терминал в папке control внутри Strata.",
+"kind": "plain",
+"en": "Link adds a random access key and its own service files to it. To run it by hand, open a terminal in the control folder inside Strata.",
+"uk": "Link додасть до неї випадковий ключ доступу та свої службові файли. Для ручного запуску відкрийте термінал у теці control усередині Strata."
+},
+{
+"ru": "Модели Strata",
+"kind": "plain",
+"en": "Strata models",
+"uk": "Моделі Strata"
+},
+{
+"ru": "Strata не найдена или в ней нет готовых моделей. Модели скачиваются и готовятся в самой Strata; если она установлена в необычном месте, укажите её папку на вкладке «Движки».",
+"kind": "plain",
+"en": "Strata was not found, or it has no prepared models. Models are downloaded and prepared in Strata itself; if it is installed in an unusual place, set its folder on the Engines tab.",
+"uk": "Strata не знайдено, або в ній немає готових моделей. Моделі завантажуються й готуються в самій Strata; якщо її встановлено в незвичному місці, вкажіть її теку на вкладці «Рушії»."
+},
+{
+"ru": "Контекст",
+"kind": "plain",
+"en": "Context",
+"uk": "Контекст"
+},
+{
+"ru": "Модель намного больше памяти этого ПК: части читаются с диска, это 2–3 токена в секунду.",
+"kind": "plain",
+"en": "The model is much larger than this PC's memory: parts of it are read from disk, which gives 2–3 tokens per second.",
+"uk": "Модель набагато більша за пам'ять цього ПК: частини читаються з диска, це 2–3 токени за секунду."
+},
+{
+"ru": "Сервер модели {}.",
+"kind": "template",
+"en": "The model server {}.",
+"uk": "Сервер моделі {}."
+},
+{
+"ru": "Загрузить",
+"kind": "plain",
+"en": "Load",
+"uk": "Завантажити"
+},
+{
+"ru": "Загрузить модель на видеокарту сейчас, не дожидаясь первого запроса (1–3 минуты).",
+"kind": "plain",
+"en": "Load the model onto the graphics card now instead of waiting for the first request (1–3 minutes).",
+"uk": "Завантажити модель на відеокарту зараз, не чекаючи першого запиту (1–3 хвилини)."
+},
+{
+"ru": "Выгрузить модель",
+"kind": "plain",
+"en": "Unload model",
+"uk": "Вивантажити модель"
+},
+{
+"ru": "Освободить видеокарту и память. Сервер останется, следующий запрос загрузит модель снова.",
+"kind": "plain",
+"en": "Free the graphics card and memory. The server stays, and the next request loads the model again.",
+"uk": "Звільнити відеокарту й пам'ять. Сервер залишиться, наступний запит завантажить модель знову."
+},
+{
+"ru": "Strata на этом ПК",
+"kind": "plain",
+"en": "Strata on this PC",
+"uk": "Strata на цьому ПК"
+},
+{
+"ru": "Чем занята: очередь, скорость, ход ответа",
+"kind": "plain",
+"en": "What it is doing: queue, speed, answer progress",
+"uk": "Чим зайнята: черга, швидкість, хід відповіді"
+},
+{
+"ru": "Выгрузить модель и освободить видеокарту",
+"kind": "plain",
+"en": "Unload the model and free the graphics card",
+"uk": "Вивантажити модель і звільнити відеокарту"
+},
+{
+"ru": "Загрузить модель снова (1–3 минуты)",
+"kind": "plain",
+"en": "Load the model again (1–3 minutes)",
+"uk": "Завантажити модель знову (1–3 хвилини)"
+},
+{
+"ru": "готова отвечать",
+"kind": "plain",
+"en": "ready to answer",
+"uk": "готова відповідати"
+},
+{
+"ru": "модель выгружена, загрузится с первым запросом",
+"kind": "plain",
+"en": "model unloaded, loads with the first request",
+"uk": "модель вивантажено, завантажиться з першим запитом"
+},
+{
+"ru": "пока не отвечает: загружается или уже завершилась",
+"kind": "plain",
+"en": "not answering yet: loading or already stopped",
+"uk": "поки не відповідає: завантажується або вже завершилася"
+},
+{
+"ru": "Сервер моделей",
+"kind": "plain",
+"en": "Model server",
+"uk": "Сервер моделей"
+},
+{
+"ru": "Strata закрыта ключом: введите его на вкладке «Движки».",
+"kind": "plain",
+"en": "Strata needs a key: enter it on the Engines tab.",
+"uk": "Strata закрита ключем: введіть його на вкладці «Рушії»."
+},
+{
+"ru": "Модель Strata",
+"kind": "plain",
+"en": "Strata model",
+"uk": "Модель Strata"
+},
+{
+"ru": "имя модели в Strata",
+"kind": "plain",
+"en": "model name in Strata",
+"uk": "ім'я моделі в Strata"
+},
+{
+"ru": "Какую из моделей, подготовленных в Strata, запустить. Список берётся из самой Strata: скачать новую или поменять её контекст и раскладку можно только там. Файлы GGUF с вкладки «Модели» Strata напрямую не открывает.",
+"kind": "plain",
+"en": "Which of the models prepared in Strata to run. The list comes from Strata itself: a new model can only be downloaded there, and its context and placement can only be changed there. Strata does not open the GGUF files from the Models tab directly.",
+"uk": "Яку з моделей, підготовлених у Strata, запустити. Список береться із самої Strata: завантажити нову або змінити її контекст і розкладку можна лише там. Файли GGUF із вкладки «Моделі» Strata напряму не відкриває."
+},
+{
+"ru": "Освобождать видеокарту при простое, с",
+"kind": "plain",
+"en": "Free the graphics card when idle, s",
+"uk": "Звільняти відеокарту під час простою, с"
+},
+{
+"ru": "Если модель столько секунд никто не спрашивал, Strata выгрузит её и отдаст видеопамять играм и другим программам. Следующий запрос загрузит модель снова, это 1–3 минуты. Ноль — держать всегда. Удобно 900, если на том же ПК играют.",
+"kind": "plain",
+"en": "If nobody has asked the model anything for this many seconds, Strata unloads it and gives the video memory back to games and other programs. The next request loads the model again, which takes 1–3 minutes. Zero keeps it loaded. 900 is handy if you also play games on this PC.",
+"uk": "Якщо модель стільки секунд ніхто не питав, Strata вивантажить її та віддасть відеопам'ять іграм та іншим програмам. Наступний запит завантажить модель знову, це 1–3 хвилини. Нуль — тримати завжди. Зручно 900, якщо на тому самому ПК грають."
+},
+{
+"ru": "Загружать, только если свободно, МБ",
+"kind": "plain",
+"en": "Load only if this much is free, MB",
+"uk": "Завантажувати, лише якщо вільно, МБ"
+},
+{
+"ru": "Сколько видеопамяти должно быть свободно, чтобы выгруженная модель загрузилась снова. Если меньше — например, запущена игра, — Strata не станет мешать и ответит, что видеокарта занята. Ноль — загружать всегда.",
+"kind": "plain",
+"en": "How much video memory must be free for an unloaded model to load again. If there is less, for example because a game is running, Strata stays out of the way and answers that the graphics card is busy. Zero always loads it.",
+"uk": "Скільки відеопам'яті має бути вільно, щоб вивантажена модель завантажилася знову. Якщо менше — наприклад, запущено гру, — Strata не заважатиме й відповість, що відеокарта зайнята. Нуль — завантажувати завжди."
+},
+{
+"ru": "Большие модели MoE на обычной видеокарте: эксперты делятся между видеопамятью, ОЗУ и диском. Модели готовятся в самой Strata, здесь их можно запустить без её окна.",
+"kind": "plain",
+"en": "Large MoE models on an ordinary graphics card: the experts are split between video memory, RAM and disk. Models are prepared in Strata itself; here you can run them without its window.",
+"uk": "Великі моделі MoE на звичайній відеокарті: експерти діляться між відеопам'яттю, ОЗП і диском. Моделі готуються в самій Strata, тут їх можна запустити без її вікна."
+},
+{
+"ru": "Strata не найдена: укажите её папку на вкладке «Движки».",
+"kind": "plain",
+"en": "Strata was not found: set its folder on the Engines tab.",
+"uk": "Strata не знайдено: вкажіть її теку на вкладці «Рушії»."
+},
+{
+"ru": "Не выбрана модель Strata.",
+"kind": "plain",
+"en": "No Strata model is selected.",
+"uk": "Не вибрано модель Strata."
+},
+{
+"ru": "Выбранной модели в Strata больше нет — выберите другую.",
+"kind": "plain",
+"en": "The selected model is no longer in Strata — choose another one.",
+"uk": "Вибраної моделі у Strata більше немає — виберіть іншу."
+},
+{
+"ru": "Не найден сервер Strata (python и serve\\server.py): укажите её папку на вкладке «Движки».",
+"kind": "plain",
+"en": "The Strata server (python and serve\\server.py) was not found: set its folder on the Engines tab.",
+"uk": "Не знайдено сервер Strata (python і serve\\server.py): вкажіть її теку на вкладці «Рушії»."
+},
+{
+"ru": "Нет файлов модели Strata:",
+"kind": "plain",
+"en": "Strata model files are missing:",
+"uk": "Немає файлів моделі Strata:"
+},
+{
+"ru": "Настройки этой модели старого вида: Strata при запуске их перепишет. Запустите модель один раз в самой Strata, потом — здесь.",
+"kind": "plain",
+"en": "This model's settings are in an old format, and Strata would rewrite them on start. Run the model once in Strata itself, then here.",
+"uk": "Налаштування цієї моделі старого вигляду: Strata під час запуску їх перепише. Запустіть модель один раз у самій Strata, потім — тут."
+},
+{
+"ru": "Запущена Arma 3: Strata займёт почти всю видеопамять, и обе программы будут тормозить. Сначала закройте игру.",
+"kind": "plain",
+"en": "Arma 3 is running: Strata takes almost all the video memory, and both programs would stutter. Close the game first.",
+"uk": "Запущено Arma 3: Strata займе майже всю відеопам'ять, і обидві програми гальмуватимуть. Спершу закрийте гру."
+},
+{
+"ru": "Видеокарту уже использует другой сервер моделей: {}. Остановите его, иначе Strata может не загрузиться.",
+"kind": "template",
+"en": "Another model server is already using the graphics card: {}. Stop it, otherwise Strata may fail to load.",
+"uk": "Відеокарту вже використовує інший сервер моделей: {}. Зупиніть його, інакше Strata може не завантажитися."
+},
+{
+"ru": "Свободно только {} ГБ видеопамяти: на карте поместится меньше экспертов, и ответы будут медленнее.",
+"kind": "template",
+"en": "Only {} GB of video memory is free: fewer experts fit on the card, and answers will be slower.",
+"uk": "Вільно лише {} ГБ відеопам'яті: на карті поміститься менше експертів, і відповіді будуть повільнішими."
+},
+{
+"ru": "Свободно только {} ГБ оперативной памяти: Strata будет чаще читать модель с диска. Закройте лишние программы.",
+"kind": "template",
+"en": "Only {} GB of RAM is free: Strata will read the model from disk more often. Close programs you do not need.",
+"uk": "Вільно лише {} ГБ оперативної пам'яті: Strata частіше читатиме модель із диска. Закрийте зайві програми."
+},
+{
+"ru": "Первые 1–3 минуты, пока модель загружается, ПК может отвечать медленно. Модель закроется вместе с BlackFox Link.",
+"kind": "plain",
+"en": "For the first 1–3 minutes, while the model loads, the PC may respond slowly. The model closes together with BlackFox Link.",
+"uk": "Перші 1–3 хвилини, поки модель завантажується, ПК може відповідати повільно. Модель закриється разом із BlackFox Link."
+},
+{
+"ru": "Модель на {} ГБ намного больше памяти этого ПК: части читаются с диска, это около 2–3 токенов в секунду. Для агента BF-Code слишком медленно — возьмите модель меньше.",
+"kind": "template",
+"en": "This {} GB model is much larger than this PC's memory: parts of it are read from disk, which gives about 2–3 tokens per second. That is too slow for the BF-Code agent — choose a smaller model.",
+"uk": "Модель на {} ГБ набагато більша за пам'ять цього ПК: частини читаються з диска, це близько 2–3 токенів за секунду. Для агента BF-Code надто повільно — візьміть меншу модель."
+},
+{
+"ru": "Strata запущена не этой программой.",
+"kind": "plain",
+"en": "Strata was not started by this program.",
+"uk": "Strata запущено не цією програмою."
+},
+{
+"ru": "Strata не ответила: {}",
+"kind": "template",
+"en": "Strata did not answer: {}",
+"uk": "Strata не відповіла: {}"
+},
+{
+"ru": "Модель выгружена, видеокарта свободна.",
+"kind": "plain",
+"en": "The model is unloaded, the graphics card is free.",
+"uk": "Модель вивантажено, відеокарта вільна."
+},
+{
+"ru": "Strata отвечает на запрос — дождитесь конца или остановите его.",
+"kind": "plain",
+"en": "Strata is answering a request — wait for it to finish or stop it.",
+"uk": "Strata відповідає на запит — дочекайтеся кінця або зупиніть його."
+},
+{
+"ru": "Модель загружена.",
+"kind": "plain",
+"en": "The model is loaded.",
+"uk": "Модель завантажено."
+},
+{
+"ru": "отвечает на запрос",
+"kind": "plain",
+"en": "answering a request",
+"uk": "відповідає на запит"
+},
+{
+"ru": "отвечает на запрос, {} ток/с",
+"kind": "template",
+"en": "answering a request, {} tok/s",
+"uk": "відповідає на запит, {} ток/с"
+},
+{
+"ru": "сервер закрыт ключом: введите его ниже",
+"kind": "plain",
+"en": "the server needs a key: enter it below",
+"uk": "сервер закритий ключем: введіть його нижче"
+},
+{
+"ru": "запускается",
+"kind": "plain",
+"en": "starting",
+"uk": "запускається"
+},
+{
+"ru": "сервер пока не отвечает",
+"kind": "plain",
+"en": "the server is not answering yet",
+"uk": "сервер поки не відповідає"
+},
+{
+"ru": "Strata завершилась сама, без ошибки.",
+"kind": "plain",
+"en": "Strata exited on its own, without an error.",
+"uk": "Strata завершилася сама, без помилки."
+},
+{
+"ru": "Strata не приняла настройки запуска: занят порт, нет файла или неверный параметр.",
+"kind": "plain",
+"en": "Strata rejected the launch settings: the port is taken, a file is missing or a parameter is wrong.",
+"uk": "Strata не прийняла налаштування запуску: зайнятий порт, немає файлу або неправильний параметр."
+},
+{
+"ru": "Strata не смогла записать файл готовности — проверьте свободное место на диске.",
+"kind": "plain",
+"en": "Strata could not write its ready file — check the free disk space.",
+"uk": "Strata не змогла записати файл готовності — перевірте вільне місце на диску."
+},
+{
+"ru": "Strata закрылась, не доделав начатый ответ: время на завершение вышло.",
+"kind": "plain",
+"en": "Strata closed without finishing the current answer: the time to shut down ran out.",
+"uk": "Strata закрилася, не доробивши початої відповіді: час на завершення вийшов."
+},
+{
+"ru": "Strata завершилась с ошибкой.",
+"kind": "plain",
+"en": "Strata exited with an error.",
+"uk": "Strata завершилася з помилкою."
+},
+{
+"ru": "почти готово",
+"kind": "plain",
+"en": "almost ready",
+"uk": "майже готово"
+},
+{
+"ru": "заполняет видеопамять экспертами",
+"kind": "plain",
+"en": "filling video memory with experts",
+"uk": "заповнює відеопам'ять експертами"
+},
+{
+"ru": "читает экспертов в память — ПК может отвечать медленно",
+"kind": "plain",
+"en": "reading the experts into memory — the PC may respond slowly",
+"uk": "читає експертів у пам'ять — ПК може відповідати повільно"
+},
+{
+"ru": "читает веса модели",
+"kind": "plain",
+"en": "reading the model's weights",
+"uk": "читає ваги моделі"
+},
+{
+"ru": "загружает модуль зрения",
+"kind": "plain",
+"en": "loading the vision module",
+"uk": "завантажує модуль зору"
+},
+{
+"ru": "загружает модель",
+"kind": "plain",
+"en": "loading the model",
+"uk": "завантажує модель"
+},
+{
+"ru": "Читаю файл…",
+"kind": "plain",
+"en": "Reading the file…",
+"uk": "Читаю файл…"
+},
+{
+"ru": "Опишите задачу. @ — файл проекта, / — команда или скилл",
+"kind": "plain",
+"en": "Describe the task. @ for a project file, / for a command or skill",
+"uk": "Опишіть завдання. @ — файл проєкту, / — команда або скіл"
+},
+{
+"ru": "Мод или миссия Arma 3",
+"kind": "plain",
+"en": "Arma 3 mod or mission",
+"uk": "Мод або місія Arma 3"
+},
+{
+"ru": "Скрипт SQF для Arma 3",
+"kind": "plain",
+"en": "SQF script for Arma 3",
+"uk": "Скрипт SQF для Arma 3"
+},
+{
+"ru": "Отправить (Ctrl+Enter)",
+"kind": "plain",
+"en": "Send (Ctrl+Enter)",
+"uk": "Надіслати (Ctrl+Enter)"
+},
+{
+"ru": "Контекст: {} из {} символов",
+"kind": "template",
+"en": "Context: {} of {} characters",
+"uk": "Контекст: {} з {} символів"
+},
+{
+"ru": "Файлы…",
+"kind": "plain",
+"en": "Files…",
+"uk": "Файли…"
+},
+{
+"ru": "Картинка из буфера обмена",
+"kind": "plain",
+"en": "Image from the clipboard",
+"uk": "Зображення з буфера обміну"
+},
+{
+"ru": "Сменить папку проекта…",
+"kind": "plain",
+"en": "Change the project folder…",
+"uk": "Змінити теку проєкту…"
+},
+{
+"ru": "Роль агента в этой сессии",
+"kind": "plain",
+"en": "The agent's role in this session",
+"uk": "Роль агента в цій сесії"
+},
+{
+"ru": "Без особой роли, все инструменты",
+"kind": "plain",
+"en": "No special role, all tools",
+"uk": "Без особливої ролі, усі інструменти"
+},
+{
+"ru": "Что агент делает без вопроса",
+"kind": "plain",
+"en": "What the agent does without asking",
+"uk": "Що агент робить без запитання"
+},
+{
+"ru": "Быстро",
+"kind": "plain",
+"en": "Fast",
+"uk": "Швидко"
+},
+{
+"ru": "Глубина, стиль ответа, место выполнения и модель",
+"kind": "plain",
+"en": "Effort, answer style, where to run, and model",
+"uk": "Глибина, стиль відповіді, місце виконання та модель"
+},
+{
+"ru": "Глубина рассуждений",
+"kind": "plain",
+"en": "Reasoning effort",
+"uk": "Глибина міркувань"
+},
+{
+"ru": "Стиль ответа",
+"kind": "plain",
+"en": "Answer style",
+"uk": "Стиль відповіді"
+},
+{
+"ru": "Где выполнять",
+"kind": "plain",
+"en": "Where to run",
+"uk": "Де виконувати"
+},
+{
+"ru": "Ctrl+Enter — отправить",
+"kind": "plain",
+"en": "Ctrl+Enter to send",
+"uk": "Ctrl+Enter — надіслати"
+},
+{
+"ru": "Скрыть сообщение",
+"kind": "plain",
+"en": "Hide the message",
+"uk": "Сховати повідомлення"
+},
+{
+"ru": "Открыть рядом",
+"kind": "plain",
+"en": "Open side by side",
+"uk": "Відкрити поруч"
+},
+{
+"ru": "Оглавление",
+"kind": "plain",
+"en": "Contents",
+"uk": "Зміст"
+},
+{
+"ru": "Задачи {} из {}",
+"kind": "template",
+"en": "Tasks {} of {}",
+"uk": "Завдання {} з {}"
+},
+{
+"ru": "Код",
+"kind": "plain",
+"en": "Code",
+"uk": "Код"
+},
+{
+"ru": "Описать изменения",
+"kind": "plain",
+"en": "Describe the changes",
+"uk": "Описати зміни"
+},
+{
+"ru": "Подготовить коммит",
+"kind": "plain",
+"en": "Prepare a commit",
+"uk": "Підготувати коміт"
+},
+{
+"ru": "Мод или миссия",
+"kind": "plain",
+"en": "Mod or mission",
+"uk": "Мод або місія"
+},
+{
+"ru": "Ошибки из журнала RPT",
+"kind": "plain",
+"en": "Errors from the RPT log",
+"uk": "Помилки з журналу RPT"
+},
+{
+"ru": "Скрипт SQF…",
+"kind": "plain",
+"en": "SQF script…",
+"uk": "Скрипт SQF…"
+},
+{
+"ru": "Резюме документа…",
+"kind": "plain",
+"en": "Summarize a document…",
+"uk": "Резюме документа…"
+},
+{
+"ru": "Документ Word…",
+"kind": "plain",
+"en": "Word document…",
+"uk": "Документ Word…"
+},
+{
+"ru": "Отредактировать текст…",
+"kind": "plain",
+"en": "Edit a text…",
+"uk": "Відредагувати текст…"
+},
+{
+"ru": "Таблицы и данные",
+"kind": "plain",
+"en": "Tables and data",
+"uk": "Таблиці й дані"
+},
+{
+"ru": "Разобрать таблицу…",
+"kind": "plain",
+"en": "Analyze a table…",
+"uk": "Розібрати таблицю…"
+},
+{
+"ru": "Запрос SQL…",
+"kind": "plain",
+"en": "SQL query…",
+"uk": "Запит SQL…"
+},
+{
+"ru": "Регулярное выражение…",
+"kind": "plain",
+"en": "Regular expression…",
+"uk": "Регулярний вираз…"
+},
+{
+"ru": "ПК и модели",
+"kind": "plain",
+"en": "PC and models",
+"uk": "ПК і моделі"
+},
+{
+"ru": "Параметры модели",
+"kind": "plain",
+"en": "Model parameters",
+"uk": "Параметри моделі"
+},
+{
+"ru": "Вопрос о локальных моделях…",
+"kind": "plain",
+"en": "Question about local models…",
+"uk": "Запитання про локальні моделі…"
+},
+{
+"ru": "Чем займёмся?",
+"kind": "plain",
+"en": "What are we working on?",
+"uk": "Чим займемося?"
+},
+{
+"ru": "Модель не запущена: отвечать пока некому.",
+"kind": "plain",
+"en": "No model is running, so nobody can answer yet.",
+"uk": "Модель не запущена: відповідати поки нікому."
+},
+{
+"ru": "Перейти к запуску",
+"kind": "plain",
+"en": "Go to Launch",
+"uk": "Перейти до запуску"
+},
+{
+"ru": "Пояснение",
+"kind": "plain",
+"en": "Note",
+"uk": "Пояснення"
+},
+{
+"ru": "Повторить запрос",
+"kind": "plain",
+"en": "Repeat the request",
+"uk": "Повторити запит"
+},
+{
+"ru": "Свернуть",
+"kind": "plain",
+"en": "Collapse",
+"uk": "Згорнути"
+},
+{
+"ru": "Показать целиком (строк: {})",
+"kind": "template",
+"en": "Show in full ({} lines)",
+"uk": "Показати повністю (рядків: {})"
+},
+{
+"ru": "не выполнено",
+"kind": "plain",
+"en": "failed",
+"uk": "не виконано"
+},
+{
+"ru": "Всё, что модель написала за ход, без обработки",
+"kind": "plain",
+"en": "Everything the model wrote this turn, unprocessed",
+"uk": "Усе, що модель написала за хід, без обробки"
+},
+{
+"ru": "Подробно",
+"kind": "plain",
+"en": "Details",
+"uk": "Докладно"
+},
+{
+"ru": "выполняется",
+"kind": "plain",
+"en": "running",
+"uk": "виконується"
+},
+{
+"ru": "готово",
+"kind": "plain",
+"en": "done",
+"uk": "готово"
+},
+{
+"ru": "здесь",
+"kind": "plain",
+"en": "here",
+"uk": "тут"
+},
+{
+"ru": "Прочитано: {}",
+"kind": "template",
+"en": "Read: {}",
+"uk": "Прочитано: {}"
+},
+{
+"ru": "Поисков: {}",
+"kind": "template",
+"en": "Searches: {}",
+"uk": "Пошуків: {}"
+},
+{
+"ru": "Прочитано: {}, поисков: {}",
+"kind": "template",
+"en": "Read: {}, searches: {}",
+"uk": "Прочитано: {}, пошуків: {}"
+},
+{
+"ru": "ошибок: {}",
+"kind": "template",
+"en": "errors: {}",
+"uk": "помилок: {}"
+},
+{
+"ru": "Думает",
+"kind": "plain",
+"en": "Thinking",
+"uk": "Думає"
+},
+{
+"ru": "Готовит действие",
+"kind": "plain",
+"en": "Preparing an action",
+"uk": "Готує дію"
+},
+{
+"ru": "Ждёт инструмент",
+"kind": "plain",
+"en": "Waiting for the tool",
+"uk": "Чекає на інструмент"
+},
+{
+"ru": "Пишет ответ",
+"kind": "plain",
+"en": "Writing the answer",
+"uk": "Пише відповідь"
+},
+{
+"ru": "Рассуждает",
+"kind": "plain",
+"en": "Reasoning",
+"uk": "Міркує"
+},
+{
+"ru": "Выбирает инструмент",
+"kind": "plain",
+"en": "Choosing a tool",
+"uk": "Обирає інструмент"
+},
+{
+"ru": "Показать поток модели как есть",
+"kind": "plain",
+"en": "Show the raw model stream",
+"uk": "Показати потік моделі як є"
+},
+{
+"ru": "{} с",
+"kind": "template",
+"en": "{} s",
+"uk": "{} с"
+},
+{
+"ru": "{} мин {} с",
+"kind": "template",
+"en": "{} min {} s",
+"uk": "{} хв {} с"
+},
+{
+"ru": "Скопировано",
+"kind": "plain",
+"en": "Copied",
+"uk": "Скопійовано"
+},
+{
+"ru": "Подключить Arma 3 MCP",
+"kind": "plain",
+"en": "Connect Arma 3 MCP",
+"uk": "Під'єднати Arma 3 MCP"
+},
+{
+"ru": "Папка сервера Arma 3 не нашлась сама. Укажите ту, где лежит run_server.py.",
+"kind": "plain",
+"en": "The Arma 3 server folder was not found automatically. Choose the one that contains run_server.py.",
+"uk": "Тека сервера Arma 3 не знайшлася сама. Укажіть ту, де лежить run_server.py."
+},
+{
+"ru": "Указать папку…",
+"kind": "plain",
+"en": "Choose the folder…",
+"uk": "Указати теку…"
+},
+{
+"ru": "команда или http://…",
+"kind": "plain",
+"en": "command or http://…",
+"uk": "команда або http://…"
+},
+{
+"ru": "Убрать сервер",
+"kind": "plain",
+"en": "Remove the server",
+"uk": "Прибрати сервер"
+},
+{
+"ru": "Переподключить",
+"kind": "plain",
+"en": "Reconnect",
+"uk": "Перепід'єднати"
+},
+{
+"ru": "Подключить",
+"kind": "plain",
+"en": "Connect",
+"uk": "Під'єднати"
+},
+{
+"ru": "Использовать сервер в этой сессии",
+"kind": "plain",
+"en": "Use the server in this session",
+"uk": "Використовувати сервер у цій сесії"
+},
+{
+"ru": "Не подключён: связь появится с первым запросом агента",
+"kind": "plain",
+"en": "Not connected: the agent connects on its first request",
+"uk": "Не під'єднано: зв'язок з'явиться з першим запитом агента"
+},
+{
+"ru": "Подключается…",
+"kind": "plain",
+"en": "Connecting…",
+"uk": "Під'єднується…"
+},
+{
+"ru": "Подключён, инструментов: {}",
+"kind": "template",
+"en": "Connected, tools: {}",
+"uk": "Під'єднано, інструментів: {}"
+},
+{
+"ru": "Сервер описан в папке проекта: доверие ему не сохраняется, каждый вызов с вопросом",
+"kind": "plain",
+"en": "This server comes from the project folder: trust is not saved for it, every call asks first",
+"uk": "Сервер описано в теці проєкту: довіра до нього не зберігається, кожен виклик із запитанням"
+},
+{
+"ru": "Инструменты «только чтение» этого сервера идут без вопроса. Остальные спрашивают, как обычно",
+"kind": "plain",
+"en": "This server's read-only tools run without asking. The others ask as usual",
+"uk": "Інструменти «лише читання» цього сервера працюють без запитання. Решта питають, як завжди"
+},
+{
+"ru": "Доверять чтению",
+"kind": "plain",
+"en": "Trust reading",
+"uk": "Довіряти читанню"
+},
+{
+"ru": "Инструменты: {}, из них только чтение: {}",
+"kind": "template",
+"en": "Tools: {}, read-only: {}",
+"uk": "Інструменти: {}, з них лише читання: {}"
+},
+{
+"ru": "всегда спрашивает",
+"kind": "plain",
+"en": "always asks",
+"uk": "завжди питає"
+},
+{
+"ru": "чтение",
+"kind": "plain",
+"en": "reads",
+"uk": "читання"
+},
+{
+"ru": "меняет",
+"kind": "plain",
+"en": "changes",
+"uk": "змінює"
+},
+{
+"ru": "MCP-сервер {} убран",
+"kind": "template",
+"en": "MCP server {} removed",
+"uk": "MCP-сервер {} прибрано"
+},
+{
+"ru": "К последнему",
+"kind": "plain",
+"en": "To the latest",
+"uk": "До останнього"
+},
+{
+"ru": "Изменения",
+"kind": "plain",
+"en": "Changes",
+"uk": "Зміни"
+},
+{
+"ru": "Правки агента появятся здесь. Папка не под git, поэтому видны только изменения этой сессии.",
+"kind": "plain",
+"en": "The agent's edits appear here. The folder is not under git, so only this session's changes are visible.",
+"uk": "Правки агента з'являться тут. Тека не під git, тому видно лише зміни цієї сесії."
+},
+{
+"ru": "Не в коммите",
+"kind": "plain",
+"en": "Not committed",
+"uk": "Не в коміті"
+},
+{
+"ru": "Файл станет таким, как в последнем коммите: пропадут все правки после него",
+"kind": "plain",
+"en": "The file goes back to the last commit: every edit after it is lost",
+"uk": "Файл стане таким, як в останньому коміті: зникнуть усі правки після нього"
+},
+{
+"ru": "Таких файлов нет.",
+"kind": "plain",
+"en": "No such files.",
+"uk": "Таких файлів немає."
+},
+{
+"ru": "Закрыть файл",
+"kind": "plain",
+"en": "Close the file",
+"uk": "Закрити файл"
+},
+{
+"ru": "Команды выполняются в папке сессии. Конец вывода агент видит сам.",
+"kind": "plain",
+"en": "Commands run in the session folder. The agent sees the end of the output itself.",
+"uk": "Команди виконуються в теці сесії. Кінець виводу агент бачить сам."
+},
+{
+"ru": "Задачи агента",
+"kind": "plain",
+"en": "The agent's tasks",
+"uk": "Завдання агента"
+},
+{
+"ru": "Артефакты",
+"kind": "plain",
+"en": "Artifacts",
+"uk": "Артефакти"
+},
+{
+"ru": "Во вкладке «Браузер»",
+"kind": "plain",
+"en": "In the “Browser” tab",
+"uk": "У вкладці «Браузер»"
+},
+{
+"ru": "Другие сессии",
+"kind": "plain",
+"en": "Other sessions",
+"uk": "Інші сесії"
+},
+{
+"ru": "Сообщение в сессию, открытую рядом…",
+"kind": "plain",
+"en": "Message to the session open alongside…",
+"uk": "Повідомлення до сесії, відкритої поруч…"
+},
+{
+"ru": "Тёмная",
+"kind": "plain",
+"en": "Dark",
+"uk": "Темна"
+},
+{
+"ru": "Пусто: страница ещё не загружалась.",
+"kind": "plain",
+"en": "Empty: the page has not been loaded yet.",
+"uk": "Порожньо: сторінку ще не завантажували."
+},
+{
+"ru": "основной",
+"kind": "plain",
+"en": "main",
+"uk": "основний"
+},
+{
+"ru": "Подпись под полем ввода:",
+"kind": "plain",
+"en": "Caption under the input field:",
+"uk": "Підпис під полем введення:"
+},
+{
+"ru": "Читает",
+"kind": "plain",
+"en": "Reading",
+"uk": "Читає"
+},
+{
+"ru": "Прочитано",
+"kind": "plain",
+"en": "Read",
+"uk": "Прочитано"
+},
+{
+"ru": "Смотрит папку",
+"kind": "plain",
+"en": "Looking at the folder",
+"uk": "Дивиться теку"
+},
+{
+"ru": "Просмотрена папка",
+"kind": "plain",
+"en": "Looked at the folder",
+"uk": "Переглянуто теку"
+},
+{
+"ru": "Ищет",
+"kind": "plain",
+"en": "Searching",
+"uk": "Шукає"
+},
+{
+"ru": "Поиск",
+"kind": "plain",
+"en": "Searched",
+"uk": "Пошук"
+},
+{
+"ru": "Правит",
+"kind": "plain",
+"en": "Editing",
+"uk": "Редагує"
+},
+{
+"ru": "Изменено",
+"kind": "plain",
+"en": "Edited",
+"uk": "Змінено"
+},
+{
+"ru": "Пишет",
+"kind": "plain",
+"en": "Writing",
+"uk": "Пише"
+},
+{
+"ru": "Записано",
+"kind": "plain",
+"en": "Wrote",
+"uk": "Записано"
+},
+{
+"ru": "Удаляет",
+"kind": "plain",
+"en": "Deleting",
+"uk": "Видаляє"
+},
+{
+"ru": "Распаковывает",
+"kind": "plain",
+"en": "Unpacking",
+"uk": "Розпаковує"
+},
+{
+"ru": "Распаковано",
+"kind": "plain",
+"en": "Unpacked",
+"uk": "Розпаковано"
+},
+{
+"ru": "Упаковывает",
+"kind": "plain",
+"en": "Packing",
+"uk": "Пакує"
+},
+{
+"ru": "Упаковано",
+"kind": "plain",
+"en": "Packed",
+"uk": "Запаковано"
+},
+{
+"ru": "Выполняет",
+"kind": "plain",
+"en": "Running",
+"uk": "Виконує"
+},
+{
+"ru": "Запускает тесты",
+"kind": "plain",
+"en": "Running tests",
+"uk": "Запускає тести"
+},
+{
+"ru": "Тесты",
+"kind": "plain",
+"en": "Tests",
+"uk": "Тести"
+},
+{
+"ru": "Читает терминал",
+"kind": "plain",
+"en": "Reading the terminal",
+"uk": "Читає термінал"
+},
+{
+"ru": "Терминал прочитан",
+"kind": "plain",
+"en": "Read the terminal",
+"uk": "Термінал прочитано"
+},
+{
+"ru": "Считает",
+"kind": "plain",
+"en": "Calculating",
+"uk": "Рахує"
+},
+{
+"ru": "Вычислено",
+"kind": "plain",
+"en": "Calculated",
+"uk": "Обчислено"
+},
+{
+"ru": "Смотрит git",
+"kind": "plain",
+"en": "Checking git",
+"uk": "Дивиться git"
+},
+{
+"ru": "Проверен git",
+"kind": "plain",
+"en": "Checked git",
+"uk": "Перевірено git"
+},
+{
+"ru": "Создаёт ветку",
+"kind": "plain",
+"en": "Creating a branch",
+"uk": "Створює гілку"
+},
+{
+"ru": "Ветка создана",
+"kind": "plain",
+"en": "Branch created",
+"uk": "Гілку створено"
+},
+{
+"ru": "Делает коммит",
+"kind": "plain",
+"en": "Committing",
+"uk": "Робить коміт"
+},
+{
+"ru": "Коммит",
+"kind": "plain",
+"en": "Commit",
+"uk": "Коміт"
+},
+{
+"ru": "Отправляет в git",
+"kind": "plain",
+"en": "Pushing to git",
+"uk": "Надсилає в git"
+},
+{
+"ru": "Отправлено в git",
+"kind": "plain",
+"en": "Pushed to git",
+"uk": "Надіслано в git"
+},
+{
+"ru": "Открывает",
+"kind": "plain",
+"en": "Opening",
+"uk": "Відкриває"
+},
+{
+"ru": "Открыто",
+"kind": "plain",
+"en": "Opened",
+"uk": "Відкрито"
+},
+{
+"ru": "Обрабатывает картинку",
+"kind": "plain",
+"en": "Processing the image",
+"uk": "Обробляє зображення"
+},
+{
+"ru": "Картинка обработана",
+"kind": "plain",
+"en": "Image processed",
+"uk": "Зображення оброблено"
+},
+{
+"ru": "Снимает экран",
+"kind": "plain",
+"en": "Taking a screenshot",
+"uk": "Робить знімок екрана"
+},
+{
+"ru": "Снимок экрана",
+"kind": "plain",
+"en": "Screenshot",
+"uk": "Знімок екрана"
+},
+{
+"ru": "Управляет компьютером",
+"kind": "plain",
+"en": "Controlling the computer",
+"uk": "Керує комп'ютером"
+},
+{
+"ru": "Действие на компьютере",
+"kind": "plain",
+"en": "Computer action",
+"uk": "Дія на комп'ютері"
+},
+{
+"ru": "Вызывает инструмент",
+"kind": "plain",
+"en": "Calling a tool",
+"uk": "Викликає інструмент"
+},
+{
+"ru": "Инструмент",
+"kind": "plain",
+"en": "Tool",
+"uk": "Інструмент"
+},
+{
+"ru": "Загружает скилл",
+"kind": "plain",
+"en": "Loading a skill",
+"uk": "Завантажує скіл"
+},
+{
+"ru": "Скилл",
+"kind": "plain",
+"en": "Skill",
+"uk": "Скіл"
+},
+{
+"ru": "Запускает субагента",
+"kind": "plain",
+"en": "Starting a subagent",
+"uk": "Запускає субагента"
+},
+{
+"ru": "Обращается к другой сессии",
+"kind": "plain",
+"en": "Contacting another session",
+"uk": "Звертається до іншої сесії"
+},
+{
+"ru": "Другая сессия",
+"kind": "plain",
+"en": "Another session",
+"uk": "Інша сесія"
+},
+{
+"ru": "Начинает этап",
+"kind": "plain",
+"en": "Starting a stage",
+"uk": "Починає етап"
+},
+{
+"ru": "Обновляет список задач",
+"kind": "plain",
+"en": "Updating the task list",
+"uk": "Оновлює список завдань"
+},
+{
+"ru": "Список задач обновлён",
+"kind": "plain",
+"en": "Task list updated",
+"uk": "Список завдань оновлено"
+},
+{
+"ru": "Составляет план",
+"kind": "plain",
+"en": "Making a plan",
+"uk": "Складає план"
+},
+{
+"ru": "Запоминает",
+"kind": "plain",
+"en": "Remembering",
+"uk": "Запам'ятовує"
+},
+{
+"ru": "Запомнено",
+"kind": "plain",
+"en": "Remembered",
+"uk": "Запам'ятано"
+},
+{
+"ru": "Смотрит сведения о системе",
+"kind": "plain",
+"en": "Checking system information",
+"uk": "Дивиться відомості про систему"
+},
+{
+"ru": "Сведения о системе",
+"kind": "plain",
+"en": "System information",
+"uk": "Відомості про систему"
+},
+{
+"ru": "Выполнено",
+"kind": "plain",
+"en": "Done",
+"uk": "Виконано"
+},
+{
+"ru": "Список сессий",
+"kind": "plain",
+"en": "Session list",
+"uk": "Список сесій"
+},
+{
+"ru": "Проект…",
+"kind": "plain",
+"en": "Project…",
+"uk": "Проєкт…"
+},
+{
+"ru": "Файлы, терминал, git и другие панели",
+"kind": "plain",
+"en": "Files, terminal, git and other panels",
+"uk": "Файли, термінал, git та інші панелі"
+},
+{
+"ru": "Закреплённые",
+"kind": "plain",
+"en": "Pinned",
+"uk": "Закріплені"
+},
+{
+"ru": "К сессиям",
+"kind": "plain",
+"en": "To sessions",
+"uk": "До сесій"
+},
+{
+"ru": "Перенести в облако…",
+"kind": "plain",
+"en": "Move to the cloud…",
+"uk": "Перенести в хмару…"
+},
+{
+"ru": "нет модели",
+"kind": "plain",
+"en": "no model",
+"uk": "немає моделі"
+},
+{
+"ru": "Изменено файлов: {}",
+"kind": "template",
+"en": "Files changed: {}",
+"uk": "Змінено файлів: {}"
+},
+{
+"ru": "Коммитов впереди и позади сервера",
+"kind": "plain",
+"en": "Commits ahead of and behind the server",
+"uk": "Комітів попереду та позаду сервера"
+},
+{
+"ru": "новый",
+"kind": "plain",
+"en": "new",
+"uk": "новий"
+},
+{
+"ru": "Агент для кода и документов: сессии, файлы, терминал, Git.",
+"kind": "plain",
+"en": "An agent for code and documents: sessions, files, terminal, Git.",
+"uk": "Агент для коду й документів: сесії, файли, термінал, Git."
+},
+{
+"ru": "Язык, масштаб, движение, адреса и порты.",
+"kind": "plain",
+"en": "Language, scale, motion, addresses and ports.",
+"uk": "Мова, масштаб, рух, адреси й порти."
+},
+{
+"ru": "Что где находится.",
+"kind": "plain",
+"en": "What is where.",
+"uk": "Що де розташовано."
+},
+{
+"ru": "Модель готова к работе",
+"kind": "plain",
+"en": "The model is ready",
+"uk": "Модель готова до роботи"
+},
+{
+"ru": "Модель загружается",
+"kind": "plain",
+"en": "The model is loading",
+"uk": "Модель завантажується"
+},
+{
+"ru": "Модель запущена не этой программой",
+"kind": "plain",
+"en": "The model was started by another program",
+"uk": "Модель запущено не цією програмою"
+},
+{
+"ru": "Движок отвечает",
+"kind": "plain",
+"en": "An engine is responding",
+"uk": "Рушій відповідає"
+},
+{
+"ru": "RPC-сервер на машине работает",
+"kind": "plain",
+"en": "The RPC server on a machine is running",
+"uk": "RPC-сервер на машині працює"
+},
+{
+"ru": "Модель отвечает",
+"kind": "plain",
+"en": "The model is answering",
+"uk": "Модель відповідає"
+},
+{
+"ru": "Агент работает",
+"kind": "plain",
+"en": "The agent is working",
+"uk": "Агент працює"
+},
+{
+"ru": "Код скопирован.",
+"kind": "plain",
+"en": "Code copied.",
+"uk": "Код скопійовано."
+},
+{
+"ru": "Закрыть",
+"kind": "plain",
+"en": "Close",
+"uk": "Закрити"
+},
+{
+"ru": "Настройки ответа",
+"kind": "plain",
+"en": "Answer settings",
+"uk": "Налаштування відповіді"
+},
+{
+"ru": "Спросите модель",
+"kind": "plain",
+"en": "Ask the model",
+"uk": "Запитайте модель"
+},
+{
+"ru": "Модель не запущена",
+"kind": "plain",
+"en": "The model is not running",
+"uk": "Модель не запущено"
+},
+{
+"ru": "К запуску модели",
+"kind": "plain",
+"en": "Go to launch",
+"uk": "До запуску моделі"
+},
+{
+"ru": "Соберите пакет bf-agent, запустите его на втором компьютере и обменяйтесь кодами: его видеокарта станет частью общей памяти для модели.",
+"kind": "plain",
+"en": "Build the bf-agent package, run it on a second computer and exchange codes: its graphics card joins the shared memory for the model.",
+"uk": "Зберіть пакет bf-agent, запустіть його на другому комп'ютері й обміняйтеся кодами: його відеокарта стане частиною спільної пам'яті для моделі."
+},
+{
+"ru": "RPC работает: PID {}, порт {}",
+"kind": "template",
+"en": "RPC is running: PID {}, port {}",
+"uk": "RPC працює: PID {}, порт {}"
+},
+{
+"ru": "RPC работает (запущен не агентом), порт {}",
+"kind": "template",
+"en": "RPC is running (not started by the agent), port {}",
+"uk": "RPC працює (запущено не агентом), порт {}"
+},
+{
+"ru": "Мбит/с",
+"kind": "plain",
+"en": "Mbit/s",
+"uk": "Мбіт/с"
+},
+{
+"ru": "Добавьте машину — здесь появятся задержка и скорость до неё.",
+"kind": "plain",
+"en": "Add a machine to see the latency and speed to it here.",
+"uk": "Додайте машину — тут з'являться затримка й швидкість до неї."
+},
+{
+"ru": "идёт замер…",
+"kind": "plain",
+"en": "measuring…",
+"uk": "триває вимір…"
+},
+{
+"ru": "Задержка",
+"kind": "plain",
+"en": "Latency",
+"uk": "Затримка"
+},
+{
+"ru": "мс",
+"kind": "plain",
+"en": "ms",
+"uk": "мс"
+},
+{
+"ru": "ПК → машина",
+"kind": "plain",
+"en": "PC → machine",
+"uk": "ПК → машина"
+},
+{
+"ru": "машина → ПК",
+"kind": "plain",
+"en": "machine → PC",
+"uk": "машина → ПК"
+},
+{
+"ru": "Журнал скопирован.",
+"kind": "plain",
+"en": "Log copied.",
+"uk": "Журнал скопійовано."
+},
+{
+"ru": "мин {}, макс {}, разброс {}, потеряно {}/{}",
+"kind": "template",
+"en": "min {}, max {}, jitter {}, lost {}/{}",
+"uk": "мін {}, макс {}, розкид {}, втрачено {}/{}"
+},
+{
+"ru": "Видеокарта",
+"kind": "plain",
+"en": "Graphics card",
+"uk": "Відеокарта"
+},
+{
+"ru": "Вторая видеокарта в сети даёт место для модели побольше.",
+"kind": "plain",
+"en": "A second graphics card on the network makes room for a larger model.",
+"uk": "Друга відеокарта в мережі дає місце для більшої моделі."
+},
+{
+"ru": "из {} ГБ",
+"kind": "template",
+"en": "of {} GB",
+"uk": "із {} ГБ"
+},
+{
+"ru": "загрузка {}%",
+"kind": "template",
+"en": "load {}%",
+"uk": "навантаження {}%"
+},
+{
+"ru": "{} Вт",
+"kind": "template",
+"en": "{} W",
+"uk": "{} Вт"
+},
+{
+"ru": "Настройки:",
+"kind": "plain",
+"en": "Settings:",
+"uk": "Налаштування:"
+},
+{
+"ru": "Движение интерфейса",
+"kind": "plain",
+"en": "Interface motion",
+"uk": "Рух інтерфейсу"
+},
+{
+"ru": "«Меньше» оставляет только короткое проявление: без сдвигов и бегущих индикаторов.",
+"kind": "plain",
+"en": "“Less” keeps only a short fade: no sliding and no running indicators.",
+"uk": "«Менше» лишає тільки коротку появу: без зсувів і рухомих індикаторів."
+},
+{
+"ru": "Полное",
+"kind": "plain",
+"en": "Full",
+"uk": "Повний"
+},
+{
+"ru": "Меньше",
+"kind": "plain",
+"en": "Less",
+"uk": "Менше"
+},
+{
+"ru": "Выключено",
+"kind": "plain",
+"en": "Off",
+"uk": "Вимкнено"
+},
+{
+"ru": "отсюда не запускается",
+"kind": "plain",
+"en": "cannot be opened from here",
+"uk": "звідси не запускається"
+},
+{
+"ru": "важная служба: её запускают и останавливают вручную",
+"kind": "plain",
+"en": "an important service: it is started and stopped by hand",
+"uk": "важлива служба: її запускають і зупиняють вручну"
+},
+{
+"ru": "уже запущена",
+"kind": "plain",
+"en": "already running",
+"uk": "уже запущена"
+},
+{
+"ru": "уже запущена другая копия этой программы",
+"kind": "plain",
+"en": "another copy of this program is already running",
+"uk": "уже запущено іншу копію цієї програми"
+},
+{
+"ru": "файл программы не найден",
+"kind": "plain",
+"en": "the program file was not found",
+"uk": "файл програми не знайдено"
+},
+{
+"ru": "нет такой программы",
+"kind": "plain",
+"en": "no such program",
+"uk": "немає такої програми"
+},
+{
+"ru": "нужно подтверждение",
+"kind": "plain",
+"en": "confirmation is required",
+"uk": "потрібне підтвердження"
+},
+{
+"ru": "Windows не запустила программу",
+"kind": "plain",
+"en": "Windows did not start the program",
+"uk": "Windows не запустила програму"
+},
+{
+"ru": "bf-apps — программы BlackFox на этом ПК\n\nbf-apps list                 программы и их состояние\nbf-apps status ID            состояние одной программы\nbf-apps launch ID [--yes]    открыть программу; --yes — ответ «да» на вопрос\nbf-apps init [--dry-run]     найти программы и записать недостающие манифесты\n     [--app ID=ПУТЬ]...      указать программу самому\n     [--arma3 ПУТЬ]          run_server.py сервера Arma 3 MCP\nbf-apps mcp                  команды для подключения MCP-серверов к BF-Code\n\n--json                       ответ для программ\n\nМанифесты: %APPDATA%\\BlackFox\\ecosystem\\apps, другая папка ecosystem — в BLACKFOX_ECOSYSTEM.\nГотовые манифесты команда init не меняет.",
+"kind": "plain",
+"en": "bf-apps — BlackFox programs on this PC\n\nbf-apps list                 programs and their state\nbf-apps status ID            state of one program\nbf-apps launch ID [--yes]    open a program; --yes answers the question with “yes”\nbf-apps init [--dry-run]     find programs and write the missing manifests\n     [--app ID=PATH]...      point to a program yourself\n     [--arma3 PATH]          run_server.py of the Arma 3 MCP server\nbf-apps mcp                  commands that connect the MCP servers to BF-Code\n\n--json                       output for programs\n\nManifests: %APPDATA%\\BlackFox\\ecosystem\\apps; set BLACKFOX_ECOSYSTEM for another ecosystem folder.\ninit never changes existing manifests.",
+"uk": "bf-apps — програми BlackFox на цьому ПК\n\nbf-apps list                 програми та їхній стан\nbf-apps status ID            стан однієї програми\nbf-apps launch ID [--yes]    відкрити програму; --yes — відповідь «так» на запитання\nbf-apps init [--dry-run]     знайти програми та записати відсутні маніфести\n     [--app ID=ШЛЯХ]...      вказати програму самостійно\n     [--arma3 ШЛЯХ]          run_server.py сервера Arma 3 MCP\nbf-apps mcp                  команди для підключення MCP-серверів до BF-Code\n\n--json                       відповідь для програм\n\nМаніфести: %APPDATA%\\BlackFox\\ecosystem\\apps, інша тека ecosystem — у BLACKFOX_ECOSYSTEM.\nНаявні маніфести команда init не змінює."
+},
+{
+"ru": "--app: нужно ID=ПУТЬ",
+"kind": "plain",
+"en": "--app: expected ID=PATH",
+"uk": "--app: потрібно ID=ШЛЯХ"
+},
+{
+"ru": "лишний аргумент",
+"kind": "plain",
+"en": "unexpected argument",
+"uk": "зайвий аргумент"
+},
+{
+"ru": "укажите ID программы из списка bf-apps list",
+"kind": "plain",
+"en": "give a program ID from bf-apps list",
+"uk": "вкажіть ID програми зі списку bf-apps list"
+},
+{
+"ru": "занято другой программой",
+"kind": "plain",
+"en": "taken by another program",
+"uk": "зайнято іншою програмою"
+},
+{
+"ru": "порт",
+"kind": "plain",
+"en": "port",
+"uk": "порт"
+},
+{
+"ru": "не отвечает",
+"kind": "plain",
+"en": "not responding",
+"uk": "не відповідає"
+},
+{
+"ru": "Программы ещё не описаны. Найти их: bf-apps init",
+"kind": "plain",
+"en": "No programs are described yet. To find them: bf-apps init",
+"uk": "Програми ще не описано. Знайти їх: bf-apps init"
+},
+{
+"ru": "Программа запущена",
+"kind": "plain",
+"en": "Program started",
+"uk": "Програму запущено"
+},
+{
+"ru": "манифест уже есть",
+"kind": "plain",
+"en": "manifest already exists",
+"uk": "маніфест уже є"
+},
+{
+"ru": "будет записан манифест",
+"kind": "plain",
+"en": "manifest will be written",
+"uk": "буде записано маніфест"
+},
+{
+"ru": "манифест записан",
+"kind": "plain",
+"en": "manifest written",
+"uk": "маніфест записано"
+},
+{
+"ru": "манифест не записан",
+"kind": "plain",
+"en": "manifest not written",
+"uk": "маніфест не записано"
+},
+{
+"ru": "есть и другая копия",
+"kind": "plain",
+"en": "another copy found",
+"uk": "є й інша копія"
+},
+{
+"ru": "Папка манифестов",
+"kind": "plain",
+"en": "Manifest folder",
+"uk": "Тека маніфестів"
+},
+{
+"ru": "Не найденную программу можно запустить и повторить команду или указать: --app ID=ПУТЬ",
+"kind": "plain",
+"en": "For a program that was not found, start it and repeat the command, or point to it: --app ID=PATH",
+"uk": "Незнайдену програму можна запустити й повторити команду або вказати: --app ID=ШЛЯХ"
+},
+{
+"ru": "укажите сервер в манифесте war-architect.json (поле mcp) или при создании: bf-apps init --arma3 ПУТЬ",
+"kind": "plain",
+"en": "describe the server in war-architect.json (the mcp field) or when creating it: bf-apps init --arma3 PATH",
+"uk": "вкажіть сервер у маніфесті war-architect.json (поле mcp) або під час створення: bf-apps init --arma3 ШЛЯХ"
+},
+{
+"ru": "id: латинские буквы, цифры и дефис",
+"kind": "plain",
+"en": "id: Latin letters, digits and a hyphen",
+"uk": "id: латинські літери, цифри та дефіс"
+},
+{
+"ru": "нет названия программы",
+"kind": "plain",
+"en": "the program has no title",
+"uk": "немає назви програми"
+},
+{
+"ru": "exe: нужен полный путь к файлу .exe на диске этого ПК",
+"kind": "plain",
+"en": "exe: needs the full path of an .exe file on a drive of this PC",
+"uk": "exe: потрібен повний шлях до файлу .exe на диску цього ПК"
+},
+{
+"ru": "cwd: нужен полный путь к папке",
+"kind": "plain",
+"en": "cwd: needs a full folder path",
+"uk": "cwd: потрібен повний шлях до теки"
+},
+{
+"ru": "process: нужно имя файла .exe без пути",
+"kind": "plain",
+"en": "process: needs an .exe file name without a path",
+"uk": "process: потрібне ім’я файлу .exe без шляху"
+},
+{
+"ru": "ports: нужны номера портов от 1 до 65535",
+"kind": "plain",
+"en": "ports: needs port numbers from 1 to 65535",
+"uk": "ports: потрібні номери портів від 1 до 65535"
+},
+{
+"ru": "health: проверка по HTTP — только адрес этого ПК (127.0.0.1)",
+"kind": "plain",
+"en": "health: an HTTP check may only use this PC’s address (127.0.0.1)",
+"uk": "health: перевірка через HTTP — лише адреса цього ПК (127.0.0.1)"
+},
+{
+"ru": "color: цвет в виде #rrggbb",
+"kind": "plain",
+"en": "color: use the #rrggbb form",
+"uk": "color: колір у вигляді #rrggbb"
+},
+{
+"ru": "glyph: не больше двух символов",
+"kind": "plain",
+"en": "glyph: two characters at most",
+"uk": "glyph: не більше двох символів"
+},
+{
+"ru": "mcp: нужно имя и одно из двух — command или url",
+"kind": "plain",
+"en": "mcp: needs a name and either command or url",
+"uk": "mcp: потрібне ім’я та одне з двох — command або url"
+},
+{
+"ru": "в манифесте похоже на ключ или токен: уберите его оттуда",
+"kind": "plain",
+"en": "the manifest seems to contain a key or token: remove it",
+"uk": "у маніфесті щось схоже на ключ або токен: приберіть його звідти"
+},
+{
+"ru": "имя файла должно совпадать с id",
+"kind": "plain",
+"en": "the file name must match the id",
+"uk": "ім’я файлу має збігатися з id"
+},
+{
+"ru": "файл не читается",
+"kind": "plain",
+"en": "the file cannot be read",
+"uk": "файл не читається"
+},
+{
+"ru": "не тот тип или значение поля",
+"kind": "plain",
+"en": "a field has the wrong type or value",
+"uk": "неправильний тип або значення поля"
+},
+{
+"ru": "Токен хаба показан в Multi-Harness на вкладке «Хаб». Положите его в переменную окружения BLACKFOX_HARNESS_TOKEN: в настройках BF-Code останется только её имя.",
+"kind": "plain",
+"en": "The hub token is shown in Multi-Harness on the “Хаб” tab. Put it in the BLACKFOX_HARNESS_TOKEN environment variable: BF-Code settings will keep only its name.",
+"uk": "Токен хаба показано в Multi-Harness на вкладці «Хаб». Покладіть його у змінну середовища BLACKFOX_HARNESS_TOKEN: у налаштуваннях BF-Code залишиться лише її ім’я."
+},
+{
+"ru": "Сначала включите доступ для ИИ-программ в настройках OnePC Plus.",
+"kind": "plain",
+"en": "First turn on access for AI programs in the OnePC Plus settings.",
+"uk": "Спочатку ввімкніть доступ для ШІ-програм у налаштуваннях OnePC Plus."
+},
+{
+"ru": "это окно",
+"kind": "plain",
+"en": "this window",
+"uk": "це вікно"
+},
+{
+"ru": "запускается…",
+"kind": "plain",
+"en": "starting…",
+"uk": "запускається…"
+},
+{
+"ru": "Программа может занять память и видеокарту. Открыть?",
+"kind": "plain",
+"en": "The program may use a lot of memory and the graphics card. Open it?",
+"uk": "Програма може зайняти пам’ять і відеокарту. Відкрити?"
+},
+{
+"ru": "Перейти на вкладку BFCode",
+"kind": "plain",
+"en": "Go to the BFCode tab",
+"uk": "Перейти на вкладку BFCode"
+},
+{
+"ru": "Служба: останавливают и запускают вручную",
+"kind": "plain",
+"en": "Service: started and stopped by hand",
+"uk": "Служба: зупиняють і запускають вручну"
+},
+{
+"ru": "Новых программ не нашлось. Запустите нужную и повторите поиск.",
+"kind": "plain",
+"en": "No new programs found. Start the one you need and search again.",
+"uk": "Нових програм не знайшлося. Запустіть потрібну й повторіть пошук."
+},
+{
+"ru": "Не удалось записать манифест",
+"kind": "plain",
+"en": "Could not write the manifest",
+"uk": "Не вдалося записати маніфест"
+},
+{
+"ru": "Программы ещё не описаны",
+"kind": "plain",
+"en": "No programs are described yet",
+"uk": "Програми ще не описано"
+},
+{
+"ru": "Link найдёт установленные программы BlackFox по ярлыкам и запущенным процессам и запишет о каждой маленький файл — манифест. Его увидит и пульт Multi-Harness. Ничего не запускается.",
+"kind": "plain",
+"en": "Link will find installed BlackFox programs by their shortcuts and running processes and write a small file, a manifest, for each one. The Multi-Harness panel will see it too. Nothing is started.",
+"uk": "Link знайде встановлені програми BlackFox за ярликами та запущеними процесами й запише про кожну маленький файл — маніфест. Його побачить і пульт Multi-Harness. Нічого не запускається."
+},
+{
+"ru": "Ищу программы…",
+"kind": "plain",
+"en": "Looking for programs…",
+"uk": "Шукаю програми…"
+},
+{
+"ru": "Найти программы",
+"kind": "plain",
+"en": "Find programs",
+"uk": "Знайти програми"
+},
+{
+"ru": "Приложения",
+"kind": "plain",
+"en": "Apps",
+"uk": "Програми"
+},
+{
+"ru": "Программы BlackFox на этом ПК: что работает и что можно открыть.",
+"kind": "plain",
+"en": "BlackFox programs on this PC: what is running and what you can open.",
+"uk": "Програми BlackFox на цьому ПК: що працює і що можна відкрити."
+},
+{
+"ru": "Смотрю, что запущено…",
+"kind": "plain",
+"en": "Checking what is running…",
+"uk": "Дивлюся, що запущено…"
+},
+{
+"ru": "Найти ещё программы",
+"kind": "plain",
+"en": "Find more programs",
+"uk": "Знайти ще програми"
+},
+{
+"ru": "Манифесты с ошибками",
+"kind": "plain",
+"en": "Manifests with errors",
+"uk": "Маніфести з помилками"
+},
+{
+"ru": "Машины, модели, движки, чат и BFCode в одном окне",
+"kind": "plain",
+"en": "Machines, models, engines, chat and BFCode in one window",
+"uk": "Машини, моделі, рушії, чат і BFCode в одному вікні"
+},
+{
+"ru": "Помощник по коду и документам в терминале; с окном — вкладка BFCode в Link",
+"kind": "plain",
+"en": "Code and document assistant in the terminal; the version with a window is the BFCode tab in Link",
+"uk": "Помічник із коду та документів у терміналі; з вікном — вкладка BFCode у Link"
+},
+{
+"ru": "Облачные и локальные ИИ-агенты: выбор под задачу и цепочки шагов",
+"kind": "plain",
+"en": "Cloud and local AI agents: picked for the task, joined into step chains",
+"uk": "Хмарні та локальні ШІ-агенти: вибір під завдання та ланцюжки кроків"
+},
+{
+"ru": "Локальные модели больше видеопамяти: части модели лежат в ОЗУ и на SSD",
+"kind": "plain",
+"en": "Local models larger than video memory: parts of the model stay in RAM and on the SSD",
+"uk": "Локальні моделі, більші за відеопам’ять: частини моделі лежать в ОЗП і на SSD"
+},
+{
+"ru": "Узлы, модели и задачи всей сети BlackFox",
+"kind": "plain",
+"en": "Nodes, models and tasks of the whole BlackFox network",
+"uk": "Вузли, моделі та завдання всієї мережі BlackFox"
+},
+{
+"ru": "Общий пульт ИИ-агентов для ПК и телефона",
+"kind": "plain",
+"en": "Shared panel of AI agents for PC and phone",
+"uk": "Спільний пульт ШІ-агентів для ПК і телефона"
+},
+{
+"ru": "Второй ПК рядом: экран, файлы, процессы и вычисления",
+"kind": "plain",
+"en": "A second PC at hand: screen, files, processes and computing",
+"uk": "Другий ПК поруч: екран, файли, процеси й обчислення"
+},
+{
+"ru": "Подготовка и оптимизация Arma 3",
+"kind": "plain",
+"en": "Arma 3 preparation and optimisation",
+"uk": "Підготовка й оптимізація Arma 3"
+},
+{
+"ru": "порт {} занят программой {}",
+"kind": "template",
+"en": "port {} is taken by {}",
+"uk": "порт {} зайнято програмою {}"
+},
+{
+"ru": "неизвестная версия формата, нужна {}",
+"kind": "template",
+"en": "unknown format version, {} is required",
+"uk": "невідома версія формату, потрібна {}"
+},
+{
+"ru": "слушает порт {}",
+"kind": "template",
+"en": "listening on port {}",
+"uk": "слухає порт {}"
+},
+{
+"ru": "Добавлено программ: {}",
+"kind": "template",
+"en": "Programs added: {}",
+"uk": "Додано програм: {}"
+},
+{
+"ru": "Программы BlackFox на этом ПК: что работает, и запуск остальных.",
+"kind": "plain",
+"en": "BlackFox programs on this PC: what is running, and launching the rest.",
+"uk": "Програми BlackFox на цьому ПК: що працює, і запуск решти."
+},
+{
+"ru": "Ходы агента",
+"kind": "plain",
+"en": "Agent turns",
+"uk": "Ходи агента"
+},
+{
+"ru": "Читает вывод команды",
+"kind": "plain",
+"en": "Reading command output",
+"uk": "Читає вивід команди"
+},
+{
+"ru": "Вывод команды прочитан",
+"kind": "plain",
+"en": "Command output read",
+"uk": "Вивід команди прочитано"
+},
+{
+"ru": "Останавливает команду",
+"kind": "plain",
+"en": "Stopping the command",
+"uk": "Зупиняє команду"
+},
+{
+"ru": "Команда остановлена",
+"kind": "plain",
+"en": "Command stopped",
+"uk": "Команду зупинено"
+},
+{
+"ru": "Ничего не возвращено: после агента эти файлы изменил кто-то ещё.",
+"kind": "plain",
+"en": "Nothing was restored: someone else changed these files after the agent.",
+"uk": "Нічого не повернуто: після агента ці файли змінив хтось інший."
+},
+{
+"ru": "Чужие правки в этих файлах пропадут из проекта, но останутся в точке возврата.",
+"kind": "plain",
+"en": "Other people's edits to these files will leave the project but stay in the restore point.",
+"uk": "Чужі правки в цих файлах зникнуть із проєкту, але залишаться в точці повернення."
+},
+{
+"ru": "Всё равно вернуть",
+"kind": "plain",
+"en": "Restore anyway",
+"uk": "Все одно повернути"
+},
+{
+"ru": "Правки агента, которые убрал последний возврат, появятся снова.",
+"kind": "plain",
+"en": "The agent's edits removed by the last restore will come back.",
+"uk": "Правки агента, які прибрало останнє повернення, з'являться знову."
+},
+{
+"ru": "Отменить возврат",
+"kind": "plain",
+"en": "Undo restore",
+"uk": "Скасувати повернення"
+},
+{
+"ru": "Файлы станут такими, какими были до этого хода. Более поздние ходы отменятся вместе с ним.",
+"kind": "plain",
+"en": "Files go back to how they were before this turn. Later turns are undone with it.",
+"uk": "Файли стануть такими, якими були до цього ходу. Пізніші ходи скасуються разом із ним."
+},
+{
+"ru": "Вернуть ход",
+"kind": "plain",
+"en": "Undo turn",
+"uk": "Повернути хід"
+},
+{
+"ru": "Ход без описания",
+"kind": "plain",
+"en": "Turn without a description",
+"uk": "Хід без опису"
+},
+{
+"ru": "Файл станет таким, каким был до этого хода. Его более поздние правки тоже пропадут.",
+"kind": "plain",
+"en": "The file goes back to how it was before this turn. Its later edits are lost too.",
+"uk": "Файл стане таким, яким був до цього ходу. Його пізніші правки теж зникнуть."
+},
+{
+"ru": "Вернуть файл",
+"kind": "plain",
+"en": "Restore file",
+"uk": "Повернути файл"
+},
+{
+"ru": "Возвращено файлов: {}",
+"kind": "template",
+"en": "Files restored: {}",
+"uk": "Повернуто файлів: {}"
+},
+{
+"ru": "Не удалось запустить powershell: {}",
+"kind": "template",
+"en": "Could not start powershell: {}",
+"uk": "Не вдалося запустити powershell: {}"
+},
+{
+"ru": "Модель повторяет одно и то же действие ({}), ход остановлен. Уточните задачу или выберите модель сильнее.",
+"kind": "template",
+"en": "The model keeps repeating the same action ({}), the turn was stopped. Clarify the task or choose a stronger model.",
+"uk": "Модель повторює ту саму дію ({}), хід зупинено. Уточніть завдання або виберіть сильнішу модель."
+},
+{
+"ru": "Из папки проекта: каждый вызов с вопросом",
+"kind": "plain",
+"en": "From the project folder: every call asks first",
+"uk": "З теки проєкту: кожен виклик із запитанням"
+},
+{
+"ru": "Облачная модель",
+"kind": "plain",
+"en": "Cloud model",
+"uk": "Хмарна модель"
+},
+{
+"ru": "Файлы ещё возвращаются. Повторите через секунду.",
+"kind": "plain",
+"en": "Files are still being restored. Try again in a second.",
+"uk": "Файли ще повертаються. Повторіть за секунду."
+},
+{
+"ru": "Файл на диске изменился, а здесь есть несохранённые правки. Ничего не записано.",
+"kind": "plain",
+"en": "The file on disk has changed, and there are unsaved edits here. Nothing was written.",
+"uk": "Файл на диску змінився, а тут є незбережені правки. Нічого не записано."
+},
+{
+"ru": "Открыть с диска",
+"kind": "plain",
+"en": "Open from disk",
+"uk": "Відкрити з диска"
+},
+{
+"ru": "Откроется то, что сейчас на диске. Ваши несохранённые правки пропадут.",
+"kind": "plain",
+"en": "Opens what is on disk now. Your unsaved edits will be lost.",
+"uk": "Відкриється те, що зараз на диску. Ваші незбережені правки зникнуть."
+},
+{
+"ru": "Записать мой текст",
+"kind": "plain",
+"en": "Write my text",
+"uk": "Записати мій текст"
+},
+{
+"ru": "На диск запишется ваш текст. Чужие правки этого файла пропадут.",
+"kind": "plain",
+"en": "Your text will be written to disk. Other changes to this file will be lost.",
+"uk": "На диск запишеться ваш текст. Чужі правки цього файлу зникнуть."
+},
+{
+"ru": "Лимит архива: {} МиБ исходных файлов",
+"kind": "template",
+"en": "Archive limit: {} MiB of source files",
+"uk": "Ліміт архіву: {} МіБ вихідних файлів"
+},
+{
+"ru": "Остановлено пользователем",
+"kind": "plain",
+"en": "Stopped by the user",
+"uk": "Зупинено користувачем"
+},
+{
+"ru": "Не удалось открыть {}",
+"kind": "template",
+"en": "Could not open {}",
+"uk": "Не вдалося відкрити {}"
+},
+{
+"ru": "уже отклонено, второй раз не спрашиваю",
+"kind": "plain",
+"en": "already refused, not asking again",
+"uk": "вже відхилено, вдруге не питаю"
+},
+{
+"ru": "Файлов:",
+"kind": "plain",
+"en": "Files:",
+"uk": "Файлів:"
+},
+{
+"ru": "\n(страница получит доступ в интернет)",
+"kind": "plain",
+"en": "\n(the page will get internet access)",
+"uk": "\n(сторінка отримає доступ до інтернету)"
+},
+{
+"ru": "Значения переменных окружения {} уйдут на {}",
+"kind": "template",
+"en": "The values of the environment variables {} will be sent to {}",
+"uk": "Значення змінних середовища {} підуть на {}"
+},
+{
+"ru": "Коннектор описан в папке проекта.",
+"kind": "plain",
+"en": "The connector is defined in the project folder.",
+"uk": "Конектор описано в папці проєкту."
+},
+{
+"ru": "Сервер модели",
+"kind": "plain",
+"en": "Model server",
+"uk": "Сервер моделі"
+},
+{
+"ru": "BFCODE_API_KEY не используется: он отправляется только на адрес из --port или --endpoint.",
+"kind": "plain",
+"en": "BFCODE_API_KEY is not used: it is sent only to the address given with --port or --endpoint.",
+"uk": "BFCODE_API_KEY не використовується: він надсилається лише на адресу з --port або --endpoint."
+},
+{
+"ru": "По адресу {} отвечает не сервер моделей. Укажите адрес ключом --port или --endpoint.",
+"kind": "template",
+"en": "The program answering at {} is not a model server. Give the address with --port or --endpoint.",
+"uk": "За адресою {} відповідає не сервер моделей. Вкажіть адресу ключем --port або --endpoint."
+},
+{
+"ru": "Модель на другой машине",
+"kind": "plain",
+"en": "Model on another machine",
+"uk": "Модель на іншій машині"
+},
+{
+"ru": "В папке Multi-Harness выполните python hub\\harness_hub.py --print-pair и положите значение mcp_token в переменную окружения BLACKFOX_HARNESS_TOKEN: в настройках BF-Code останется только её имя. Значение token не подходит: это ключ владельца, с ним агент сам одобрил бы свои просьбы.",
+"kind": "plain",
+"en": "In the Multi-Harness folder, run python hub\\harness_hub.py --print-pair and put the mcp_token value in the BLACKFOX_HARNESS_TOKEN environment variable: BF-Code settings will keep only its name. Do not use the token value: it is the owner key, and with it an agent could approve its own requests.",
+"uk": "У папці Multi-Harness виконайте python hub\\harness_hub.py --print-pair і покладіть значення mcp_token у змінну середовища BLACKFOX_HARNESS_TOKEN: у налаштуваннях BF-Code залишиться лише її ім’я. Значення token не підходить: це ключ власника, з ним агент сам схвалив би свої прохання."
+},
+{
+"ru": "Это не TAR: {}",
+"kind": "template",
+"en": "Not a TAR archive: {}",
+"uk": "Це не TAR: {}"
+},
+{
+"ru": "Архив не распакован, в нём есть ссылки, устройства или недопустимые имена: {}",
+"kind": "template",
+"en": "The archive was not extracted: it contains links, devices or names that are not allowed: {}",
+"uk": "Архів не розпаковано, у ньому є посилання, пристрої або неприпустимі імена: {}"
+},
+{
+"ru": "Файлы показаны только в чате, прошу модель записать их в папку",
+"kind": "plain",
+"en": "The files are only shown in the chat, asking the model to write them to the folder",
+"uk": "Файли показано лише в чаті, прошу модель записати їх у папку"
+},
+{
+"ru": "встроенные плагины не обновлены: {}",
+"kind": "template",
+"en": "built-in plugins were not updated: {}",
+"uk": "вбудовані плагіни не оновлено: {}"
+},
+{
+"ru": "Файлы записаны: {}",
+"kind": "template",
+"en": "Files written: {}",
+"uk": "Файли записано: {}"
+},
+{
+"ru": "Действие не разрешено: {}",
+"kind": "template",
+"en": "Action not allowed: {}",
+"uk": "Дію не дозволено: {}"
 }
 ]

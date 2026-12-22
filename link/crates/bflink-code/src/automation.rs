@@ -99,6 +99,7 @@ pub struct DiskUsage {
     pub worktrees_bytes: u64,
     pub artifacts_bytes: u64,
     pub browser_bytes: u64,
+    pub checkpoints_bytes: u64,
 }
 
 impl DiskUsage {
@@ -108,6 +109,7 @@ impl DiskUsage {
             + self.worktrees_bytes
             + self.artifacts_bytes
             + self.browser_bytes
+            + self.checkpoints_bytes
     }
 }
 
@@ -119,6 +121,7 @@ pub fn disk_usage() -> DiskUsage {
         worktrees_bytes: dir_size(&h.join("worktrees")),
         artifacts_bytes: dir_size(&h.join("artifacts")),
         browser_bytes: dir_size(&h.join("browser-profile")),
+        checkpoints_bytes: dir_size(&h.join("checkpoints")),
     }
 }
 
@@ -303,7 +306,8 @@ fn field_match(field: &str, val: u64, min: u64, max: u64) -> bool {
 // --- Артефакты и установка как приложения Windows ---
 
 pub fn save_artifact(session_id: &str, title: &str, ext: &str, content: &str) -> Result<ArtifactRef, String> {
-    let safe_ext = ext.trim().trim_start_matches('.').to_ascii_lowercase();
+    // расширение присылает модель, а оно становится частью пути
+    let safe_ext: String = ext.chars().filter(char::is_ascii_alphanumeric).take(12).collect::<String>().to_ascii_lowercase();
     let safe_ext = if safe_ext.is_empty() { "html" } else { &safe_ext };
     let dir = bfcode_home().join("artifacts").join(session_id);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -383,11 +387,34 @@ pub fn install_artifact_as_app(art: &ArtifactRef) -> Result<String, String> {
 pub fn open_external(target: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
-        let mut cmd = Command::new("cmd");
-        cmd.args(["/C", "start", "", target]);
-        configure_no_window(&mut cmd);
-        cmd.spawn().map_err(|e| e.to_string())?;
-        Ok(())
+        #[link(name = "shell32")]
+        extern "system" {
+            fn ShellExecuteW(
+                hwnd: *mut std::ffi::c_void,
+                operation: *const u16,
+                file: *const u16,
+                parameters: *const u16,
+                directory: *const u16,
+                show: i32,
+            ) -> isize;
+        }
+        const SW_SHOWNORMAL: i32 = 1;
+        // нулевой символ оборвал бы строку, и открылось бы не то, что показано человеку
+        if target.trim().is_empty() || target.contains('\0') {
+            return Err(bflink_i18n::trs(format!("Не удалось открыть {target}")));
+        }
+        let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+        let (verb, file) = (wide("open"), wide(target));
+        let null = std::ptr::null();
+        // Не через `cmd /C start`: в имени файла и в адресе бывает `&`, а для cmd это новая команда.
+        // SAFETY: строки оканчиваются нулём и живут до конца вызова, остальные указатели нулевые.
+        let code = unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), null, null, SW_SHOWNORMAL) };
+        // больше 32 — успех, остальное — код ошибки
+        if code > 32 {
+            Ok(())
+        } else {
+            Err(bflink_i18n::trs(format!("Не удалось открыть {target}")))
+        }
     }
     #[cfg(not(windows))]
     {
@@ -505,11 +532,68 @@ pub struct BrowserSnapshot {
 
 /// Загружает страницу в headless Chrome/Edge с сохранением профиля, эмуляцией viewport и темы,
 /// делает живой скриншот и читает DOM. При отсутствии браузера — HTTP fetch fallback.
-pub fn capture_browser(
-    url: &str,
-    viewport: Viewport,
-    dark_mode: bool,
-) -> Result<BrowserSnapshot, String> {
+pub fn capture_browser(url: &str, viewport: Viewport, dark_mode: bool) -> Result<BrowserSnapshot, String> {
+    capture_page(url, viewport, dark_mode, false)
+}
+
+/// Просмотр для человека: адрес или HTML-файл. Файл не открывается как `file://`, иначе страница
+/// подгрузила бы любые файлы этого ПК; ей видна только папка сессии или, если страница лежит в
+/// другом месте, её собственная папка.
+pub fn capture_preview(work_dir: &Path, url: &str, viewport: Viewport, dark_mode: bool) -> Result<BrowserSnapshot, String> {
+    let url = url.trim();
+    let Some((root, page)) = local_page(work_dir, url) else { return capture_browser(url, viewport, dark_mode) };
+    let served = crate::pages::Page::open(&root, &page, true)?;
+    let mut snap = capture_browser(&served.url, viewport, dark_mode)?;
+    for text in [&mut snap.url, &mut snap.console_log, &mut snap.network_log] {
+        *text = text.replace(&served.url, url);
+    }
+    Ok(snap)
+}
+
+/// Файл, который назвали путём (от папки сессии или полным) или адресом `file:///`, и папка для него.
+pub(crate) fn local_page(work_dir: &Path, url: &str) -> Option<(PathBuf, PathBuf)> {
+    let name = match url.strip_prefix("file:///") {
+        Some(rest) => crate::pages::percent_decode(rest.split(['?', '#']).next()?)?,
+        None => url.to_string(),
+    };
+    // с пустым именем это была бы сама папка, а `join` полного пути даёт этот путь
+    let page = fs::canonicalize(work_dir.join(&name)).ok().filter(|p| p.is_file())?;
+    let work = fs::canonicalize(work_dir).ok().filter(|w| page.starts_with(w));
+    let root = work.or_else(|| page.parent().map(Path::to_path_buf))?;
+    Some((crate::plain(&root), crate::plain(&page)))
+}
+
+/// То же, но странице доступны только этот ПК и узел, с которого она открыта: так открываются
+/// страницы, о которых человека не спрашивали.
+pub fn capture_browser_offline(url: &str, viewport: Viewport, dark_mode: bool) -> Result<BrowserSnapshot, String> {
+    capture_page(url, viewport, dark_mode, true)
+}
+
+/// Общие ключи браузера. `offline` закрывает странице остальную сеть: картинка или скрипт с
+/// чужого сервера унесли бы в адресе запроса текст проекта.
+fn browser_args(profile: &Path, url: &str, offline: bool) -> Vec<String> {
+    let mut args = vec![
+        "--headless=new".into(),
+        "--disable-gpu".into(),
+        "--no-first-run".into(),
+        "--no-default-browser-check".into(),
+        format!("--user-data-dir={}", profile.display()),
+    ];
+    if offline {
+        let mut rules = String::from("MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1");
+        let host = crate::tools::url_host(url);
+        // запятая и пробел в имени узла добавили бы свои правила
+        if !url.starts_with("file:") && !host.is_empty() && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':')) {
+            rules.push_str(&format!(", EXCLUDE {host}"));
+        }
+        args.push(format!("--host-resolver-rules={rules}"));
+        // системный прокси сам нашёл бы любой адрес
+        args.push("--no-proxy-server".into());
+    }
+    args
+}
+
+fn capture_page(url: &str, viewport: Viewport, dark_mode: bool, offline: bool) -> Result<BrowserSnapshot, String> {
     let url = url.trim();
     if url.is_empty() {
         return Err(bflink_i18n::tr("Укажите URL или путь к HTML-файлу").into());
@@ -521,6 +605,10 @@ pub fn capture_browser(
     } else {
         url.to_string()
     };
+    // адрес идёт последним аргументом: с дефисом впереди он стал бы ключом браузера
+    if normalized_url.starts_with('-') {
+        return Err(bflink_i18n::tr("Укажите URL или путь к HTML-файлу").into());
+    }
     let mut console_log = Vec::new();
     let mut network_log = Vec::new();
     let (w, h) = viewport.size();
@@ -530,15 +618,9 @@ pub fn capture_browser(
         let _ = fs::create_dir_all(&profile);
         let tmp_png = bfcode_home().join("browser_shot.png");
         let _ = fs::remove_file(&tmp_png);
-        let mut args = vec![
-            "--headless=new".into(),
-            "--disable-gpu".into(),
-            "--no-first-run".into(),
-            "--no-default-browser-check".into(),
-            format!("--user-data-dir={}", profile.display()),
-            format!("--window-size={w},{h}"),
-            format!("--screenshot={}", tmp_png.display()),
-        ];
+        let common = browser_args(&profile, &normalized_url, offline);
+        let mut args = common.clone();
+        args.extend([format!("--window-size={w},{h}"), format!("--screenshot={}", tmp_png.display())]);
         if dark_mode {
             args.push("--force-dark-mode".into());
         }
@@ -560,14 +642,8 @@ pub fn capture_browser(
         } else {
             None
         };
-        let dom_args = vec![
-            "--headless=new".into(),
-            "--disable-gpu".into(),
-            "--no-first-run".into(),
-            format!("--user-data-dir={}", profile.display()),
-            "--dump-dom".into(),
-            normalized_url.clone(),
-        ];
+        let mut dom_args = common;
+        dom_args.extend(["--dump-dom".into(), normalized_url.clone()]);
         let dom_out = run_cmd(
             &browser.to_string_lossy(),
             &dom_args,
@@ -609,6 +685,8 @@ pub fn capture_browser(
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .proxy(None)
         .http_status_as_error(false)
+        // перенаправление увело бы запрос на чужой сервер
+        .max_redirects(if offline { 0 } else { 10 })
         .timeout_global(Some(Duration::from_secs(12)))
         .build()
         .into();
@@ -855,7 +933,8 @@ pub struct RemoteMsg {
 pub enum RemoteCommand {
     SelectSession(String),
     SendPrompt(String),
-    Approve(bool),
+    /// `shown` — текст запроса, который видел человек: пока он нажимал, запрос мог смениться.
+    Approve { yes: bool, shown: String },
     Stop,
     SetPermission(String),
 }
@@ -998,7 +1077,10 @@ fn handle_remote_conn(
         let cmd = match v["type"].as_str().unwrap_or("") {
             "select" => v["id"].as_str().map(|id| RemoteCommand::SelectSession(id.into())),
             "prompt" => v["text"].as_str().map(|t| RemoteCommand::SendPrompt(t.into())),
-            "approve" => Some(RemoteCommand::Approve(v["yes"].as_bool().unwrap_or(false))),
+            "approve" => Some(RemoteCommand::Approve {
+                yes: v["yes"].as_bool().unwrap_or(false),
+                shown: v["shown"].as_str().unwrap_or("").into(),
+            }),
             "stop" => Some(RemoteCommand::Stop),
             "permission" => v["mode"].as_str().map(|m| RemoteCommand::SetPermission(m.into())),
             _ => None,
@@ -1046,7 +1128,7 @@ button.danger{background:#f87171;color:#1a0505;border:none;border-radius:8px;pad
   <select id="perm"><option>Ask</option><option>AutoEdit</option><option>Plan</option><option>Auto</option></select>
 </header>
 <div id="msgs"></div>
-<div id="ask"><div id="askt"></div><pre id="askd"></pre><button class="primary" onclick="cmd({type:'approve',yes:true})">Применить</button> <button class="danger" onclick="cmd({type:'approve',yes:false})">Отклонить</button></div>
+<div id="ask"><div id="askt"></div><pre id="askd"></pre><button class="primary" onclick="cmd({type:'approve',yes:true,shown:askShown})">Применить</button> <button class="danger" onclick="cmd({type:'approve',yes:false,shown:askShown})">Отклонить</button></div>
 <footer><textarea id="in" placeholder="Задача для BFCode..."></textarea><button class="primary" onclick="send()">Пуск</button><button class="danger" onclick="cmd({type:'stop'})">Стоп</button></footer>
 <script>
 const T="__TOKEN__";
@@ -1055,6 +1137,7 @@ async function cmd(o){await fetch("/api/cmd",{method:"POST",headers:H,body:JSON.
 function send(){const t=document.getElementById("in").value.trim();if(!t)return;document.getElementById("in").value="";cmd({type:"prompt",text:t});}
 document.getElementById("sess").onchange=e=>cmd({type:"select",id:e.target.value});
 document.getElementById("perm").onchange=e=>cmd({type:"permission",mode:e.target.value});
+let askShown="";
 async function poll(){
   try{
     const r=await fetch("/api/state",{headers:H});const s=await r.json();
@@ -1063,6 +1146,7 @@ async function poll(){
     document.getElementById("perm").value=s.permission_mode;
     document.getElementById("msgs").innerHTML=s.transcript.map(m=>`<div class="m ${m.kind}">${m.text.replace(/</g,"&lt;")}</div>`).join("");
     const ask=document.getElementById("ask");
+    askShown=s.pending_approval||"";
     if(s.pending_approval){ask.style.display="block";document.getElementById("askd").textContent=s.pending_approval;}else{ask.style.display="none";}
   }catch(e){}
 }
@@ -1124,4 +1208,58 @@ pub fn write_launch_template(project_root: &Path) -> Result<PathBuf, String> {
     atomic_write(&p, serde_json::to_string_pretty(&tpl).unwrap_or_default().as_bytes())
         .map_err(|e| e.to_string())?;
     Ok(p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offline_page_reaches_only_this_pc_and_its_own_host() {
+        let rules = |url: &str| {
+            let args = browser_args(Path::new("p"), url, true);
+            assert!(args.contains(&"--no-proxy-server".to_string()));
+            args.iter().find_map(|a| a.strip_prefix("--host-resolver-rules=")).unwrap().to_string()
+        };
+        let base = "MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1";
+        assert_eq!(rules("file:///C:/p/x.html"), base);
+        assert_eq!(rules("http://192.168.0.7:8000/a?b"), format!("{base}, EXCLUDE 192.168.0.7"));
+        assert_eq!(rules("http://[::1]:80/"), format!("{base}, EXCLUDE ::1"));
+        // имя узла не добавляет своих правил
+        assert_eq!(rules("http://x, EXCLUDE *, EXCLUDE a.localhost/"), base);
+        assert!(!browser_args(Path::new("p"), "http://a/", false).iter().any(|a| a.contains("resolver") || a.contains("proxy")));
+        assert!(capture_browser("--x=http://a/", Viewport::Desktop, false).is_err());
+    }
+
+    #[test]
+    fn previewed_file_sees_only_its_folder() {
+        let (work, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        fs::create_dir(work.path().join("сайт")).unwrap();
+        fs::write(work.path().join("сайт/a b.html"), "x").unwrap();
+        fs::write(other.path().join("b.html"), "x").unwrap();
+        let real = |p: &Path| crate::plain(&fs::canonicalize(p).unwrap());
+        let full = work.path().join("сайт").join("a b.html").to_string_lossy().into_owned();
+        for url in ["сайт/a b.html".to_string(), full.clone(), format!("file:///{}", full.replace('\\', "/").replace(' ', "%20"))] {
+            let (root, page) = local_page(work.path(), &url).unwrap_or_else(|| panic!("{url}"));
+            assert_eq!((root, page), (real(work.path()), real(Path::new(&full))), "{url}");
+        }
+        let far = other.path().join("b.html");
+        assert_eq!(local_page(work.path(), &far.to_string_lossy()), Some((real(other.path()), real(&far))));
+        for url in ["http://127.0.0.1:8000", "example.com", "", ".", "нет.html"] {
+            assert_eq!(local_page(work.path(), url), None, "{url}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn external_open_does_not_run_commands_from_the_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let mark = dir.path().join("ran");
+        // такого файла нет, поэтому открывать нечего; cmd выполнил бы часть после `&`
+        let target = format!("{}&echo x>{}&.md", dir.path().join("нет").display(), mark.display());
+        assert!(open_external(&target).is_err());
+        assert!(open_external("").is_err());
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(!mark.exists());
+    }
 }

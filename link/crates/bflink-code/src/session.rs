@@ -367,6 +367,9 @@ pub struct LoopJob {
     pub last_run: u64,
 }
 
+/// Предел резюме свёрнутой переписки.
+const SUMMARY_CHARS: usize = 6000;
+
 /// Полная сессия BFCode.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -403,6 +406,9 @@ pub struct Session {
     pub auto_merge: bool,
     pub pr_watch: bool,
     pub compacted_summary: String,
+    /// Сколько первых записей `entries` уже свёрнуто в `compacted_summary`: модель видит
+    /// только следующие за ними.
+    pub compacted_upto: usize,
     pub chapters: Vec<Chapter>,
     pub tasks: Vec<TaskItem>,
     pub pending_plan: Option<String>,
@@ -452,6 +458,7 @@ impl Default for Session {
             auto_merge: false,
             pr_watch: false,
             compacted_summary: String::new(),
+            compacted_upto: 0,
             chapters: Vec::new(),
             tasks: Vec::new(),
             pending_plan: None,
@@ -588,19 +595,27 @@ impl Session {
     pub fn context_chars(&self) -> usize {
         self.compacted_summary.chars().count()
             + self
-                .entries
+                .live_entries()
                 .iter()
                 .filter(|e| matches!(e.kind, EntryKind::User | EntryKind::Assistant | EntryKind::AgentMessage))
                 .map(|e| e.text.chars().count())
                 .sum::<usize>()
     }
 
+    /// Записи, которые ещё не свёрнуты в резюме.
+    pub fn live_entries(&self) -> &[TranscriptEntry] {
+        &self.entries[self.compacted_upto.min(self.entries.len())..]
+    }
+
     /// Автоматическое или ручное сжатие старой части переписки без потери истории в UI.
+    /// Каждая запись сворачивается один раз; `keep_last` последних сообщений остаются.
     pub fn compact_local(&mut self, keep_last: usize) -> usize {
+        let done = self.compacted_upto.min(self.entries.len());
         let relevant: Vec<(usize, &TranscriptEntry)> = self
             .entries
             .iter()
             .enumerate()
+            .skip(done)
             .filter(|(_, e)| {
                 matches!(
                     e.kind,
@@ -612,10 +627,8 @@ impl Session {
             return 0;
         }
         let fold_count = relevant.len() - keep_last;
-        let mut bullets = Vec::new();
-        if !self.compacted_summary.is_empty() {
-            bullets.push(self.compacted_summary.clone());
-        }
+        let upto = relevant[fold_count - 1].0 + 1;
+        let mut lines = Vec::new();
         for (_, e) in &relevant[..fold_count] {
             let role = match e.kind {
                 EntryKind::User => bflink_i18n::tr("Пользователь"),
@@ -625,11 +638,18 @@ impl Session {
                 _ => bflink_i18n::tr("Шаг"),
             };
             let snippet = clip_chars(e.text.replace('\n', " ").trim(), 180).to_string();
-            bullets.push(format!("- {role}: {snippet}"));
+            lines.push(format!("- {role}: {snippet}"));
         }
+        // состояние на сейчас: такие же строки прошлого резюме устарели
+        let mut state = Vec::new();
         if !self.changes.is_empty() {
-            let files: Vec<&str> = self.changes.iter().map(|c| c.path.as_str()).collect();
-            bullets.push(bflink_i18n::trs(format!("- Изменённые файлы: {}", files.join(", "))));
+            let mut files: Vec<&str> = Vec::new();
+            for c in &self.changes {
+                if !files.contains(&c.path.as_str()) {
+                    files.push(&c.path);
+                }
+            }
+            state.push(format!("- {}: {}", bflink_i18n::tr("Изменённые файлы"), files.join(", ")));
         }
         if !self.tasks.is_empty() {
             let tasks: Vec<String> = self
@@ -637,12 +657,24 @@ impl Session {
                 .iter()
                 .map(|t| format!("{} {}", t.status.marker(), t.title))
                 .collect();
-            bullets.push(bflink_i18n::trs(format!("- Задачи: {}", tasks.join("; "))));
+            state.push(format!("- {}: {}", bflink_i18n::tr("Задачи"), tasks.join("; ")));
         }
-        let mut summary = bullets.join("\n");
-        if summary.chars().count() > 6000 {
-            summary = clip_chars(&summary, 6000).to_string();
+        let head = |line: &str| line.split_once(':').map(|(h, _)| h.to_string());
+        let heads: Vec<_> = state.iter().map(|l| head(l)).collect();
+        let mut all: Vec<String> =
+            self.compacted_summary.lines().filter(|l| !heads.contains(&head(l))).map(str::to_string).collect();
+        all.extend(lines);
+        // не помещается — уходят самые старые строки, а первая (с неё началась работа) остаётся
+        let state = clip_chars(&state.join("\n"), SUMMARY_CHARS / 3).to_string();
+        let mut size = all.iter().map(|l| l.chars().count() + 1).sum::<usize>() + state.chars().count();
+        while size > SUMMARY_CHARS && all.len() > 1 {
+            size -= all.remove(1).chars().count() + 1;
         }
+        if !state.is_empty() {
+            all.push(state);
+        }
+        let summary = all.join("\n");
+        self.compacted_upto = upto;
         self.compacted_summary = summary;
         self.token_usage.compactions += 1;
         self.push(
@@ -908,6 +940,9 @@ impl SessionStore {
         let pos = self.sessions.iter().position(|s| s.id == id)?;
         let removed = self.sessions.remove(pos);
         let _ = fs::remove_file(self.file_for(id));
+        crate::checkpoints::delete_session(id);
+        crate::permissions::forget_session(id);
+        crate::background::stop_session(id);
         if removed.is_scratch() {
             if let Some(scratch) = &removed.scratch_dir {
                 let p = PathBuf::from(scratch);
@@ -1010,5 +1045,47 @@ impl SessionStore {
             m.compactions += s.token_usage.compactions;
         }
         (total, by_model)
+    }
+}
+
+#[cfg(test)]
+mod compact_tests {
+    use super::*;
+
+    #[test]
+    fn messages_are_folded_once() {
+        let mut s = Session { title: "t".into(), ..Default::default() };
+        for i in 0..10 {
+            s.push(EntryKind::User, format!("вопрос-{i};"));
+        }
+        assert_eq!(s.compact_local(4), 6);
+        assert_eq!(s.compact_local(4), 0, "сворачивать больше нечего");
+        let live = |s: &Session| s.live_entries().iter().filter(|e| e.kind == EntryKind::User).count();
+        assert_eq!(live(&s), 4);
+        for i in 10..13 {
+            s.push(EntryKind::User, format!("вопрос-{i};"));
+        }
+        assert_eq!(s.compact_local(4), 3);
+        for i in 0..9 {
+            assert_eq!(s.compacted_summary.matches(&format!("вопрос-{i};")).count(), 1, "вопрос {i}");
+        }
+        assert!(!s.compacted_summary.contains("вопрос-9;"));
+        assert_eq!((live(&s), s.entries.iter().filter(|e| e.kind == EntryKind::User).count()), (4, 13));
+    }
+
+    #[test]
+    fn summary_stays_short_and_keeps_the_first_request() {
+        let mut s = Session { title: "t".into(), ..Default::default() };
+        s.push(EntryKind::User, "самая первая просьба");
+        for round in 0..30 {
+            for i in 0..8 {
+                s.push(EntryKind::User, format!("{round}-{i} {}", "ж".repeat(400)));
+            }
+            s.compact_local(2);
+        }
+        assert!(s.compacted_summary.chars().count() <= SUMMARY_CHARS + 200);
+        assert!(s.compacted_summary.contains("самая первая просьба"));
+        assert!(s.compacted_summary.contains("29-5 "), "свежее на месте");
+        assert!(s.context_chars() < SUMMARY_CHARS + 2000);
     }
 }

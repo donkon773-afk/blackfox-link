@@ -6,10 +6,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bflink_core::paths;
+use bflink_core::strata::Pack;
 use bflink_engines::exl3::Exl3Model;
 use bflink_engines::llama::{estimate_fit, Memory, Verdict, UNSUPPORTED_ARCH};
 use bflink_engines::params::{self, Val};
 use bflink_engines::runtimes::EXL3;
+use bflink_engines::strata;
 use bflink_hf::{secrets, split_parts, HfClient, HfFile, HfModel, Progress};
 use eframe::egui::{self, RichText, Ui};
 
@@ -23,6 +25,8 @@ pub struct State {
     pub rows: Vec<ModelRow>,
     /// Папки моделей EXL3 (для ExLlamaV3).
     pub exl3: Vec<Exl3Model>,
+    /// Модели, подготовленные в Strata.
+    pub strata: Vec<Pack>,
     scanning: bool,
     query: String,
     hf_models: Vec<HfModel>,
@@ -41,6 +45,7 @@ pub struct State {
 pub fn rescan(app: &mut App) {
     let dirs = app.cfg.pc.model_dirs.clone();
     app.models.scanning = true;
+    rescan_strata(app);
     app.tx.spawn(move |tx| {
         let mut rows: Vec<ModelRow> = bflink_gguf::scan_models(&dirs)
             .into_iter()
@@ -55,6 +60,12 @@ pub fn rescan(app: &mut App) {
         tx.send(Msg::Exl3(bflink_engines::exl3::scan(&dirs)));
         tx.send(Msg::Models(rows));
     });
+}
+
+/// Список Strata читается отдельно: его обновляют и после смены её папки на вкладке «Движки».
+pub fn rescan_strata(app: &mut App) {
+    let pc = app.cfg.pc.clone();
+    app.tx.spawn(move |tx| tx.send(Msg::Strata(strata::places(&pc).packs())));
 }
 
 pub fn on_models(app: &mut App, rows: Vec<ModelRow>) {
@@ -183,7 +194,7 @@ fn local(app: &mut App, ui: &mut Ui) {
             rescan(app);
         }
         if app.models.scanning {
-            ui.spinner();
+            crate::widgets::working(ui);
         }
     });
     muted(ui, app.cfg.pc.model_dirs.join("  ·  "));
@@ -312,7 +323,7 @@ fn hub(app: &mut App, ui: &mut Ui) {
             });
         }
         if app.models.hf_busy {
-            ui.spinner();
+            crate::widgets::working(ui);
         }
     });
     ui.horizontal(|ui| {
@@ -467,6 +478,74 @@ fn exl3(app: &mut App, ui: &mut Ui) {
     }
 }
 
+/// Модели Strata: выбор записывается в параметр «Модель Strata».
+fn strata_packs(app: &mut App, ui: &mut Ui) {
+    ui.horizontal(|ui| {
+        section(ui, bflink_i18n::tr("Модели Strata"));
+        if ui.button(bflink_i18n::tr("Обновить")).clicked() {
+            rescan_strata(app);
+        }
+    });
+    if app.models.strata.is_empty() {
+        muted(
+            ui,
+            bflink_i18n::tr("Strata не найдена или в ней нет готовых моделей. Модели скачиваются и готовятся в самой \
+             Strata; если она установлена в необычном месте, укажите её папку на вкладке «Движки»."),
+        );
+        return;
+    }
+    let current = params::get(&app.cfg.launch, &app.cfg.pc, "strata_pack").as_text();
+    let ram = app.poll.pc.ram.total_gb;
+    let mut picked = None;
+    egui::Grid::new("strata-models")
+        .num_columns(5)
+        .striped(true)
+        .show(ui, |ui| {
+            for h in [bflink_i18n::tr("Модель"), bflink_i18n::tr("Размер"), bflink_i18n::tr("Контекст"), bflink_i18n::tr("Архитектура"), ""] {
+                muted(ui, h);
+            }
+            ui.end_row();
+            for p in &app.models.strata {
+                cell(ui, 320.0, |ui| {
+                    ui.add(egui::Label::new(&p.name).truncate())
+                        .on_hover_text(p.config.display().to_string());
+                });
+                ui.label(RichText::new(gb(p.size_bytes)).monospace());
+                let ctx = if p.ctx == 0 { "?".into() } else { p.ctx.to_string() };
+                ui.label(RichText::new(ctx).monospace());
+                let vision = if p.vision { bflink_i18n::tr(", видит изображения") } else { "" };
+                let arch = if p.arch.is_empty() { "MoE" } else { &p.arch };
+                ui.label(format!("{arch}{vision}"));
+                ui.horizontal(|ui| {
+                    if current.trim() == p.id {
+                        ui.colored_label(theme::ACCENT, bflink_i18n::tr("выбрана"));
+                    } else if ui.button(bflink_i18n::tr("Выбрать")).clicked() {
+                        picked = Some(p.id.clone());
+                    }
+                    if !p.missing.is_empty() {
+                        let list: Vec<String> = p.missing.iter().map(|m| m.display().to_string()).collect();
+                        ui.colored_label(theme::ERR, bflink_i18n::tr("не хватает файлов"))
+                            .on_hover_text(list.join("\n"));
+                    } else if p.slow_for_agent(ram) {
+                        ui.colored_label(theme::WARN, bflink_i18n::tr("медленная для агента")).on_hover_text(
+                            bflink_i18n::tr("Модель намного больше памяти этого ПК: части читаются с диска, это 2–3 токена в секунду."),
+                        );
+                    }
+                });
+                ui.end_row();
+            }
+        });
+    if let Some(id) = picked {
+        pick_strata(app, id);
+        app.save();
+    }
+}
+
+pub fn pick_strata(app: &mut App, id: String) {
+    let (l, pc) = (&mut app.cfg.launch, &mut app.cfg.pc);
+    params::set(l, pc, "strata_pack", Val::Text(id));
+}
+
 pub fn show(app: &mut App, ui: &mut Ui) {
     title(
         ui,
@@ -475,6 +554,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     );
     if app.cfg.launch.engine == EXL3 {
         card(ui, |ui| exl3(app, ui));
+    }
+    if app.cfg.launch.engine == strata::ENGINE || !app.models.strata.is_empty() {
+        card(ui, |ui| strata_packs(app, ui));
     }
     card(ui, |ui| local(app, ui));
     card(ui, |ui| hub(app, ui));

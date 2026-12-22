@@ -10,12 +10,13 @@ use bflink_engines::llama::{cmd_to_text, supported, tensor_split, RpcNode};
 use bflink_engines::params::{self, Group, Kind, Param, Val, BFMOE, LLAMA};
 use bflink_engines::presets::{self, LocalModel};
 use bflink_engines::runtimes::{self, EXL3, IK};
+use bflink_engines::strata;
 use bflink_engines::tune::{self, Hardware, Tuning};
 use eframe::egui::{self, RichText, Ui};
 
 use crate::app::App;
 use crate::theme;
-use crate::widgets::{card, cell, code, help, muted, primary, section, title};
+use crate::widgets::{card, cell, code, gb, help, muted, primary, section, title};
 use crate::worker::{MachineState, Msg};
 
 #[derive(Default)]
@@ -302,6 +303,11 @@ fn engine_card(app: &mut App, ui: &mut Ui) -> bool {
                     ui.end_row();
                     return;
                 }
+                if engine == strata::ENGINE {
+                    changed |= strata_pick(app, ui);
+                    ui.end_row();
+                    return;
+                }
                 let current = &mut app.cfg.launch.model;
                 let shown = if current.is_empty() {
                     bflink_i18n::tr("не выбрана").to_string()
@@ -339,9 +345,55 @@ fn engine_card(app: &mut App, ui: &mut Ui) -> bool {
                  считает процессор."),
             );
         } else if let Some(r) = runtimes::get(&app.cfg.launch.engine) {
-            muted(ui, r.about);
+            muted(ui, bflink_i18n::tr(r.about));
         }
     });
+    changed
+}
+
+/// Список моделей Strata вместо файлов GGUF.
+fn strata_pick(app: &mut App, ui: &mut Ui) -> bool {
+    let current = params::get(&app.cfg.launch, &app.cfg.pc, "strata_pack").as_text();
+    let packs = &app.models.strata;
+    let ram = app.poll.pc.ram.total_gb;
+    let mut picked = None;
+    let shown = packs.iter().find(|p| p.id == current).map_or_else(
+        || {
+            if current.is_empty() {
+                bflink_i18n::tr("не выбрана").to_string()
+            } else {
+                current.clone()
+            }
+        },
+        |p| p.name.clone(),
+    );
+    egui::ComboBox::from_id_salt("strata-pick")
+        .width(440.0)
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            if packs.is_empty() {
+                muted(ui, bflink_i18n::tr("моделей Strata не найдено"));
+            }
+            for p in packs {
+                let slow = p.slow_for_agent(ram);
+                let mut text = format!("{}   {}", p.name, gb(p.size_bytes));
+                if slow {
+                    text.push_str(&format!("   {}", bflink_i18n::tr("медленная для агента")));
+                }
+                let color = if p.missing.is_empty() && !slow { theme::TEXT } else { theme::TEXT3 };
+                let mut r = ui.selectable_label(p.id == current, RichText::new(text).color(color));
+                if !p.missing.is_empty() {
+                    r = r.on_hover_text(bflink_i18n::tr("не хватает файлов"));
+                }
+                if r.clicked() {
+                    picked = Some(p.id.clone());
+                }
+            }
+        });
+    let changed = picked.is_some();
+    if let Some(id) = picked {
+        crate::views::models::pick_strata(app, id);
+    }
     changed
 }
 
@@ -641,6 +693,8 @@ fn param_row(app: &mut App, ui: &mut Ui, p: &Param) -> bool {
     let engine = app.cfg.launch.engine.clone();
     let ok = !runtimes::llama_like(&engine) || supported(p, app.llama_flags.as_ref());
     ui.horizontal(|ui| {
+        // подпись стоит на одной линии со своим полем
+        ui.set_min_height(30.0);
         ui.label(RichText::new(bflink_i18n::tr(p.label)).color(if ok { theme::TEXT } else { theme::TEXT3 }));
         help(ui, bflink_i18n::tr(p.label), bflink_i18n::tr(p.help));
     });
@@ -776,7 +830,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
     let mut changed = engine_card(app, ui);
     presets_card(app, ui);
-    tune_card(app, ui);
+    // раскладку модели Strata подбирает сама, когда готовит её
+    if app.cfg.launch.engine != strata::ENGINE {
+        tune_card(app, ui);
+    }
     changed |= params_card(app, ui);
     if changed {
         app.save_soon();
@@ -852,6 +909,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             ui.colored_label(theme::TEXT2, n);
         }
         code(ui, &c.text);
+        if l.engine == strata::ENGINE {
+            muted(
+                ui,
+                bflink_i18n::tr("Link добавит к ней случайный ключ доступа и свои служебные файлы. Для ручного запуска \
+                 откройте терминал в папке control внутри Strata."),
+            );
+        }
         if ui.button(bflink_i18n::tr("Копировать")).clicked() {
             ui.ctx().copy_text(c.text.clone());
         }

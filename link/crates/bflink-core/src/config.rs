@@ -25,7 +25,7 @@ pub struct PcConfig {
     pub server_port: u16,
     pub pc_lan_ip: String,
     /// Свои пути к программам других движков (`ik_llama`, `rustingstrata`, `questwend`,
-    /// `exllamav3`). Пусто — искать там же, где хаб BlackFox.
+    /// `exllamav3`, `strata`). Пусто — искать там же, где хаб BlackFox.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub engine_paths: std::collections::BTreeMap<String, String>,
 }

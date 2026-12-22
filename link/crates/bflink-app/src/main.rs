@@ -1,12 +1,18 @@
 //! BlackFox Link — терминал нескольких машин на egui.
 //!
 //! `bflink` — обычный запуск. `bflink --screenshot <папка>` сохраняет снимок каждой вкладки
-//! в PNG и выходит (для проверки вёрстки). С `--run <вопрос>` прогон ещё запускает выбранную
-//! модель, задаёт вопрос в чате и останавливает её.
+//! в PNG и выходит (для проверки вёрстки); с `--hidden --demo` — без окна и с учебными
+//! данными. С `--run <вопрос>` прогон ещё запускает выбранную модель, задаёт вопрос в чате и
+//! останавливает её. Все ключи прогона описаны в `shots.rs`.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod demo;
+mod frames;
+mod icons;
+mod motion;
+mod rail;
 mod shots;
 mod theme;
 mod views;
@@ -42,11 +48,26 @@ fn main() -> eframe::Result {
             .and_then(|i| args.get(i + 1))
             .cloned()
     };
-    let shots = value("--screenshot").map(|dir| shots::Shots::new(dir.into(), value("--run")));
+    let flag = |name: &str| args.iter().any(|a| a == name);
+    let measure = value("--measure");
+    let plan = value("--screenshot").or_else(|| measure.clone()).map(|dir| shots::Plan {
+        dir: dir.into(),
+        question: value("--run"),
+        hidden: flag("--hidden"),
+        demo: flag("--demo"),
+        only: value("--only").map_or_else(Vec::new, |v| v.split(',').map(String::from).collect()),
+        measure: measure.is_some(),
+    });
+    let offscreen = plan.as_ref().is_some_and(|p| p.hidden || p.measure);
+    // учебный прогон меняет язык и создаёт сессии: в настоящем профиле ему делать нечего
+    if plan.as_ref().is_some_and(|p| p.demo || p.measure) && !shots::own_profile() {
+        eprintln!("--demo и --measure требуют отдельной папки в BFLINK_HOME");
+        std::process::exit(2);
+    }
     // для снимков длинных вкладок: BFLINK_SHOT_SIZE=1180x2400
     let size = std::env::var("BFLINK_SHOT_SIZE")
         .ok()
-        .filter(|_| shots.is_some())
+        .filter(|_| plan.is_some())
         .and_then(|s| {
             let (w, h) = s.split_once('x')?;
             Some([w.trim().parse().ok()?, h.trim().parse().ok()?])
@@ -59,6 +80,14 @@ fn main() -> eframe::Result {
     if let Some(icon) = window_icon() {
         viewport = viewport.with_icon(icon);
     }
+    if offscreen {
+        // владелец не должен увидеть ни окна, ни мигания в панели задач
+        viewport = viewport
+            .with_position([-20_000.0, -20_000.0])
+            .with_active(false)
+            .with_taskbar(false);
+    }
+    let shots = plan.map(|p| shots::Shots::new(p, size));
     let options = eframe::NativeOptions {
         viewport,
         ..Default::default()

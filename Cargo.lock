@@ -261,6 +261,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bf-apps"
+version = "0.1.0"
+dependencies = [
+ "bflink-i18n",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "bf-core"
 version = "0.1.0"
 dependencies = [
@@ -296,6 +308,7 @@ dependencies = [
 name = "bflink-app"
 version = "0.2.0-dev"
 dependencies = [
+ "bf-apps",
  "bf-core",
  "bflink-code",
  "bflink-core",
@@ -366,6 +379,7 @@ dependencies = [
  "bflink-gguf",
  "bflink-i18n",
  "bflink-sys",
+ "getrandom 0.4.4",
  "serde_json",
  "tempfile",
  "ureq",

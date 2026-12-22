@@ -9,8 +9,8 @@ document agent that works with your own models. No cloud and no central server a
 
 Written in Rust with [egui](https://github.com/emilk/egui). No Python needed.
 
-> **Status: experimental (0.2.0-dev).** Expect rough edges and breaking changes. The user interface is
-> currently in Russian.
+> **Status: experimental (0.2.0-dev).** Expect rough edges and breaking changes. The interface is
+> in English, Ukrainian and Russian. The built-in agent instructions are mostly in Russian.
 
 > [!NOTE]
 > **🇬🇧 A note from the author**
@@ -54,6 +54,7 @@ Written in Rust with [egui](https://github.com/emilk/egui). No Python needed.
 - **Models**: local GGUF library with header metadata, Hugging Face search and resumable downloads.
 - **Engines**: llama.cpp, bfmoe, ik_llama.cpp, ExLlamaV3 (TabbyAPI) and others. About 60 engine
   parameters, each with an explanation, presets and automatic tuning for your GPU memory.
+- **Apps**: shows which BlackFox programs run on this PC and opens them.
 - **Launch and chat**: one-click launch of the whole cluster, a chat with the running model,
   network and log views.
 
@@ -65,15 +66,18 @@ Written in Rust with [egui](https://github.com/emilk/egui). No Python needed.
   - Utilities: `calc` for exact arithmetic, `json_query`, `web_fetch`/`http`, `env_info`.
   - Tool-call dialects of local models (`{"tool":…,"arguments":…}`, `read_file`, `file_path`…) are
     normalised automatically.
-- **37 built-in skills** (debug, refactor, write-tests, code-review, security-review, sql, regex,
+- **61 built-in skills** (debug, refactor, write-tests, code-review, security-review, sql, regex,
   docx, xlsx, local-llm, …). A matching skill is picked automatically from the task text.
-- **Plugins with scripts**: a folder with `plugin.json` and PowerShell (or any other) scripts. Eight
-  built-in plugins provide 27 tools: code stats, TODO scanner, PC health (processes, ports, GPU,
-  disks), git history, developer checks, GGUF metadata, Arma 3 RPT logs and text/encoding checks.
+- **Plugins with scripts**: a folder with `plugin.json` and PowerShell (or any other) scripts. Fifteen
+  built-in plugins provide 36 tools: code stats, TODO scanner, PC health (processes, ports, GPU,
+  disks), git history, developer checks, linters, dependencies, SQLite, program logs, local API probe,
+  GGUF metadata, Arma 3, Strata, Multi-Harness and text/encoding checks.
+- **Agents**: explore, reviewer, analyst, writer, doc-editor and an **Arma 3** agent with its own
+  knowledge pack (SQF, configs, missions, multiplayer, Eden, headless clients).
 - **Connectors**: HTTP APIs described in `connectors.json`. llama.cpp, Ollama and LM Studio are
   built in; SearXNG and GitHub are ready-made templates. API keys come from environment
   variables (`${env:NAME}`).
-- **MCP** servers (stdio), hooks, project memory, `BFCODE.md` / `CLAUDE.md` / `AGENTS.md`
+- **MCP** servers (stdio and Streamable HTTP), hooks, project memory, `BFCODE.md` / `CLAUDE.md` / `AGENTS.md`
   instructions.
 - **Permission modes**:
   - read-only actions run freely;
@@ -139,6 +143,7 @@ link/crates/
 crates/
   bf-agent        the machine node (Noise channel, pairing, machine actions)
   bf-core         device identity, Noise channel, protected storage
+  bf-apps         manifests of BlackFox programs: discovery, state, launch
 hub/crates/
   bf-proto        shared protocol contracts used by bf-agent
 link/docs         design notes (bfmoe, cluster, hub connector); mostly in Russian
@@ -154,7 +159,7 @@ More detail (in Russian): [link/README.md](link/README.md).
 | [BlackFox AI Workstation](https://github.com/donkon773-afk/BlackFoxAI-public) | Web platform for a cluster of local LLMs: hub, node agents, PWA |
 | [OnePC Plus](https://github.com/donkon773-afk/OnePC-Plus) | Links your Windows PCs: files, programs, shared compute, remote windows, AI agent |
 | [BlackFox Multi-Harness](https://github.com/donkon773-afk/BlackFox-Multi-Harness) | Android remote for Claude Code, Codex, Antigravity and Mistral Vibe on your PC |
-| [Antigravity Remote](https://github.com/donkon773-afk/Antigravity-Remote) | Unofficial Android client for Google Antigravity on your PC |
+| [Antigravity Remote](https://github.com/donkon773-afk/Antigravity-Remote) | Archived. Unofficial Android client for Google Antigravity on your PC |
 
 ## License
 
@@ -172,8 +177,8 @@ More detail (in Russian): [link/README.md](link/README.md).
 
 Написано на Rust з [egui](https://github.com/emilk/egui). Python не потрібен.
 
-> **Стан: експериментальний (0.2.0-dev).** Можливі недоліки та несумісні зміни. Інтерфейс програми
-> наразі російською мовою.
+> **Стан: експериментальний (0.2.0-dev).** Можливі недоліки та несумісні зміни. Інтерфейс
+> англійською, українською та російською. Вбудовані інструкції агента переважно російською.
 
 ### Можливості
 
@@ -186,6 +191,7 @@ More detail (in Russian): [link/README.md](link/README.md).
 - **Моделі**: локальна бібліотека GGUF з метаданими, пошук на Hugging Face і завантаження з докачуванням.
 - **Рушії**: llama.cpp, bfmoe, ik_llama.cpp, ExLlamaV3 (TabbyAPI) та інші. Близько 60 параметрів
   із поясненнями, набори параметрів і автоматичний підбір під пам'ять відеокарти.
+- **Програми**: видно, які програми BlackFox працюють на цьому ПК, і їх можна відкрити.
 - **Запуск і чат**: запуск усього кластера однією кнопкою, чат із запущеною моделлю, мережа й журнал.
 
 **Агент BFCode**
@@ -196,15 +202,17 @@ More detail (in Russian): [link/README.md](link/README.md).
   - Утиліти: `calc` для точних обчислень, `json_query`, `web_fetch`/`http`, `env_info`.
   - Різні формати викликів інструментів від локальних моделей (`{"tool":…,"arguments":…}`,
     `read_file`, `file_path`…) приводяться до єдиного вигляду автоматично.
-- **37 вбудованих навичок (скілів)**: debug, refactor, write-tests, code-review, security-review, sql,
+- **Вбудовані навички (скіли), 61**: debug, refactor, write-tests, code-review, security-review, sql,
   regex, docx, xlsx, local-llm… Відповідна навичка добирається автоматично за текстом завдання.
 - **Плагіни зі скриптами**: тека з `plugin.json` і скриптами PowerShell (або будь-якими іншими).
-  Вісім вбудованих плагінів дають 27 інструментів: статистика коду, пошук TODO, стан ПК (процеси,
-  порти, відеокарта, диски), історія git, перевірки для розробника, метадані GGUF, журнали RPT
-  Arma 3, перевірка тексту й кодувань.
+  П'ятнадцять вбудованих плагінів дають 36 інструментів: статистика коду, пошук TODO, стан ПК (процеси,
+  порти, відеокарта, диски), історія git, перевірки для розробника, лінтери, залежності, SQLite, журнали
+  програм, перевірка локального API, метадані GGUF, Arma 3, Strata, Multi-Harness, текст і кодування.
+- **Агенти**: explore, reviewer, analyst, writer, doc-editor та агент **Arma 3** з власною базою знань
+  (SQF, конфіги, місії, мультиплеєр, Eden, headless-клієнти).
 - **Конектори**: HTTP API, описані в `connectors.json`. llama.cpp, Ollama і LM Studio вбудовані;
   SearXNG і GitHub — готові шаблони. Ключі API беруться зі змінних середовища (`${env:NAME}`).
-- **MCP**-сервери (stdio), хуки, пам'ять проєкту, інструкції `BFCODE.md` / `CLAUDE.md` / `AGENTS.md`.
+- **MCP**-сервери (stdio і Streamable HTTP), хуки, пам'ять проєкту, інструкції `BFCODE.md` / `CLAUDE.md` / `AGENTS.md`.
 - **Режими дозволів**:
   - дії лише для читання виконуються вільно;
   - правки файлів, скрипти недовірених плагінів і запити в інтернет потребують підтвердження,

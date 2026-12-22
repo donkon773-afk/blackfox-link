@@ -1,5 +1,5 @@
-//! Другие движки, которые запускает BlackFox Link: ik_llama.cpp, RustingStrata, QuestWend и
-//! ExLlamaV3 (TabbyAPI). Те же, что у хаба BlackFox: id, ключи и места поиска совпадают с
+//! Другие движки, которые запускает BlackFox Link: ik_llama.cpp, RustingStrata, QuestWend,
+//! ExLlamaV3 (TabbyAPI) и Strata (её запуск — в `strata.rs`). Кроме Strata, те же, что у хаба BlackFox: id, ключи и места поиска совпадают с
 //! `node_agent.py` (ENGINES, find_engine, _engine_command, _exl3_plan), чтобы набор и
 //! профиль, сохранённые в одной программе, значили то же самое в другой.
 //!
@@ -12,8 +12,10 @@ use bflink_core::config::{LaunchConfig, PcConfig};
 
 use crate::llama::{alias, split_args};
 use crate::params;
+use crate::strata;
 
 pub const IK: &str = "ik_llama";
+/// RustingStrata. Движок Strata — другая программа, его id — `strata::ENGINE`.
 pub const STRATA: &str = "rustingstrata";
 pub const QUESTWEND: &str = "questwend";
 pub const EXL3: &str = "exllamav3";
@@ -129,7 +131,7 @@ const QUESTWEND_ARCHS: &[&str] = &[
     "inkling2_loop",
 ];
 
-pub const ALL: [Runtime; 4] = [
+pub const ALL: [Runtime; 5] = [
     Runtime {
         id: IK,
         title: "ik_llama.cpp",
@@ -174,6 +176,17 @@ pub const ALL: [Runtime; 4] = [
         about: "Самый быстрый вариант для моделей EXL3 целиком на видеокарте NVIDIA; модель — \
                 папка с config.json, а не файл GGUF.",
     },
+    Runtime {
+        id: strata::ENGINE,
+        title: "Strata",
+        bin: "server.py",
+        dirs: "strata",
+        image: "python.exe",
+        home: "https://github.com/Niko1221/Strata",
+        archs: &[],
+        about: "Большие модели MoE на обычной видеокарте: эксперты делятся между видеопамятью, \
+                ОЗУ и диском. Модели готовятся в самой Strata, здесь их можно запустить без её окна.",
+    },
 ];
 
 pub fn get(id: &str) -> Option<&'static Runtime> {
@@ -210,6 +223,9 @@ fn exe_name(r: &Runtime) -> String {
 /// (свежая версия — последняя по имени), обычное место установщика, `PATH`.
 pub fn find(id: &str, pc: &PcConfig) -> Option<PathBuf> {
     let r = get(id)?;
+    if id == strata::ENGINE {
+        return strata::find(pc);
+    }
     let own = pc.engine_paths.get(id).map(|s| s.trim()).unwrap_or("");
     if !own.is_empty() {
         let p = PathBuf::from(own);

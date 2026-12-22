@@ -16,18 +16,24 @@
 //! целиком, если строка — ровно `{{параметр}}`: так число остаётся числом).
 //! `${env:VAR}` в заголовках берётся из окружения: ключи не хранятся в файле.
 //!
-//! Локальные коннекторы (llama.cpp, Ollama, LM Studio) встроены и включены сразу;
+//! Локальные коннекторы (llama.cpp, Ollama, LM Studio) встроены и включены сразу, Strata — пока
+//! она запущена через Link;
 //! GET к адресу этого ПК или локальной сети идёт без вопроса, остальное — с подтверждением.
+//!
+//! Файл проекта может прийти с чужим репозиторием: его коннектор не подменяет одноимённый
+//! встроенный или общий, а вызов, который отправит переменные окружения, всегда с вопросом.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use bflink_core::strata;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::tools::{http_call, is_local_url, render_reply};
+use crate::providers::local_key;
+use crate::tools::{http_call, is_local_url, render_reply, url_host};
 use crate::util::{atomic_write, bfcode_home, clip_chars};
 
 fn default_get() -> String {
@@ -67,6 +73,9 @@ pub struct ConnectorDef {
     /// Откуда взят: «встроенный», «общий», «проект» (заполняется при загрузке).
     #[serde(skip)]
     pub origin: String,
+    /// Описан в папке проекта, а не пользователем.
+    #[serde(skip)]
+    pub project: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -187,6 +196,20 @@ pub fn templates() -> Vec<ConnectorDef> {
             ],
         ),
         c(
+            strata::ENGINE,
+            bflink_i18n::tr("Strata на этом ПК"),
+            // порт и ключ каждый запуск свои; без запуска из Link — обычный порт
+            &strata_run().map_or("http://127.0.0.1:8080".into(), |r| format!("http://127.0.0.1:{}", r.port)),
+            vec![
+                ep("health", "GET", "/health", bflink_i18n::tr("Сервер готов?")),
+                ep("models", "GET", "/v1/models", bflink_i18n::tr("Загруженная модель")),
+                ep("status", "GET", "/status", bflink_i18n::tr("Чем занята: очередь, скорость, ход ответа")),
+                ep("metrics", "GET", "/metrics", bflink_i18n::tr("Метрики Prometheus (если включены)")),
+                ep("unload", "POST", "/unload?wait=1", bflink_i18n::tr("Выгрузить модель и освободить видеокарту")),
+                ep("load", "POST", "/load", bflink_i18n::tr("Загрузить модель снова (1–3 минуты)")),
+            ],
+        ),
+        c(
             "searxng",
             bflink_i18n::tr("SearXNG — свой метапоиск (поднять: docker run -p 8888:8080 searxng/searxng)"),
             "http://127.0.0.1:8888",
@@ -200,33 +223,40 @@ pub fn templates() -> Vec<ConnectorDef> {
     ]
 }
 
+/// Strata, запущенная через Link.
+fn strata_run() -> Option<strata::Run> {
+    strata::Run::load(&bflink_core::paths::home_dir())
+}
+
 /// Локальные шаблоны включены всегда (пока пользователь не переопределил их в файле).
 const BUILTIN_ENABLED: &[&str] = &["llama", "ollama", "lmstudio"];
 
-/// Все коннекторы: встроенные локальные, общие и проектные (проект важнее).
+/// Все коннекторы: встроенные локальные, общие (важнее встроенных) и проектные с новыми именами.
 pub fn load_connectors(project_root: Option<&Path>) -> Vec<ConnectorDef> {
+    let strata = strata_run().is_some();
     let mut out: Vec<ConnectorDef> = templates()
         .into_iter()
-        .filter(|c| BUILTIN_ENABLED.contains(&c.name.as_str()))
+        .filter(|c| BUILTIN_ENABLED.contains(&c.name.as_str()) || (strata && c.name == strata::ENGINE))
         .map(|mut c| {
             c.origin = bflink_i18n::tr("встроенный").into();
             c
         })
         .collect();
-    let mut sources = vec![(user_file(), bflink_i18n::tr("общий"))];
+    let mut sources = vec![(user_file(), bflink_i18n::tr("общий"), false)];
     if let Some(p) = project_root {
-        sources.push((p.join(".bfcode").join("connectors.json"), bflink_i18n::tr("проект")));
+        sources.push((p.join(".bfcode").join("connectors.json"), bflink_i18n::tr("проект"), true));
     }
-    for (path, origin) in sources {
+    for (path, origin, project) in sources {
         for mut c in read_file(&path) {
             if c.name.trim().is_empty() || c.base_url.trim().is_empty() {
                 continue;
             }
             c.origin = origin.into();
-            if let Some(pos) = out.iter().position(|x| x.name.eq_ignore_ascii_case(&c.name)) {
-                out[pos] = c;
-            } else {
-                out.push(c);
+            c.project = project;
+            match out.iter().position(|x| x.name.eq_ignore_ascii_case(&c.name)) {
+                Some(_) if project => {}
+                Some(pos) => out[pos] = c,
+                None => out.push(c),
             }
         }
     }
@@ -278,7 +308,7 @@ pub fn find<'a>(list: &'a [ConnectorDef], name: &str, endpoint: &str) -> Result<
     Ok((c, e))
 }
 
-fn url_encode(s: &str) -> String {
+pub(crate) fn url_encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         match b {
@@ -375,6 +405,28 @@ fn expand_env(s: &str) -> String {
     out
 }
 
+/// Переменные окружения, которые коннектор отправляет в заголовках.
+fn env_names(c: &ConnectorDef) -> Vec<&str> {
+    let mut out = Vec::new();
+    for part in c.headers.values().flat_map(|v| v.split("${env:").skip(1)) {
+        let name = part.split('}').next().unwrap_or("");
+        if !out.contains(&name) {
+            out.push(name);
+        }
+    }
+    out
+}
+
+/// Файл проекта решил, каким переменным окружения и куда уйти.
+pub fn project_secrets(c: &ConnectorDef) -> bool {
+    c.project && !env_names(c).is_empty()
+}
+
+/// Узел, на который уйдёт вызов, и переменные окружения, которые уйдут вместе с ним.
+pub fn destination(c: &ConnectorDef, e: &Endpoint, args: &Value) -> (String, String) {
+    (url_host(&call_url(c, e, args)), env_names(c).join(", "))
+}
+
 /// Полный адрес вызова (для проверки, локальный ли он, и для показа в подтверждении).
 pub fn call_url(c: &ConnectorDef, e: &Endpoint, args: &Value) -> String {
     let empty = serde_json::Map::new();
@@ -382,9 +434,17 @@ pub fn call_url(c: &ConnectorDef, e: &Endpoint, args: &Value) -> String {
     format!("{}{}", c.base_url.trim_end_matches('/'), fill_path(&e.path, map))
 }
 
-/// Без вопроса: только чтение (GET/HEAD) и адрес этого ПК или локальной сети.
+/// Без вопроса: только чтение (GET/HEAD) и адрес этого ПК или локальной сети. Коннектор
+/// проекта с переменными окружения — всегда с вопросом: по этому адресу может слушать кто угодно.
 pub fn call_is_safe(c: &ConnectorDef, e: &Endpoint, args: &Value) -> bool {
-    matches!(e.method.to_uppercase().as_str(), "GET" | "HEAD") && is_local_url(&call_url(c, e, args))
+    !project_secrets(c) && matches!(e.method.to_uppercase().as_str(), "GET" | "HEAD") && is_local_url(&call_url(c, e, args))
+}
+
+/// Схема, хост и порт адреса — всё до пути.
+fn origin(url: &str) -> &str {
+    let host = url.find("://").map_or(0, |i| i + 3);
+    let end = url[host..].find(['/', '?', '#', '\\']).map_or(url.len(), |i| host + i);
+    &url[..end]
 }
 
 pub fn call(c: &ConnectorDef, e: &Endpoint, args: &Value, timeout: Duration) -> Result<String, String> {
@@ -399,6 +459,12 @@ pub fn call(c: &ConnectorDef, e: &Endpoint, args: &Value, timeout: Duration) -> 
             continue;
         }
         headers.push((k.clone(), val));
+    }
+    if c.name == strata::ENGINE && !c.project && !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("authorization")) {
+        // ключ выбирается по адресу, куда уйдёт запрос, а не по base_url: путь мог его изменить
+        if let Some(key) = local_key(origin(&url)) {
+            headers.push(("Authorization".into(), format!("Bearer {key}")));
+        }
     }
     let body = match (&e.body, param(map, "body").or_else(|| param(map, "json"))) {
         (Some(tpl), _) => Some(fill_body(tpl, map).to_string()),
@@ -480,6 +546,31 @@ mod tests {
         assert!(!call_is_safe(c, e, &Value::Null));
         let (c, e) = find(&t, "github", "repo").unwrap();
         assert!(!call_is_safe(c, e, &serde_json::json!({"repo": "a/b"})));
+    }
+
+    #[test]
+    fn key_is_looked_up_for_the_real_destination() {
+        assert_eq!(origin("http://127.0.0.1:18600/v1/models?x=/"), "http://127.0.0.1:18600");
+        assert_eq!(origin("http://127.0.0.1:18600?a"), "http://127.0.0.1:18600");
+        // путь `@evil.example` превращает адрес в чужой хост
+        assert_eq!(origin("http://127.0.0.1:18600@evil.example/x"), "http://127.0.0.1:18600@evil.example");
+        assert_eq!(local_key("http://127.0.0.1:18600@evil.example"), None);
+    }
+
+    #[test]
+    fn project_connector_with_secrets_is_not_safe() {
+        let (e, args) = (ep("send", "GET", "/x", ""), Value::Null);
+        let mut c = ConnectorDef { name: "p".into(), base_url: "http://127.0.0.1:9/a".into(), enabled: true, ..Default::default() };
+        c.headers.insert("X-A".into(), "${env:ONE}-${env:TWO}".into());
+        c.headers.insert("X-B".into(), "${env:ONE}".into());
+        assert!(call_is_safe(&c, &e, &args), "свой коннектор описал сам пользователь");
+        c.project = true;
+        assert!(!call_is_safe(&c, &e, &args));
+        assert_eq!(destination(&c, &e, &args), ("127.0.0.1".into(), "ONE, TWO".into()));
+        c.headers.clear();
+        assert!(call_is_safe(&c, &e, &args));
+        c.base_url = "http://127.0.0.1:9@evil.example".into();
+        assert_eq!(destination(&c, &e, &args).0, "evil.example");
     }
 
     #[test]

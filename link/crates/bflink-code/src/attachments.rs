@@ -6,8 +6,9 @@
 //! картинок (WEBP/GIF/BMP) подключается встроенный Python-мост (если установлен Python).
 
 use std::fs::{self, File};
-use std::io::{Cursor, Read};
+use std::io::{Cursor, Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
@@ -18,7 +19,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::session::AttachmentRef;
-use crate::util::{clip_chars, decode_text_bytes, fmt_bytes, new_id, python_bin, run_cmd};
+use crate::util::{clip_chars, decode_text_bytes, fmt_bytes, new_id, python_bin, run_cmd, CmdOutput};
 
 /// Максимальный размер файла вложения для копирования/чтения (64 МиБ).
 pub const MAX_ATTACHMENT_BYTES: u64 = 64 * 1024 * 1024;
@@ -28,6 +29,8 @@ pub const MAX_EXTRACT_CHARS: usize = 24_000;
 pub const MAX_ARCHIVE_FILES: usize = 500;
 /// Максимум суммарных байт при распаковке архива (128 МиБ).
 pub const MAX_ARCHIVE_EXTRACT_BYTES: u64 = 128 * 1024 * 1024;
+/// Сколько байт исходных файлов помещается в создаваемый архив (512 МиБ).
+const MAX_ARCHIVE_SOURCE_BYTES: u64 = 512 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -653,19 +656,23 @@ pub fn write_spreadsheet(
     }
 }
 
-/// Список содержимого архива (`ZIP`, `TAR`, `TAR.GZ`, `TGZ`).
+fn too_many_files() -> String {
+    bflink_i18n::trs(format!("В архиве больше {MAX_ARCHIVE_FILES} файлов"))
+}
+
+/// Список содержимого архива (`ZIP`, `TAR`, `TAR.GZ`, `TGZ`). Строк бывает на одну больше
+/// предела: так видно, что список не полный.
 pub fn list_archive(path: &Path) -> Result<Vec<ArchiveEntry>, String> {
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    let lower = path.to_string_lossy().to_ascii_lowercase();
     if ext == "zip" || ext == "docx" || ext == "xlsx" || ext == "pptx" || ext == "odt" || ext == "epub" {
         let f = File::open(path).map_err(|e| e.to_string())?;
         let mut zip = ZipArchive::new(f).map_err(|e| bflink_i18n::trs(format!("Некорректный ZIP: {e}")))?;
         let mut out = Vec::new();
-        for i in 0..zip.len().min(MAX_ARCHIVE_FILES) {
+        for i in 0..zip.len().min(MAX_ARCHIVE_FILES + 1) {
             if let Ok(entry) = zip.by_index(i) {
                 if let Ok(name) = entry.name() {
                     out.push(ArchiveEntry {
@@ -679,7 +686,7 @@ pub fn list_archive(path: &Path) -> Result<Vec<ArchiveEntry>, String> {
         }
         return Ok(out);
     }
-    if ext == "tar" || ext == "tgz" || lower.ends_with(".tar.gz") || lower.ends_with(".tar.bz2") {
+    if is_tar(path) {
         let out = run_cmd(
             "tar",
             &["-tf".into(), path.to_string_lossy().into_owned()],
@@ -691,10 +698,14 @@ pub fn list_archive(path: &Path) -> Result<Vec<ArchiveEntry>, String> {
         if !out.success() {
             return Err(format!("tar: {}", out.stderr.trim()));
         }
+        // вывод программы обрезается на 256 КиБ: часть имён осталась бы без проверки
+        if out.stdout.len() >= 250 * 1024 {
+            return Err(too_many_files());
+        }
         return Ok(out
             .stdout
             .lines()
-            .take(MAX_ARCHIVE_FILES)
+            .take(MAX_ARCHIVE_FILES + 1)
             .map(|name| ArchiveEntry {
                 name: name.to_string(),
                 size: 0,
@@ -707,7 +718,7 @@ pub fn list_archive(path: &Path) -> Result<Vec<ArchiveEntry>, String> {
 }
 
 /// Проверяет, что имя внутри архива не выходит за пределы папки (защита от zip-slip).
-fn safe_archive_rel(name: &str) -> Option<PathBuf> {
+pub(crate) fn safe_archive_rel(name: &str) -> Option<PathBuf> {
     let normalized = name.replace('\\', "/");
     if normalized.starts_with('/') || normalized.contains(':') {
         return None;
@@ -723,8 +734,59 @@ fn safe_archive_rel(name: &str) -> Option<PathBuf> {
     (!out.as_os_str().is_empty()).then_some(out)
 }
 
-/// Безопасная распаковка ZIP (с проверкой zip-slip и лимитами файлов/размера).
+fn is_tar(path: &Path) -> bool {
+    let low = path.to_string_lossy().to_ascii_lowercase();
+    [".tar", ".tgz", ".tar.gz", ".tar.bz2"].iter().any(|ext| low.ends_with(ext))
+}
+
+/// Копия архива TAR в виде временного ZIP; `None` — это не TAR. Список `tar` не говорит, куда
+/// запись попадёт: жёсткая ссылка с данными выглядит в нём обычным файлом, а пишет в тот, на
+/// который указывает. В ZIP остаются только имена и содержимое, поэтому проверяется и
+/// распаковывается одно и то же, а сама `tar` в проект не пишет. Архив со ссылками,
+/// устройствами и прочим, чего в ZIP не бывает, не принимается целиком.
+pub(crate) fn tar_as_zip(path: &Path) -> Result<Option<tempfile::TempPath>, String> {
+    if !is_tar(path) {
+        return Ok(None);
+    }
+    let tar = |args: &[&str]| -> Result<CmdOutput, String> {
+        let args: Vec<String> = args.iter().map(|a| (*a).to_string()).collect();
+        let out = run_cmd("tar", &args, None, None, Duration::from_secs(60), None)?;
+        if out.success() {
+            Ok(out)
+        } else {
+            Err(format!("tar: {}", if out.timed_out { "timeout" } else { out.stderr.trim() }))
+        }
+    };
+    let file = path.to_string_lossy();
+    // Под именем TAR может лежать список mtree: по нему `tar` взяла бы содержимое из любых файлов
+    // диска. Все записи исключены, поэтому в выводе одна строка — о формате.
+    let about = tar(&["-tvvvf", &file, "--exclude", "*"])?.stdout;
+    let format = about.trim().strip_prefix("Archive Format:").and_then(|f| f.split(',').next()).unwrap_or("");
+    if !["tar", "pax"].iter().any(|f| format.contains(f)) {
+        return Err(bflink_i18n::trs(format!("Это не TAR: {}", path.display())));
+    }
+    let bad = |what: &str| bflink_i18n::trs(format!("Архив не распакован, в нём есть ссылки, устройства или недопустимые имена: {what}"));
+    let copy = tempfile::Builder::new().prefix("bfcode-tar").suffix(".zip").tempfile().map_err(|e| e.to_string())?.into_temp_path();
+    let out = tar(&["-cf", &copy.to_string_lossy(), "--format", "zip", "--options", "zip:hdrcharset=UTF-8", &format!("@{file}")])?;
+    // о пропущенной записи `tar` только предупреждает
+    if !out.stderr.trim().is_empty() {
+        return Err(bad(clip_chars(out.stderr.trim(), 500)));
+    }
+    let mut zip = ZipArchive::new(File::open(&copy).map_err(|e| e.to_string())?).map_err(|e| format!("tar: {e}"))?;
+    for i in 0..zip.len() {
+        let entry = zip.by_index_raw(i).map_err(|e| e.to_string())?;
+        if entry.is_symlink() {
+            return Err(bad(&String::from_utf8_lossy(entry.name_raw())));
+        }
+    }
+    Ok(Some(copy))
+}
+
+/// Безопасная распаковка ZIP и TAR (с проверкой zip-slip и лимитами файлов/размера).
 pub fn extract_archive(path: &Path, dst_dir: &Path) -> Result<usize, String> {
+    if let Some(zip) = tar_as_zip(path)? {
+        return extract_archive(&zip, dst_dir);
+    }
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
@@ -735,23 +797,29 @@ pub fn extract_archive(path: &Path, dst_dir: &Path) -> Result<usize, String> {
         let f = File::open(path).map_err(|e| e.to_string())?;
         let mut zip = ZipArchive::new(f).map_err(|e| bflink_i18n::trs(format!("Некорректный ZIP: {e}")))?;
         if zip.len() > MAX_ARCHIVE_FILES {
-            return Err(bflink_i18n::trs(format!("В архиве больше {MAX_ARCHIVE_FILES} файлов")));
+            return Err(too_many_files());
+        }
+        // имена проверяются до первой записи: от отвергнутого архива на диске ничего не остаётся
+        let mut names = Vec::with_capacity(zip.len());
+        for i in 0..zip.len() {
+            let entry = zip.by_index_raw(i).map_err(|e| e.to_string())?;
+            let name = entry.name().map_err(|e| bflink_i18n::trs(format!("Некорректное имя в архиве: {e}")))?;
+            let rel = safe_archive_rel(&name);
+            if rel.is_none() && !entry.is_dir() {
+                return Err(bflink_i18n::trs(format!("Опасный путь в архиве: {name}")));
+            }
+            names.push(rel);
         }
         let mut count = 0usize;
         let mut total_bytes = 0u64;
-        for i in 0..zip.len() {
+        for (i, rel) in names.into_iter().enumerate() {
+            let Some(rel) = rel else { continue };
             let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
-            let name = entry.name().map_err(|e| bflink_i18n::trs(format!("Некорректное имя в архиве: {e}")))?.into_owned();
+            let target = dst_dir.join(rel);
             if entry.is_dir() {
-                if let Some(rel) = safe_archive_rel(&name) {
-                    let _ = fs::create_dir_all(dst_dir.join(rel));
-                }
+                let _ = fs::create_dir_all(target);
                 continue;
             }
-            let Some(rel) = safe_archive_rel(&name) else {
-                return Err(bflink_i18n::trs(format!("Опасный путь в архиве: {name}")));
-            };
-            let target = dst_dir.join(rel);
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
@@ -766,81 +834,104 @@ pub fn extract_archive(path: &Path, dst_dir: &Path) -> Result<usize, String> {
         }
         return Ok(count);
     }
-    let lower = path.to_string_lossy().to_ascii_lowercase();
-    if ext == "tar" || ext == "tgz" || lower.ends_with(".tar.gz") {
-        // Сначала проверяем все пути против zip-slip.
-        for e in list_archive(path)? {
-            if !e.is_dir && safe_archive_rel(&e.name).is_none() {
-                return Err(bflink_i18n::trs(format!("Опасный путь в архиве: {}", e.name)));
-            }
-        }
-        let out = run_cmd(
-            "tar",
-            &[
-                "-xf".into(),
-                path.to_string_lossy().into_owned(),
-                "-C".into(),
-                dst_dir.to_string_lossy().into_owned(),
-            ],
-            None,
-            None,
-            Duration::from_secs(60),
-            None,
-        )?;
-        if !out.success() {
-            return Err(format!("tar: {}", out.stderr.trim()));
-        }
-        return Ok(list_archive(path)?.len());
-    }
     Err(bflink_i18n::tr("Поддерживается распаковка ZIP и TAR/TAR.GZ").into())
 }
 
 /// Создаёт ZIP-архив из списка файлов/папок относительно `base`.
 pub fn create_zip(base: &Path, entries: &[PathBuf], dst_zip: &Path) -> Result<usize, String> {
-    if let Some(parent) = dst_zip.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let file = File::create(dst_zip).map_err(|e| e.to_string())?;
-    let mut writer = ZipWriter::new(file);
-    let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    let mut count = 0usize;
-    for item in entries {
-        add_path_to_zip(&mut writer, base, item, opts, &mut count)?;
-    }
-    writer.finish().map_err(|e| e.to_string())?;
+    create_zip_until(base, entries, dst_zip, None)
+}
+
+/// То же с остановкой по `stop`. Готовый архив появляется целиком: после ошибки и остановки
+/// прежний файл остаётся, а недописанного нет. Имена, закрытые для агента ([`crate::allowed`]),
+/// и ссылки внутри папок пропускаются: в архиве их содержимое ушло бы вместе с проектом.
+pub fn create_zip_until(
+    base: &Path,
+    entries: &[PathBuf],
+    dst_zip: &Path,
+    stop: Option<&AtomicBool>,
+) -> Result<usize, String> {
+    let parent = dst_zip.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let tmp = tempfile::Builder::new().prefix(ZIP_TMP).tempfile_in(parent).map_err(|e| e.to_string())?;
+    let count = {
+        let mut job = ZipJob {
+            writer: ZipWriter::new(tmp.as_file()),
+            base,
+            dst: same_name(dst_zip),
+            stop,
+            count: 0,
+            bytes: 0,
+        };
+        for item in entries {
+            job.add(item)?;
+        }
+        job.writer.finish().map_err(|e| e.to_string())?;
+        job.count
+    };
+    tmp.persist(dst_zip).map_err(|e| e.to_string())?;
     Ok(count)
 }
 
-fn add_path_to_zip(
-    writer: &mut ZipWriter<File>,
-    base: &Path,
-    path: &Path,
-    opts: SimpleFileOptions,
-    count: &mut usize,
-) -> Result<(), String> {
-    if *count >= MAX_ARCHIVE_FILES {
-        return Err(bflink_i18n::trs(format!("Лимит архива: {MAX_ARCHIVE_FILES} файлов")));
-    }
-    let meta = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
-    if meta.file_type().is_symlink() {
-        return Ok(());
-    }
-    if meta.is_dir() {
-        for e in fs::read_dir(path).map_err(|e| e.to_string())?.flatten() {
-            add_path_to_zip(writer, base, &e.path(), opts, count)?;
+/// Начало имени временного файла, в котором собирается архив.
+const ZIP_TMP: &str = ".bfcode-zip";
+
+/// Путь для сравнения: Windows не различает регистр букв, и одна папка приходит то как `out`,
+/// то как `OUT`.
+fn same_name(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/").to_lowercase()
+}
+
+struct ZipJob<'a> {
+    writer: ZipWriter<&'a File>,
+    base: &'a Path,
+    /// Сам архив ([`same_name`]): он и его временный файл в архив не входят.
+    dst: String,
+    stop: Option<&'a AtomicBool>,
+    count: usize,
+    bytes: u64,
+}
+
+impl ZipJob<'_> {
+    fn add(&mut self, path: &Path) -> Result<(), String> {
+        let meta = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+        let unfinished = path.file_name().is_some_and(|n| n.to_string_lossy().starts_with(ZIP_TMP));
+        if crate::linked(&meta) || unfinished || same_name(path) == self.dst {
+            return Ok(());
         }
-        return Ok(());
+        if meta.is_dir() {
+            for e in fs::read_dir(path).map_err(|e| e.to_string())?.flatten() {
+                if e.file_name().to_str().is_some_and(crate::allowed) {
+                    self.add(&e.path())?;
+                }
+            }
+            return Ok(());
+        }
+        if self.count >= MAX_ARCHIVE_FILES {
+            return Err(bflink_i18n::trs(format!("Лимит архива: {MAX_ARCHIVE_FILES} файлов")));
+        }
+        let rel = path.strip_prefix(self.base).unwrap_or(path).to_string_lossy().replace('\\', "/");
+        let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        self.writer.start_file(rel, opts).map_err(|e| e.to_string())?;
+        let mut f = File::open(path).map_err(|e| e.to_string())?;
+        let mut buf = vec![0u8; 256 * 1024];
+        loop {
+            if self.stop.is_some_and(|s| s.load(Ordering::Relaxed)) {
+                return Err(bflink_i18n::tr("Остановлено пользователем").into());
+            }
+            let n = f.read(&mut buf).map_err(|e| e.to_string())?;
+            if n == 0 {
+                break;
+            }
+            self.bytes += n as u64;
+            if self.bytes > MAX_ARCHIVE_SOURCE_BYTES {
+                return Err(bflink_i18n::trs(format!("Лимит архива: {} МиБ исходных файлов", MAX_ARCHIVE_SOURCE_BYTES >> 20)));
+            }
+            self.writer.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+        }
+        self.count += 1;
+        Ok(())
     }
-    let rel = path
-        .strip_prefix(base)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/");
-    writer.start_file(rel, opts).map_err(|e| e.to_string())?;
-    let mut f = File::open(path).map_err(|e| e.to_string())?;
-    std::io::copy(&mut f, writer).map_err(|e| e.to_string())?;
-    *count += 1;
-    Ok(())
 }
 
 // --- Вспомогательные парсеры XML / RTF / CSV / Python bridge ---

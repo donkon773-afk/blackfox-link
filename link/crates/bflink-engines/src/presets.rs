@@ -178,8 +178,8 @@ impl LocalModel {
     pub fn runs_on(&self, engine: &str) -> bool {
         match crate::runtimes::get(engine) {
             _ if engine == BFMOE => self.bfmoe,
-            // EXL3 — папка, а не файл GGUF: из списка моделей ему ничего не подходит
-            Some(r) if r.id == crate::runtimes::EXL3 => false,
+            // у EXL3 модель — папка, у Strata — свой список: файлы GGUF им не подходят
+            Some(r) if r.id == crate::runtimes::EXL3 || r.id == crate::strata::ENGINE => false,
             Some(r) if r.id == crate::runtimes::IK => {
                 self.llama || r.archs.contains(&self.arch.as_str())
             }

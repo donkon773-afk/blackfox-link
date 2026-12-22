@@ -6,15 +6,19 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use bflink_core::{paths, TerminalConfig};
-use eframe::egui::{self, CornerRadius, Margin, RichText, Stroke};
+use eframe::egui::{self, epaint::ClippedShape, Id, Margin};
 
+use crate::frames::FrameStats;
+use crate::motion::{self, Dur};
 use crate::shots::Shots;
+use crate::widgets::{toast, ToastKind};
 use crate::worker::{start_polling, MachineState, Msg, Poll, Tx};
-use crate::{theme, views};
+use crate::{rail, theme, views, widgets};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Overview,
+    Apps,
     Machines,
     Models,
     Engines,
@@ -27,8 +31,9 @@ pub enum Tab {
     Help,
 }
 
-pub const TABS: [(Tab, &str, &str); 11] = [
+pub const TABS: [(Tab, &str, &str); 12] = [
     (Tab::Overview, "Обзор", "overview"),
+    (Tab::Apps, "Приложения", "apps"),
     (Tab::Machines, "Машины", "machines"),
     (Tab::Models, "Модели", "models"),
     (Tab::Engines, "Движки", "engines"),
@@ -53,8 +58,10 @@ pub struct App {
     wake: Sender<()>,
     pub poll: Poll,
     pub journal: Vec<String>,
+    pub apps: views::apps::State,
     pub machines: views::machines::State,
     pub models: views::models::State,
+    pub engines: views::engines::State,
     pub links: BTreeMap<String, Option<crate::worker::LinkReport>>,
     pub server: views::server::State,
     pub chat: views::chat::State,
@@ -69,10 +76,19 @@ pub struct App {
     shots: Option<Shots>,
     /// Когда настройки поменяли последний раз, а на диск они ещё не записаны.
     dirty: Option<Instant>,
+    /// То же для настроек BFCode: у них свой файл.
+    code_dirty: Option<Instant>,
     /// Что из настроек видел фоновый опрос: будим его, только если это изменилось.
     polled: PollInputs,
-    /// `BFLINK_FRAME_STATS=1`: время построения кадра по вкладкам в журнал раз в 2 с.
-    frames: Option<FrameStats>,
+    /// `BFLINK_FRAME_STATS`: сколько кадров, во что они обходятся и кто их заказал.
+    pub frames: Option<FrameStats>,
+    /// Прошлые показания машин для следов на вкладке «Обзор».
+    pub history: views::overview::History,
+    /// Снимки с учебными данными: настоящий опрос их не перезаписывает.
+    pub demo: bool,
+    /// Вкладка, нарисованная в прошлом кадре, и её прощальный вид, пока он гаснет.
+    shown: Tab,
+    ghost: Vec<ClippedShape>,
 }
 
 /// Через сколько после последней правки записывать настройки на диск.
@@ -100,14 +116,6 @@ impl PollInputs {
     }
 }
 
-struct FrameStats {
-    tab: Tab,
-    since: Instant,
-    count: u32,
-    total: Duration,
-    worst: Duration,
-}
-
 fn file_time() -> Option<SystemTime> {
     std::fs::metadata(paths::terminal_path())
         .and_then(|m| m.modified())
@@ -123,12 +131,34 @@ fn load() -> (TerminalConfig, Option<String>) {
 
 impl App {
     pub fn new(ctx: egui::Context, shots: Option<Shots>) -> Self {
+        let (mut app, wake) = Self::assemble(ctx, shots);
+        start_polling(app.tx.clone(), app.shared.clone(), wake);
+        motion::switch(&app.tx.ctx, views::settings::motion_level(&app.cfg));
+        app.log(bflink_i18n::tr("BlackFox Link запущен."));
+        views::models::rescan(&mut app);
+        app
+    }
+
+    /// Для проверок: без фонового опроса, поиска моделей и настоящего профиля.
+    #[cfg(test)]
+    pub fn idle() -> Self {
+        static HOME: std::sync::Once = std::sync::Once::new();
+        HOME.call_once(|| {
+            if !crate::shots::own_profile() {
+                let dir = std::env::temp_dir().join(format!("bflink-app-test-{}", std::process::id()));
+                std::env::set_var("BFLINK_HOME", dir);
+            }
+        });
+        Self::assemble(egui::Context::default(), None).0
+    }
+
+    /// Собирает состояние; второе значение — сигналы для фонового опроса.
+    fn assemble(ctx: egui::Context, shots: Option<Shots>) -> (Self, Receiver<()>) {
         let (cfg, load_error) = load();
         let shared = Arc::new(Mutex::new(cfg.clone()));
         let (tx, rx) = channel();
         let (wake, wake_rx) = channel();
         let tx = Tx { tx, ctx };
-        start_polling(tx.clone(), shared.clone(), wake_rx);
         let mut app = Self {
             tab: Tab::Overview,
             cfg,
@@ -140,8 +170,10 @@ impl App {
             wake,
             poll: Poll::default(),
             journal: Vec::new(),
+            apps: Default::default(),
             machines: Default::default(),
             models: Default::default(),
+            engines: Default::default(),
             links: BTreeMap::new(),
             server: Default::default(),
             chat: Default::default(),
@@ -152,19 +184,16 @@ impl App {
             scroll_to: None,
             shots,
             dirty: None,
+            code_dirty: None,
             polled: PollInputs::default(),
-            frames: std::env::var_os("BFLINK_FRAME_STATS").map(|_| FrameStats {
-                tab: Tab::Overview,
-                since: Instant::now(),
-                count: 0,
-                total: Duration::ZERO,
-                worst: Duration::ZERO,
-            }),
+            frames: FrameStats::from_env(),
+            history: Default::default(),
+            demo: false,
+            shown: Tab::Overview,
+            ghost: Vec::new(),
         };
         app.polled = PollInputs::of(&app.cfg);
-        app.log(bflink_i18n::tr("BlackFox Link запущен."));
-        views::models::rescan(&mut app);
-        app
+        (app, wake_rx)
     }
 
     pub fn log(&mut self, message: impl AsRef<str>) {
@@ -192,26 +221,54 @@ impl App {
         self.dirty = Some(Instant::now());
     }
 
+    pub fn save_code_soon(&mut self) {
+        self.code_dirty = Some(Instant::now());
+    }
+
     /// Отложенная запись, если её время пришло.
     fn save_if_due(&mut self, ctx: &egui::Context) {
-        let Some(at) = self.dirty else { return };
-        let left = SAVE_DELAY.saturating_sub(at.elapsed());
-        if left.is_zero() && !ctx.input(|i| i.pointer.any_down()) {
-            self.save();
-        } else {
+        let due = |at: Instant| {
+            let left = SAVE_DELAY.saturating_sub(at.elapsed());
+            if left.is_zero() && !ctx.input(|i| i.pointer.any_down()) {
+                return true;
+            }
             ctx.request_repaint_after(left.max(Duration::from_millis(50)));
+            false
+        };
+        if self.dirty.is_some_and(due) {
+            self.save();
+        }
+        if self.code_dirty.is_some_and(due) {
+            self.save_code();
+        }
+    }
+
+    fn save_code(&mut self) {
+        self.code_dirty = None;
+        if self.demo {
+            return;
+        }
+        if let Err(e) = self.code.settings.save() {
+            let text = bflink_i18n::trs(format!("Не удалось сохранить настройки BFCode: {e}"));
+            toast(&self.tx.ctx, ToastKind::Error, text.clone());
+            self.log(text);
         }
     }
 
     /// Сохраняет настройки сразу и отдаёт их опросу.
     pub fn save(&mut self) {
         self.dirty = None;
+        if self.demo {
+            return; // учебные машины не должны попасть в файл настроек
+        }
         if self.load_error.is_some() {
             self.log(bflink_i18n::tr("Настройки не сохранены: файл terminal.json не читается."));
             return;
         }
         if let Err(e) = self.cfg.save(&paths::terminal_path()) {
-            self.log(bflink_i18n::trs(format!("Не удалось сохранить настройки: {e}")));
+            let text = bflink_i18n::trs(format!("Не удалось сохранить настройки: {e}"));
+            toast(&self.tx.ctx, ToastKind::Error, text.clone());
+            self.log(text);
         }
         self.file_time = file_time();
         self.publish();
@@ -295,7 +352,9 @@ impl App {
     fn receive(&mut self) {
         while let Ok(msg) = self.rx.try_recv() {
             match msg {
+                Msg::Poll(_) | Msg::Exl3(_) if self.demo => {}
                 Msg::Poll(p) => {
+                    self.history.push(&p);
                     let was = self.poll.server.is_some();
                     let (taken, is) = (p.taken, p.server.is_some());
                     self.poll = p;
@@ -311,8 +370,12 @@ impl App {
                 Msg::Link(id, report) => {
                     self.links.insert(id, Some(report));
                 }
-                Msg::Models(rows) => views::models::on_models(self, rows),
+                Msg::Models(rows) => {
+                    let rows = if self.demo { std::mem::take(&mut self.models.rows) } else { rows };
+                    views::models::on_models(self, rows);
+                }
                 Msg::Exl3(found) => self.models.exl3 = found,
+                Msg::Strata(packs) => self.models.strata = packs,
                 Msg::HfModels(r) => views::models::on_hf_models(self, r),
                 Msg::HfFiles(repo, r) => views::models::on_hf_files(self, repo, r),
                 Msg::HfProgress(name, p) => self.models.progress = Some((name, p)),
@@ -340,68 +403,17 @@ impl App {
             }
         }
     }
-
-    fn rail(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(14.0);
-        ui.horizontal(|ui| {
-            // значок рисуем сами: в шрифтах Windows и egui нужного символа нет
-            let (mark, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
-            ui.painter().rect_filled(mark, 3.0, theme::ACCENT);
-            ui.label(RichText::new("BlackFox Link").strong().size(16.0));
-        });
-        ui.label(
-            RichText::new(bflink_i18n::tr("терминал машин"))
-                .monospace()
-                .small()
-                .color(theme::TEXT3),
-        );
-        ui.add_space(8.0);
-        language_picker(ui);
-        ui.add_space(10.0);
-        for (tab, label, _) in TABS {
-            let active = self.tab == tab;
-            let button = egui::Button::new(RichText::new(bflink_i18n::tr(label)).color(if active {
-                theme::TEXT
-            } else {
-                theme::TEXT2
-            }))
-            .fill(if active {
-                theme::accent_soft()
-            } else {
-                egui::Color32::TRANSPARENT
-            })
-            .stroke(Stroke::new(
-                1.0,
-                if active {
-                    theme::ACCENT.gamma_multiply(0.4)
-                } else {
-                    egui::Color32::TRANSPARENT
-                },
-            ))
-            .corner_radius(CornerRadius::same(9))
-            .right_text("")
-            .min_size(egui::vec2(ui.available_width(), 32.0));
-            let response = ui.add(button);
-            if active {
-                let r = response.rect;
-                ui.painter().rect_filled(
-                    egui::Rect::from_min_size(
-                        egui::pos2(r.left() - 8.0, r.top() + 7.0),
-                        egui::vec2(3.0, r.height() - 14.0),
-                    ),
-                    2.0,
-                    theme::ACCENT,
-                );
-            }
-            if response.clicked() {
-                self.tab = tab;
-            }
-        }
-    }
 }
 
 impl eframe::App for App {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        if let Some(shots) = &mut self.shots {
+            shots.drive(input);
+        }
+    }
+
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let started = Instant::now();
         self.receive();
         self.check_flags();
         self.save_if_due(ctx);
@@ -410,56 +422,58 @@ impl eframe::App for App {
             shots.step(ctx, self);
             self.shots = Some(shots);
         }
+        if let Some(f) = &mut self.frames {
+            f.logic(started.elapsed());
+        }
     }
 
     fn on_exit(&mut self) {
         if self.dirty.is_some() {
             self.save();
         }
+        if self.code_dirty.is_some() {
+            self.save_code();
+        }
+        bflink_code::background::shutdown();
+        bflink_code::mcp::shutdown();
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let (tab, started) = (self.tab, Instant::now());
         self.draw(ui);
+        if let Some(shots) = &mut self.shots {
+            shots.painted();
+        }
+        // замер в снимках сам решает, когда подвести итог
+        let measuring = self.shots.as_ref().is_some_and(Shots::measuring);
         if let Some(f) = &mut self.frames {
-            let spent = started.elapsed();
-            if f.tab != tab || f.since.elapsed() >= Duration::from_secs(2) {
-                let line = bflink_i18n::trs(format!(
-                    "кадр ({:?}): {} шт., в среднем {:.2} мс, худший {:.2} мс",
-                    f.tab,
-                    f.count,
-                    f.total.as_secs_f64() * 1e3 / f.count as f64,
-                    f.worst.as_secs_f64() * 1e3
-                ));
-                if f.count > 0 {
-                    eprintln!("{line}");
-                }
-                *f = FrameStats {
-                    tab,
-                    since: Instant::now(),
-                    count: 0,
-                    total: Duration::ZERO,
-                    worst: Duration::ZERO,
-                };
+            if measuring {
+                f.add(ui.ctx(), started.elapsed());
+            } else {
+                f.ui(ui.ctx(), tab, started.elapsed());
             }
-            f.count += 1;
-            f.total += spent;
-            f.worst = f.worst.max(spent);
         }
     }
+}
+
+/// Сколько фигур уже нарисовано на слое: по этой отметке прощальный вид вкладки отделяется
+/// от остального.
+fn drawn(ui: &egui::Ui) -> usize {
+    ui.ctx()
+        .graphics(|g| g.get(ui.layer_id()).map_or(0, |l| l.next_idx().0))
 }
 
 impl App {
     fn draw(&mut self, ui: &mut egui::Ui) {
         egui::Panel::left("rail")
             .resizable(false)
-            .exact_size(190.0)
+            .exact_size(rail::width(rail::openness(ui.ctx())))
             .frame(
                 egui::Frame::new()
                     .fill(theme::BG1)
                     .inner_margin(Margin::symmetric(10, 0)),
             )
-            .show(ui, |ui| self.rail(ui));
+            .show(ui, |ui| rail::show(self, ui));
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::BG).inner_margin(Margin::same(18)))
             .show(ui, |ui| {
@@ -472,35 +486,93 @@ impl App {
                         )),
                     );
                 }
-                // у чата и BFCode своя прокрутка и поле ввода внизу
-                if self.tab == Tab::Chat {
-                    views::chat::show(self, ui);
-                    return;
-                }
-                if self.tab == Tab::Code {
-                    views::code::show(self, ui);
-                    return;
-                }
-                let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]);
-                if let Some(y) = self.scroll_to.take() {
-                    area = area.vertical_scroll_offset(y);
-                }
-                area.show(ui, |ui| match self.tab {
-                        Tab::Overview => views::overview::show(self, ui),
-                        Tab::Machines => views::machines::show(self, ui),
-                        Tab::Models => views::models::show(self, ui),
-                        Tab::Engines => views::engines::show(self, ui),
-                        Tab::Launch => views::launch::show(self, ui),
-                        Tab::Chat | Tab::Code => {}
-                        Tab::Net => views::other::net(self, ui),
-                        Tab::Log => views::other::log(self, ui),
-                        Tab::Settings => views::settings::show(self, ui),
-                        Tab::Help => views::other::help(ui),
-                    });
+                self.crossfade(ui);
             });
         views::machines::wizard_window(self, ui.ctx());
         views::code::approval(self, ui.ctx());
-        crate::widgets::help_window(ui.ctx());
+        widgets::help_window(ui.ctx());
+        widgets::toasts(ui.ctx());
+        widgets::focus_ring(ui.ctx());
+    }
+
+    /// Смена вкладки: прежняя гаснет, новая проявляется следом. Вкладку меняют из многих
+    /// мест, поэтому перемена замечается здесь: старый вид рисуется ещё раз и запоминается
+    /// фигурами — держать живыми две вкладки сразу не нужно.
+    fn crossfade(&mut self, ui: &mut egui::Ui) {
+        let id = Id::unique("tab-fade");
+        if self.tab != self.shown {
+            let wanted = std::mem::replace(&mut self.tab, self.shown);
+            let from = drawn(ui);
+            self.content(ui);
+            if self.tab == self.shown {
+                self.tab = wanted;
+            }
+            self.shown = self.tab;
+            self.ghost = if motion::level() == motion::Level::Off {
+                Vec::new()
+            } else {
+                ui.ctx().graphics(|g| {
+                    g.get(ui.layer_id())
+                        .map_or_else(Vec::new, |l| l.all_entries().skip(from).cloned().collect())
+                })
+            };
+            motion::reset(ui.ctx(), id);
+            ui.ctx().request_repaint();
+            return;
+        }
+        let t = motion::enter(ui.ctx(), id, Dur::Slow);
+        let fade = 1.0 - t * 1.6;
+        if fade > 0.0 {
+            let mut p = ui.painter().clone();
+            p.set_opacity(fade);
+            for s in &self.ghost {
+                p.set_clip_rect(s.clip_rect);
+                p.add(s.shape.clone());
+            }
+        } else {
+            self.ghost.clear();
+        }
+        ui.set_opacity(((t - 0.3) / 0.7).max(0.0));
+        self.content(ui);
+    }
+
+    fn content(&mut self, ui: &mut egui::Ui) {
+        let name = TABS.iter().find(|(t, ..)| *t == self.tab).map_or("", |t| t.2);
+        widgets::begin_page(ui.ctx(), name);
+        // у чата и BFCode своя прокрутка и поле ввода внизу
+        if self.tab == Tab::Chat {
+            views::chat::show(self, ui);
+            return;
+        }
+        if self.tab == Tab::Code {
+            views::code::show(self, ui);
+            return;
+        }
+        // своя прокрутка у каждой вкладки: вернулись — и она там же, где её оставили
+        let mut area = egui::ScrollArea::vertical()
+            .id_salt(name)
+            .auto_shrink([false, false]);
+        if let Some(y) = self.scroll_to.take() {
+            area = area.vertical_scroll_offset(y);
+        }
+        area.show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = theme::SPACE_M;
+            match self.tab {
+                Tab::Overview => views::overview::show(self, ui),
+                Tab::Apps => views::apps::show(self, ui),
+                Tab::Machines => views::machines::show(self, ui),
+                Tab::Models => views::models::show(self, ui),
+                Tab::Engines => views::engines::show(self, ui),
+                Tab::Launch => views::launch::show(self, ui),
+                Tab::Chat | Tab::Code => {}
+                Tab::Net => views::other::net(self, ui),
+                Tab::Log => views::other::log(self, ui),
+                Tab::Settings => views::settings::show(self, ui),
+                Tab::Help => views::other::help(ui),
+            }
+            // последняя карточка не прилипает к краю окна
+            ui.add_space(theme::SPACE_L);
+        });
     }
 }
 
@@ -509,7 +581,7 @@ pub fn language_picker(ui: &mut egui::Ui) {
     let current = bflink_i18n::lang();
     egui::ComboBox::from_id_salt("ui_language")
         .selected_text(current.native_name())
-        .width(ui.available_width().min(160.0))
+        .width(ui.available_width().min(176.0))
         .show_ui(ui, |ui| {
             for l in bflink_i18n::Lang::ALL {
                 if ui.selectable_label(l == current, l.native_name()).clicked() && l != current {

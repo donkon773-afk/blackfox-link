@@ -5,11 +5,13 @@ use std::sync::Arc;
 
 use bflink_engines::chat::{stream, Message, Piece, Sampling, Summary};
 use bflink_engines::Health;
-use eframe::egui::{self, Key, Modifiers, RichText, Ui};
+use eframe::egui::{self, CornerRadius, Id, Key, Margin, Modifiers, RichText, Stroke, Ui};
 
-use crate::app::App;
+use crate::app::{App, Tab};
+use crate::icons::Icon;
+use crate::motion::{self, Dur};
 use crate::theme;
-use crate::widgets::{card, muted, primary, title};
+use crate::widgets::{card, empty, header, muted, pill, primary, quiet, typing_dots};
 use crate::worker::Msg;
 
 #[derive(Default)]
@@ -22,6 +24,8 @@ pub struct State {
     pub busy: bool,
     cancel: Arc<AtomicBool>,
     pub note: String,
+    /// Номер переписки: после «Очистить» новые сообщения снова появляются плавно.
+    talk: usize,
 }
 
 pub fn send(app: &mut App) {
@@ -31,9 +35,8 @@ pub fn send(app: &mut App) {
     }
     let Some(base) = app
         .poll
-        .engines
-        .iter()
-        .find(|e| e.distributed && e.status.health == Health::Ready)
+        .main()
+        .filter(|e| e.status.health == Health::Ready)
         .map(|e| e.endpoint.clone())
     else {
         app.chat.note = bflink_i18n::tr("Модель ещё не готова: запустите её и дождитесь «готова к работе».").into();
@@ -63,7 +66,8 @@ pub fn send(app: &mut App) {
     app.chat.cancel = Arc::new(AtomicBool::new(false));
     let cancel = app.chat.cancel.clone();
     app.tx.spawn(move |tx| {
-        let done = stream(&base, &messages, sampling, &cancel, |p| {
+        let key = bflink_code::providers::local_key(&base);
+        let done = stream(&base, key.as_deref(), &messages, sampling, &cancel, |p| {
             tx.send(Msg::ChatPiece(p))
         });
         tx.send(Msg::ChatDone(done));
@@ -113,7 +117,7 @@ pub fn on_done(app: &mut App, done: Result<Summary, String>) {
 
 fn settings(app: &mut App, ui: &mut Ui) {
     let mut save = false;
-    ui.collapsing(bflink_i18n::tr("Настройки"), |ui| {
+    ui.collapsing(bflink_i18n::tr("Настройки ответа"), |ui| {
         let c = &mut app.cfg.chat;
         ui.label(bflink_i18n::tr("Системная инструкция"));
         save |= ui
@@ -141,96 +145,157 @@ fn settings(app: &mut App, ui: &mut Ui) {
     }
 }
 
-fn message(ui: &mut Ui, who: &str, color: egui::Color32, text: &str) {
-    ui.label(RichText::new(who).strong().small().color(color));
-    ui.add(egui::Label::new(text).wrap());
-    ui.add_space(6.0);
+/// Реплика: вопрос на своей подложке, ответ — просто текст, его больше всего и читают.
+/// Ход времени виден сразу: своё справа не прячется, а выделено фоном.
+fn message(ui: &mut Ui, id: Id, mine: bool, text: &str) {
+    let shown = motion::enter(ui.ctx(), id, Dur::Slow);
+    let (who, color) = if mine {
+        (bflink_i18n::tr("Вы"), theme::ACCENT)
+    } else {
+        (bflink_i18n::tr("Модель"), theme::SIGNAL)
+    };
+    ui.scope(|ui| {
+        ui.multiply_opacity(shown);
+        egui::Frame::new()
+            .fill(if mine { theme::BG2 } else { egui::Color32::TRANSPARENT })
+            .corner_radius(CornerRadius::same(theme::RADIUS_S))
+            .inner_margin(Margin::symmetric(12, 9))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = theme::SPACE_XS;
+                ui.label(theme::bold(who, theme::T_CAPTION + 0.5).color(color));
+                // длинную строку глаз теряет: текст не шире страницы книги
+                ui.set_max_width(ui.available_width().min(780.0));
+                ui.add(egui::Label::new(RichText::new(text).line_height(Some(20.0))).wrap());
+            });
+    });
 }
 
-pub fn show(app: &mut App, ui: &mut Ui) {
-    title(ui, bflink_i18n::tr("Чат"), "");
-    settings(app, ui);
-    egui::Panel::bottom("chat-input")
-        .frame(egui::Frame::new().fill(theme::BG))
+fn input(app: &mut App, ui: &mut Ui) {
+    // строка под итог занята всегда: ответ пришёл — поле ввода не подскочило
+    ui.horizontal(|ui| {
+        ui.set_min_height(18.0);
+        if app.chat.busy {
+            typing_dots(ui, theme::SIGNAL);
+            muted(ui, bflink_i18n::tr("Модель отвечает"));
+        } else {
+            muted(ui, app.chat.note.clone());
+        }
+    });
+    // Ctrl+Enter забираем раньше поля ввода, иначе оно вставит перевод строки
+    let enter = ui.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::Enter));
+    let field = Id::unique("chat-field");
+    let focus = motion::toggle(ui.ctx(), field.with("focus"), ui.memory(|m| m.has_focus(field)), Dur::Fast);
+    egui::Frame::new()
+        .fill(theme::BG_INPUT)
+        .stroke(Stroke::new(1.0, crate::widgets::mix(theme::LINE2, theme::ACCENT, 0.8 * focus)))
+        .corner_radius(CornerRadius::same(theme::RADIUS))
+        .inner_margin(Margin::same(8))
         .show(ui, |ui| {
-            if !app.chat.note.is_empty() {
-                muted(ui, app.chat.note.clone());
-            }
-            // Ctrl+Enter забираем раньше поля ввода, иначе оно вставит перевод строки
-            let enter = ui.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::Enter));
             ui.add(
                 egui::TextEdit::multiline(&mut app.chat.input)
+                    .id(field)
+                    .frame(egui::Frame::new().inner_margin(Margin::symmetric(4, 2)))
                     .desired_rows(3)
                     .desired_width(f32::INFINITY)
                     .hint_text(bflink_i18n::tr("Сообщение модели. Ctrl+Enter — отправить.")),
             );
-            ui.horizontal(|ui| {
-                let ready = !app.chat.busy && !app.chat.input.trim().is_empty();
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if app.chat.busy {
+                    if ui.button(bflink_i18n::tr("Остановить")).clicked() {
+                        app.chat.cancel.store(true, Ordering::Relaxed);
+                    }
+                    return;
+                }
+                let ready = !app.chat.input.trim().is_empty();
                 if primary(ui, ready, bflink_i18n::tr("Отправить")).clicked() || (enter && ready) {
                     send(app);
                 }
-                if ui
-                    .add_enabled(app.chat.busy, egui::Button::new(bflink_i18n::tr("Остановить")))
-                    .clicked()
-                {
-                    app.chat.cancel.store(true, Ordering::Relaxed);
-                }
-                if ui
-                    .add_enabled(!app.chat.busy, egui::Button::new(bflink_i18n::tr("Очистить")))
-                    .clicked()
-                {
-                    app.chat.history.clear();
-                    app.chat.reasoning.clear();
-                    app.chat.note.clear();
-                }
-                if app.chat.busy {
-                    ui.spinner();
-                }
             });
         });
+}
+
+pub fn show(app: &mut App, ui: &mut Ui) {
+    let model_ready = app
+        .poll
+        .engines
+        .iter()
+        .any(|e| e.main && e.status.health == Health::Ready);
+    let clear = header(ui, bflink_i18n::tr("Чат"), "", |ui| {
+        let has = !app.chat.history.is_empty() && !app.chat.busy;
+        let clear = quiet(ui, has, bflink_i18n::tr("Очистить")).clicked();
+        if model_ready {
+            pill(ui, theme::OK, bflink_i18n::tr("Модель готова к работе"));
+        } else {
+            pill(ui, theme::TEXT3, bflink_i18n::tr("Модель не запущена"));
+        }
+        clear
+    });
+    if clear {
+        app.chat.history.clear();
+        app.chat.reasoning.clear();
+        app.chat.note.clear();
+        app.chat.talk += 1;
+    }
+    settings(app, ui);
+    egui::Panel::bottom("chat-input")
+        .frame(egui::Frame::new().fill(theme::BG))
+        .show_separator_line(false)
+        .show(ui, |ui| input(app, ui));
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .stick_to_bottom(true)
         .show(ui, |ui| {
-            card(ui, |ui| {
-                if app.chat.history.is_empty() && !app.chat.busy {
-                    muted(
+            if app.chat.history.is_empty() && !app.chat.busy {
+                let go = card(ui, |ui| {
+                    empty(
                         ui,
+                        Icon::Chat,
+                        if model_ready {
+                            bflink_i18n::tr("Спросите модель")
+                        } else {
+                            bflink_i18n::tr("Модель не запущена")
+                        },
                         bflink_i18n::tr("Переписка пуста. Она не сохраняется после закрытия программы."),
-                    );
+                        (!model_ready).then(|| bflink_i18n::tr("К запуску модели")),
+                    )
+                });
+                if go {
+                    app.tab = Tab::Launch;
                 }
-                let thinking = |ui: &mut Ui| {
-                    if !app.chat.reasoning.is_empty() {
+                return;
+            }
+            let talk = Id::unique("chat").with(app.chat.talk);
+            let thinking = |ui: &mut Ui| {
+                if !app.chat.reasoning.is_empty() {
+                    egui::Frame::new().inner_margin(Margin::symmetric(12, 0)).show(ui, |ui| {
                         ui.label(
                             RichText::new(&app.chat.reasoning)
                                 .italics()
                                 .color(theme::TEXT3),
                         );
-                    }
-                };
-                // рассуждения относятся к последнему ответу и стоят перед ним
-                let answer = app
-                    .chat
-                    .history
-                    .last()
-                    .filter(|m| m.role == "assistant")
-                    .map(|_| app.chat.history.len() - 1);
-                for (i, m) in app.chat.history.iter().enumerate() {
-                    if answer == Some(i) {
-                        thinking(ui);
-                    }
-                    if m.role == "user" {
-                        message(ui, bflink_i18n::tr("Вы"), theme::ACCENT, &m.content);
-                    } else {
-                        message(ui, bflink_i18n::tr("Модель"), theme::SIGNAL, &m.content);
-                    }
+                    });
                 }
-                if answer.is_none() {
+            };
+            // рассуждения относятся к последнему ответу и стоят перед ним
+            let answer = app
+                .chat
+                .history
+                .last()
+                .filter(|m| m.role == "assistant")
+                .map(|_| app.chat.history.len() - 1);
+            for (i, m) in app.chat.history.iter().enumerate() {
+                if answer == Some(i) {
                     thinking(ui);
                 }
-                if !app.chat.reply.is_empty() {
-                    message(ui, bflink_i18n::tr("Модель"), theme::SIGNAL, &app.chat.reply);
-                }
-            });
+                message(ui, talk.with(i), m.role == "user", &m.content);
+            }
+            if answer.is_none() {
+                thinking(ui);
+            }
+            if !app.chat.reply.is_empty() {
+                // тот же номер, что получит готовый ответ: при завершении он не мигает
+                message(ui, talk.with(app.chat.history.len()), false, &app.chat.reply);
+            }
         });
 }

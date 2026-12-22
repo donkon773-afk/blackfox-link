@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use bflink_code::attachments::{
-    classify, create_zip, edit_image, extract_archive, extract_document_text, ingest_attachment,
+    classify, create_zip, create_zip_until, edit_image, extract_archive, extract_document_text, ingest_attachment,
     list_archive, read_spreadsheet_preview, write_document, write_spreadsheet, AttachmentKind,
 };
 use bflink_code::automation::{
@@ -15,6 +15,9 @@ use bflink_code::git_ops::{security_scan_diff, suggest_branch_name};
 use bflink_code::session::{export_transcript, EntryKind, ExportFormat, Session, SessionStore};
 use bflink_code::{diff_stats, qr, split_diff_files};
 use serde_json::json;
+
+#[path = "common/tar.rs"]
+mod tar;
 
 #[test]
 fn sessions_lifecycle_search_export_and_compact() {
@@ -106,6 +109,88 @@ fn attachments_zip_and_zip_slip_blocked() {
     }
     assert!(extract_archive(&bad_zip, &tmp.path().join("safe_dst")).is_err());
     assert!(!tmp.path().join("evil.txt").exists());
+}
+
+/// TAR распаковывается без `tar -x`: обычный — как раньше, а с записями, которые ведут в другие
+/// файлы или не являются файлами, не распаковывается совсем.
+#[test]
+#[cfg(windows)]
+fn tar_brings_only_plain_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let run = |args: &[&str]| assert!(std::process::Command::new("tar").current_dir(root).args(args).status().unwrap().success());
+    let files = [("a.txt", "привет"), ("вложено/б в.txt", "б"), ("x link to y.txt", "имя как в списке ссылок")];
+    for (rel, body) in files {
+        let p = root.join("src").join(rel);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, body).unwrap();
+    }
+    for (name, how) in [("a.tar.gz", "-czf"), ("a.tgz", "-czf"), ("a.tar", "-cf"), ("a.tar.bz2", "-cjf")] {
+        run(&[how, name, "src"]);
+        let out = root.join(format!("out-{name}"));
+        extract_archive(&root.join(name), &out).unwrap();
+        for (rel, body) in files {
+            assert_eq!(fs::read_to_string(out.join("src").join(rel)).unwrap(), body, "{name}: {rel}");
+        }
+    }
+
+    let bad = root.join("bad.tar");
+    let refused = |entries: &[tar::Entry], what: &str| {
+        let mut list = vec![("ok.txt", b'0', "", &b"new"[..])];
+        list.extend_from_slice(entries);
+        fs::write(&bad, tar::tar(&list)).unwrap();
+        let dst = root.join("dst");
+        let e = extract_archive(&bad, &dst).expect_err(what);
+        assert!(!dst.join("ok.txt").exists(), "{what}: {e}");
+        e
+    };
+    // тип `1` — жёсткая ссылка, `2` — символьная, `3` и `4` — устройства, `6` — канал
+    for (kind, what) in [(b'1', "hard"), (b'2', "sym"), (b'3', "chr"), (b'4', "blk"), (b'6', "fifo")] {
+        let e = refused(&[("docs/notes.txt", kind, "ok.txt", b"")], what);
+        assert!(e.contains("notes.txt"), "{what}: {e}");
+    }
+    for name in ["../up.txt", "/abs.txt", "C:/abs.txt"] {
+        refused(&[(name, b'0', "", b"x")], name);
+    }
+    assert!(!root.join("up.txt").exists());
+
+    // список mtree под именем TAR: `tar` взяла бы содержимое из любого файла диска
+    fs::write(root.join("secret.txt"), "СЕКРЕТ").unwrap();
+    let secret = root.join("secret.txt").to_string_lossy().replace('\\', "/");
+    fs::write(&bad, format!("#mtree\n./x.txt type=file mode=0644 contents={secret}\n")).unwrap();
+    let e = extract_archive(&bad, &root.join("dst")).unwrap_err();
+    assert!(e.contains("не TAR") && !root.join("dst/x.txt").exists(), "{e}");
+}
+
+/// Архив проекта не уносит ключи, не включает сам себя и не портит прежний файл при остановке.
+#[test]
+fn new_archive_skips_closed_files_and_replaces_the_old_one_whole() {
+    use std::sync::atomic::AtomicBool;
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    for (rel, text) in [("src/a.txt", "a"), ("src/.env", "KEY=1"), ("src/.git/config", "x"), ("src/deep/b.txt", "b"), ("src/id_rsa", "x")] {
+        let p = root.join(rel);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, text).unwrap();
+    }
+    let (src, dst) = (root.join("src"), root.join("src/pack.zip"));
+    // второй раз в папке уже лежит прежний архив
+    for _ in 0..2 {
+        assert_eq!(create_zip_until(root, std::slice::from_ref(&src), &dst, None).unwrap(), 2);
+        let mut names: Vec<String> = list_archive(&dst).unwrap().into_iter().map(|e| e.name).collect();
+        names.sort();
+        assert_eq!(names, ["src/a.txt", "src/deep/b.txt"]);
+    }
+    let before = fs::read(&dst).unwrap();
+    assert!(create_zip_until(root, std::slice::from_ref(&src), &dst, Some(&AtomicBool::new(true))).is_err());
+    assert!(create_zip_until(root, &[src.clone(), root.join("нет")], &dst, None).is_err());
+    assert_eq!(fs::read(&dst).unwrap(), before);
+    assert_eq!(fs::read_dir(&src).unwrap().count(), 6, "временного файла не осталось");
+    // Windows не различает регистр: архив по пути `SRC` лежит в той же папке
+    #[cfg(windows)]
+    for _ in 0..2 {
+        assert_eq!(create_zip_until(root, std::slice::from_ref(&src), &root.join("SRC/Pack.ZIP"), None).unwrap(), 2);
+    }
 }
 
 #[test]

@@ -11,12 +11,32 @@ function Arg([string]$Name, $Default) {
 }
 $Root = if ($env:BFCODE_WORK_DIR) { $env:BFCODE_WORK_DIR } else { (Get-Location).Path }
 $Skip = @('.git', '.hg', '.svn', 'node_modules', 'target', '__pycache__', '.venv', 'venv', 'dist', 'build', '.idea', '.vs', 'bin', 'obj', '.next', '.cache')
+# То же, что закрыто для самого BFCode: иначе плагин показал бы модели ключи и пароли проекта.
+# dist, build и bin из $Skip сюда не входят: их только не обходят, но прочитать можно.
+$Closed = @('.git', '.hg', '.svn', '.venv', 'venv', 'node_modules', '__pycache__', 'target', '.ssh', '.aws', '.gnupg', 'id_rsa', 'id_ed25519', 'credentials.json')
+function Test-Closed([string]$Name) {
+    return ($Closed -contains $Name) -or ($Name -match '^\.env|\.(pem|key|pfx|p12)$')
+}
 function InRoot([string]$Rel) {
     if (-not $Rel) { $Rel = '.' }
     $p = if ([IO.Path]::IsPathRooted($Rel)) { $Rel } else { Join-Path $Root $Rel }
     $full = [IO.Path]::GetFullPath($p).TrimEnd('\')
     $r = [IO.Path]::GetFullPath($Root).TrimEnd('\')
     if (-not ($full -eq $r -or $full.StartsWith($r + '\', [StringComparison]::OrdinalIgnoreCase))) { throw "Путь вне папки проекта: $Rel" }
+    $at = $r
+    foreach ($part in $full.Substring($r.Length).Split([char[]]'\', [StringSplitOptions]::RemoveEmptyEntries)) {
+        # двоеточие — другой поток того же файла: `.env::$DATA`
+        if ((Test-Closed $part) -or $part.Contains(':')) { throw "Путь закрыт для плагинов: $Rel" }
+        $at = Join-Path $at $part
+        $item = Get-Item -LiteralPath $at -Force -ErrorAction SilentlyContinue
+        if (-not $item) { continue }
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Путь идёт через ссылку: $Rel" }
+        # короткое имя (ENV~1) обошло бы проверку: сверяем с настоящим
+        if ($part -match '~\d') {
+            $real = @([IO.Directory]::GetFileSystemEntries((Split-Path -Parent $at), $part) | ForEach-Object { Split-Path -Leaf $_ })
+            if ($real -notcontains $part) { throw "Путь закрыт для плагинов: $Rel" }
+        }
+    }
     return $full
 }
 function RelPath([string]$Full) {
@@ -36,7 +56,7 @@ function Get-ProjectFiles([string]$Dir, [int]$Max = 20000) {
             if ($i.Name.StartsWith('.') -and $i.Name -ne '.github') { continue }
             if ($i -is [System.IO.DirectoryInfo]) {
                 if ($Skip -notcontains $i.Name.ToLower()) { $queue.Enqueue($i) }
-            } elseif ($i.Name -notmatch '^\.env|\.(pem|key|pfx|p12)$|^id_(rsa|ed25519)') {
+            } elseif (-not (Test-Closed $i.Name) -and $i.Name -notmatch '^id_(rsa|ed25519)') {
                 $out.Add($i)
             }
         }

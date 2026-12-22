@@ -17,7 +17,10 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1   # dist\BlackFoxLi
   Сейчас: 160/160 токенов, 3/3 диалога дословно.
 - Снимки всех вкладок без участия человека: `bflink --screenshot <папка>`. С `--run "<вопрос>"`
   программа запускает выбранную модель, задаёт вопрос в чате и останавливает её.
-- Время кадра интерфейса по вкладкам: `BFLINK_FRAME_STATS=1`.
+  Без окна и с учебными данными: `BFLINK_HOME=<пустая папка> bflink --hidden --demo --screenshot <папка>`;
+  `--only overview,settings` снимает только нужное, `BFLINK_MOTION=off` выключает движение.
+- Время кадра интерфейса по вкладкам: `BFLINK_FRAME_STATS=1`; сколько кадров рисуется в покое и под
+  нагрузкой — `bflink --measure <папка>` (тоже с отдельным `BFLINK_HOME`).
 - Время фаз слоя bfmoe: `BFMOE_PROFILE=1`.
 - Для тестов не использовать настоящий `%APPDATA%\BlackFoxLink\terminal.json`: задавать `BFLINK_HOME`
   с копией.

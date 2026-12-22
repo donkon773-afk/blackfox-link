@@ -2,7 +2,7 @@
 # Each product keeps its own version in its crates, not in workspace.package.
 [workspace]
 resolver = "2"
-members = ["link/crates/*", "crates/bf-core", "crates/bf-agent", "hub/crates/bf-proto"]
+members = ["link/crates/*", "crates/bf-core", "crates/bf-agent", "crates/bf-apps", "hub/crates/bf-proto"]
 
 [workspace.dependencies]
 # общие

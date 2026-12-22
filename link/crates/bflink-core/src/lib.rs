@@ -7,6 +7,7 @@ pub mod config;
 pub mod info;
 pub mod machine;
 pub mod paths;
+pub mod strata;
 
 pub use config::{ConfigError, TerminalConfig};
 pub use info::{Gpu, Ram, Snapshot};

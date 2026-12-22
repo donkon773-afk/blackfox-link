@@ -5,6 +5,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
@@ -200,6 +201,10 @@ pub fn kill_process_tree(child: &mut Child) -> bool {
     tree || exited
 }
 
+/// Сколько ждать конца вывода после завершения программы: запущенный ею и ещё живой процесс
+/// держит тот же канал открытым, и без предела команда ждала бы его.
+const PIPE_GRACE: Duration = Duration::from_secs(1);
+
 /// Запускает команду с таймаутом, отменой и ограничением чтения stdout/stderr.
 pub fn run_cmd(
     program: &str,
@@ -241,15 +246,13 @@ pub fn run_cmd_env(
     let mut child = cmd
         .spawn()
         .map_err(|e| bflink_i18n::trs(format!("Не удалось запустить {program}: {e}")))?;
-    if let Some(bytes) = stdin_bytes {
-        if let Some(mut stdin) = child.stdin.take() {
-            let _ = stdin.write_all(bytes);
-        }
+    if let (Some(bytes), Some(mut stdin)) = (stdin_bytes, child.stdin.take()) {
+        let bytes = bytes.to_vec();
+        // программа, которая не читает ввод, остановила бы запись до таймаута и «Стоп»
+        std::thread::spawn(move || stdin.write_all(&bytes));
     }
-    let out_pipe = child.stdout.take();
-    let err_pipe = child.stderr.take();
-    let out_reader = std::thread::spawn(move || read_pipe_capped(out_pipe, 256 * 1024));
-    let err_reader = std::thread::spawn(move || read_pipe_capped(err_pipe, 128 * 1024));
+    let (stdout_bytes, out_reader) = read_pipe_capped(child.stdout.take(), 256 * 1024);
+    let (stderr_bytes, err_reader) = read_pipe_capped(child.stderr.take(), 128 * 1024);
     let started = Instant::now();
     let mut timed_out = false;
     let mut cancelled = false;
@@ -271,35 +274,40 @@ pub fn run_cmd_env(
         }
         std::thread::sleep(Duration::from_millis(40));
     };
-    let stdout_bytes = out_reader.join().unwrap_or_default();
-    let stderr_bytes = err_reader.join().unwrap_or_default();
+    let ended = Instant::now();
+    while !(out_reader.is_finished() && err_reader.is_finished()) && ended.elapsed() < PIPE_GRACE {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let text = |bytes: &Mutex<Vec<u8>>| decode_text_bytes(&bytes.lock().unwrap_or_else(|e| e.into_inner()));
     Ok(CmdOutput {
         code: status.and_then(|s| s.code()).unwrap_or(-1),
-        stdout: decode_text_bytes(&stdout_bytes),
-        stderr: decode_text_bytes(&stderr_bytes),
+        stdout: text(&stdout_bytes),
+        stderr: text(&stderr_bytes),
         timed_out,
         cancelled,
     })
 }
 
-fn read_pipe_capped<R: std::io::Read>(pipe: Option<R>, cap: usize) -> Vec<u8> {
-    let Some(mut r) = pipe else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    let mut buf = [0u8; 8192];
-    loop {
-        match r.read(&mut buf) {
-            Ok(0) | Err(_) => break,
-            Ok(n) => {
-                let left = cap.saturating_sub(out.len());
-                if left > 0 {
-                    out.extend_from_slice(&buf[..n.min(left)]);
-                }
+/// Читает канал в отдельном потоке: прочитанное видно сразу, не дожидаясь конца канала.
+fn read_pipe_capped<R: std::io::Read + Send + 'static>(
+    pipe: Option<R>,
+    cap: usize,
+) -> (Arc<Mutex<Vec<u8>>>, std::thread::JoinHandle<()>) {
+    let out = Arc::new(Mutex::new(Vec::new()));
+    let to = out.clone();
+    let reader = std::thread::spawn(move || {
+        let Some(mut r) = pipe else { return };
+        let mut buf = [0u8; 8192];
+        while let Ok(n) = r.read(&mut buf) {
+            if n == 0 {
+                break;
             }
+            let mut out = to.lock().unwrap_or_else(|e| e.into_inner());
+            let left = cap.saturating_sub(out.len());
+            out.extend_from_slice(&buf[..n.min(left)]);
         }
-    }
-    out
+    });
+    (out, reader)
 }
 
 /// Декодирует текст: сначала UTF-8 (с удалением BOM), при ошибке — Windows-1251 fallback.
@@ -423,4 +431,39 @@ pub fn fmt_bytes(bytes: u64) -> String {
 /// Имя Python для doc-bridge и тестов (`BFCODE_PYTHON` или `python`).
 pub fn python_bin() -> String {
     std::env::var("BFCODE_PYTHON").unwrap_or_else(|_| "python".into())
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    fn cmd(line: &str, stdin: Option<&[u8]>, timeout: Duration) -> (CmdOutput, Duration) {
+        let started = Instant::now();
+        let out = run_cmd("cmd", &["/D".into(), "/C".into(), line.into()], None, stdin, timeout, None).unwrap();
+        (out, started.elapsed())
+    }
+
+    #[test]
+    fn left_child_does_not_hold_the_command() {
+        // ping унаследовал вывод cmd и живёт дольше него
+        let (out, took) = cmd("echo ready& start /b ping -n 12 127.0.0.1", None, Duration::from_secs(60));
+        assert!(out.success() && out.stdout.contains("ready"), "{out:?}");
+        assert!(took < Duration::from_secs(8), "{took:?}");
+    }
+
+    #[test]
+    fn unread_input_does_not_block_the_timeout() {
+        let big = vec![b'x'; 4 * 1024 * 1024];
+        let (out, took) = cmd("ping -n 12 127.0.0.1 >nul", Some(&big), Duration::from_secs(1));
+        assert!(out.timed_out, "{out:?}");
+        assert!(took < Duration::from_secs(8), "{took:?}");
+    }
+
+    #[test]
+    fn whole_output_and_input_still_arrive() {
+        let (out, _) = cmd("sort", Some("б\r\nа\r\n".as_bytes()), Duration::from_secs(30));
+        assert_eq!(out.stdout.split_whitespace().count(), 2, "{out:?}");
+        let (out, _) = cmd("for /L %i in (1,1,3000) do @echo line %i", None, Duration::from_secs(60));
+        assert!(out.stdout.trim_end().ends_with("line 3000"), "{}", out.stdout.len());
+    }
 }

@@ -238,10 +238,10 @@ impl Tuning {
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let engine = if self.engine == BFMOE {
-            "bfmoe"
-        } else {
-            "llama.cpp"
+        let engine = match crate::runtimes::get(self.engine) {
+            Some(r) => r.title,
+            None if self.engine == BFMOE => "bfmoe",
+            None => "llama.cpp",
         };
         let mut note = self.reasons.join(" ");
         if let Some(h) = &self.hint {
@@ -330,6 +330,13 @@ pub fn tune(m: &ModelFacts, hw: &Hardware, engine: &str) -> Tuning {
         Some(r) if r.id == crate::runtimes::IK => Tuning {
             engine: r.id,
             ..tune_llama(m, hw)
+        },
+        // раскладку и контекст модели задаёт сама Strata при её подготовке
+        Some(r) if r.id == crate::strata::ENGINE => Tuning {
+            engine: r.id,
+            values: Vec::new(),
+            reasons: Vec::new(),
+            hint: None,
         },
         Some(r) => tune_self_placing(m, hw, r),
     }

@@ -116,6 +116,23 @@ fn conflict() {
     assert_eq!(fs::read_to_string(&f.file).unwrap(), "external");
 }
 
+/// Второе, короткое имя файла (`ENV~1`) открывает его в обход списка закрытых имён.
+#[test]
+#[cfg(windows)]
+fn short_names_do_not_open_closed_files() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join(".env"), "KEY=1").unwrap();
+    fs::write(dir.path().join("report~1.txt"), "отчёт").unwrap();
+    let p = Project::new(dir.path()).unwrap();
+    assert!(p.path("report~1.txt").is_ok(), "обычное имя с тильдой");
+    assert!(p.path("new~1.txt").is_ok(), "файла ещё нет");
+    if !dir.path().join("ENV~1").exists() {
+        eprintln!("пропущено: на этом диске нет коротких имён");
+        return;
+    }
+    assert!(p.path("ENV~1").is_err() && p.path("env~1").is_err());
+}
+
 #[test]
 fn paths() {
     let f = fixture();

@@ -12,10 +12,14 @@ use bflink_setup::{
 };
 use eframe::egui::{self, RichText, Ui};
 
-use crate::app::App;
+use crate::app::{App, Tab};
+use crate::icons::Icon;
 use crate::theme;
 use crate::views::overview::state_pill;
-use crate::widgets::{card, muted, primary, section, title};
+use crate::widgets::{
+    card, dot, empty, header, muted, primary, quiet, reveal, section, skeleton, switch, toast,
+    working, ToastKind,
+};
 use crate::worker::{MachineState, Msg};
 
 /// Что человеку у машины нужно запустить для сопряжения.
@@ -84,7 +88,12 @@ pub fn close_wizard(app: &mut App) {
 }
 
 pub fn open_wizard(app: &mut App) {
-    app.machines.wizard = Some(wizard_for(new_draft(&app.cfg)));
+    let mut w = wizard_for(new_draft(&app.cfg));
+    if app.demo {
+        // в снимок не должно попасть имя пользователя
+        w.package_path = r"D:\BlackFoxAgent.zip".into();
+    }
+    app.machines.wizard = Some(w);
 }
 
 pub fn on_checks(app: &mut App, checks: Vec<Check>) {
@@ -137,10 +146,15 @@ pub fn on_action(app: &mut App, id: String, result: Result<String, String>) {
         .cfg
         .machine(&id)
         .map_or_else(|| id.clone(), |m| m.name.clone());
-    app.log(match &result {
-        Ok(text) => format!("{name}: {text}"),
-        Err(e) => format!("{name}: {e}"),
-    });
+    let (kind, line) = match &result {
+        Ok(text) => (ToastKind::Done, format!("{name}: {text}")),
+        Err(e) => (ToastKind::Error, format!("{name}: {e}")),
+    };
+    // на вкладке «Машины» итог виден в самой карточке, с других — только так
+    if app.tab != Tab::Machines {
+        toast(&app.tx.ctx, kind, line.clone());
+    }
+    app.log(line);
     app.machines.actions.insert(id, Act::Done(result));
     app.refresh();
 }
@@ -207,36 +221,42 @@ fn remote(app: &mut App, m: &Machine, what: &'static str, action: Action) {
 /// Строка состояния RPC по последнему опросу машины.
 fn rpc_line(ui: &mut Ui, s: &bflink_net::AgentStatus) {
     let r = &s.rpc;
-    if r.running {
-        ui.colored_label(
+    let (color, text) = if r.running {
+        (
             theme::OK,
-            bflink_i18n::trs(format!("● RPC работает: PID {}, порт {}", r.pid, r.port)),
-        );
+            bflink_i18n::trs(format!("RPC работает: PID {}, порт {}", r.pid, r.port)),
+        )
     } else if !r.external.is_empty() || r.port_open {
-        ui.colored_label(
+        (
             theme::OK,
-            bflink_i18n::trs(format!("● RPC работает (запущен не агентом), порт {}", r.port)),
-        );
+            bflink_i18n::trs(format!("RPC работает (запущен не агентом), порт {}", r.port)),
+        )
     } else if !s.agent.rpc_exe {
-        ui.colored_label(
+        (
             theme::WARN,
             bflink_i18n::trs(format!(
                 "RPC не запущен: в папке llama.cpp на машине нет rpc-server.exe ({})",
                 s.agent.bin_dir
             )),
-        );
+        )
     } else {
-        muted(ui, bflink_i18n::tr("RPC не запущен."));
-    }
+        (theme::TEXT3, bflink_i18n::tr("RPC не запущен.").to_string())
+    };
+    ui.horizontal(|ui| {
+        dot(ui, color);
+        ui.label(RichText::new(text).color(if color == theme::TEXT3 { theme::TEXT2 } else { color }));
+    });
 }
 
-/// Ход или итог последнего действия на машине.
+/// Ход или итог последнего действия на машине. Место под строку раскрывается плавно.
 fn action_line(app: &App, ui: &mut Ui, id: &str) {
-    match app.machines.actions.get(id) {
+    let act = app.machines.actions.get(id);
+    let row = egui::Id::unique("machine-action").with(id);
+    reveal(ui, row, act.is_some(), |ui| match act {
         None => {}
         Some(Act::Busy(what, since)) => {
             ui.horizontal(|ui| {
-                ui.spinner();
+                working(ui);
                 ui.label(format!("{what}…"));
             });
             if since.elapsed() >= ASK_HINT_AFTER {
@@ -247,13 +267,17 @@ fn action_line(app: &App, ui: &mut Ui, id: &str) {
                 );
             }
         }
-        Some(Act::Done(Ok(text))) => {
-            ui.colored_label(theme::SIGNAL, text);
+        Some(Act::Done(result)) => {
+            let (icon, color, text) = match result {
+                Ok(text) => (Icon::Check, theme::OK, text),
+                Err(e) => (Icon::Warning, theme::ERR, e),
+            };
+            ui.horizontal(|ui| {
+                icon.show(ui, 16.0, color);
+                ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
+            });
         }
-        Some(Act::Done(Err(e))) => {
-            ui.colored_label(theme::ERR, e);
-        }
-    }
+    });
 }
 
 #[derive(Clone, Copy)]
@@ -264,133 +288,160 @@ enum Action {
 }
 
 pub fn show(app: &mut App, ui: &mut Ui) {
-    title(
+    let can_save = app.load_error.is_none();
+    let add = header(
         ui,
         bflink_i18n::tr("Машины"),
         bflink_i18n::tr("Компьютеры Windows с узлом bf-agent. Этот ПК участвует всегда."),
+        |ui| {
+            // пустой вкладке хватает одной кнопки — той, что в середине
+            !app.cfg.machines.is_empty()
+                && primary(ui, can_save, bflink_i18n::tr("+ Добавить машину")).clicked()
+        },
     );
-    if primary(ui, app.load_error.is_none(), bflink_i18n::tr("+ Добавить машину")).clicked() {
+    if app.cfg.machines.is_empty() {
+        let add = card(ui, |ui| {
+            empty(
+                ui,
+                Icon::Machines,
+                bflink_i18n::tr("Других машин пока нет."),
+                bflink_i18n::tr("Соберите пакет bf-agent, запустите его на втором компьютере и обменяйтесь \
+                 кодами: его видеокарта станет частью общей памяти для модели."),
+                can_save.then(|| bflink_i18n::tr("+ Добавить машину")),
+            )
+        });
+        if add {
+            open_wizard(app);
+        }
+        return;
+    }
+    if add {
         open_wizard(app);
     }
-
-    let machines = app.cfg.machines.clone();
-    for m in &machines {
-        card(ui, |ui| {
-            let state = app.machine_state(&m.id).cloned();
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(&m.name).strong().size(15.0));
-                ui.label(
-                    RichText::new(format!("{}:{}  rpc {}", m.host, m.agent_port, m.rpc_port))
-                        .monospace()
-                        .color(theme::TEXT3),
-                );
-                state_pill(ui, state.as_ref());
-            });
-            if let Some(MachineState::Error(e)) = &state {
-                ui.colored_label(theme::WARN, e);
-            }
-            let unpaired = m.needs_pairing() || matches!(state, Some(MachineState::NeedPairing));
-            if unpaired {
-                ui.colored_label(
-                    theme::WARN,
-                    if m.needs_pairing() {
-                        bflink_i18n::tr("Нужно сопряжение: прежний агент с токеном заменён узлом bf-agent.")
-                    } else {
-                        bflink_i18n::tr("Машина не знает этот ПК: нужно сопряжение.")
-                    },
-                );
-                muted(ui, PAIR_HINT);
-            }
-            let online = matches!(state, Some(MachineState::Online(..)));
-            // что уже работает — по последнему опросу; пока идёт действие, кнопки RPC ждут
-            let rpc_running = match &state {
-                Some(MachineState::Online(s, _)) => {
-                    rpc_line(ui, s);
-                    s.rpc.running || !s.rpc.external.is_empty() || s.rpc.port_open
-                }
-                _ => false,
-            };
-            let busy = matches!(app.machines.actions.get(&m.id), Some(Act::Busy(..)));
-            ui.horizontal_wrapped(|ui| {
-                let mut enabled = m.enabled;
-                if ui
-                    .checkbox(&mut enabled, bflink_i18n::tr("участвует в модели"))
-                    .on_hover_text(bflink_i18n::tr("Действует со следующего запуска модели."))
-                    .changed()
-                {
-                    if let Some(x) = app.cfg.machines.iter_mut().find(|x| x.id == m.id) {
-                        x.enabled = enabled;
-                    }
-                    app.save();
-                }
-                ui.separator();
-                if ui
-                    .add_enabled(
-                        online && !busy && !rpc_running,
-                        egui::Button::new(bflink_i18n::tr("Запустить RPC")),
-                    )
-                    .on_hover_text(bflink_i18n::tr("rpc-server на машине отдаёт видеокарту и память общей модели."))
-                    .on_disabled_hover_text(if rpc_running {
-                        bflink_i18n::tr("RPC на машине уже работает — запускать не нужно.")
-                    } else if busy {
-                        bflink_i18n::tr("Ждём ответа машины на прошлое действие.")
-                    } else {
-                        bflink_i18n::tr("Машина не на связи.")
-                    })
-                    .clicked()
-                {
-                    remote(app, m, bflink_i18n::tr("запуск RPC"), Action::RpcStart);
-                }
-                if ui
-                    .add_enabled(online && !busy, egui::Button::new(bflink_i18n::tr("Остановить RPC")))
-                    .on_hover_text(bflink_i18n::tr("Если модель сейчас работает через эту машину, она оборвётся."))
-                    .clicked()
-                {
-                    remote(app, m, bflink_i18n::tr("остановка RPC"), Action::RpcStop);
-                }
-                if ui
-                    .add_enabled(
-                        online && !busy,
-                        egui::Button::new(bflink_i18n::tr("Открыть порт для этого ПК")),
-                    )
-                    .on_hover_text(
-                        bflink_i18n::tr("Правило брандмауэра на машине только для адреса этого ПК. \
-                         Нужны права администратора у bf-agent."),
-                    )
-                    .clicked()
-                {
-                    remote(app, m, bflink_i18n::tr("открытие порта"), Action::OpenPort);
-                }
-                ui.separator();
-                if unpaired && ui.button(bflink_i18n::tr("Сопряжение…")).clicked() {
-                    app.machines.wizard = Some(wizard_for(m.clone()));
-                }
-                if ui.button(bflink_i18n::tr("Изменить…")).clicked() {
-                    app.machines.wizard = Some(wizard_for(m.clone()));
-                }
-                if app.machines.confirm_remove.as_deref() == Some(&m.id) {
-                    if ui
-                        .button(RichText::new(bflink_i18n::tr("Точно убрать")).color(theme::ERR))
-                        .clicked()
-                    {
-                        app.cfg.remove_machine(&m.id);
-                        app.machines.confirm_remove = None;
-                        app.save();
-                    }
-                    if ui.button(bflink_i18n::tr("Отмена")).clicked() {
-                        app.machines.confirm_remove = None;
-                    }
-                } else if ui
-                    .button(bflink_i18n::tr("Убрать…"))
-                    .on_hover_text(bflink_i18n::tr("Убирает из списка. На самой машине ничего не меняется."))
-                    .clicked()
-                {
-                    app.machines.confirm_remove = Some(m.id.clone());
-                }
-            });
-            action_line(app, ui, &m.id);
-        });
+    for m in &app.cfg.machines.clone() {
+        card(ui, |ui| machine(app, ui, m));
     }
+}
+
+fn machine(app: &mut App, ui: &mut Ui, m: &Machine) {
+    let state = app.machine_state(&m.id).cloned();
+    ui.horizontal(|ui| {
+        section(ui, &m.name);
+        state_pill(ui, state.as_ref());
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let mut enabled = m.enabled;
+            let label = bflink_i18n::tr("участвует в модели");
+            if switch(ui, &mut enabled, label)
+                .on_hover_text(bflink_i18n::tr("Действует со следующего запуска модели."))
+                .changed()
+            {
+                if let Some(x) = app.cfg.machines.iter_mut().find(|x| x.id == m.id) {
+                    x.enabled = enabled;
+                }
+                app.save();
+            }
+            ui.label(RichText::new(label).color(theme::TEXT2));
+        });
+    });
+    ui.add_space(-theme::SPACE_XS);
+    ui.label(
+        RichText::new(format!("{}:{}  rpc {}", m.host, m.agent_port, m.rpc_port))
+            .monospace()
+            .color(theme::TEXT3),
+    );
+    if let Some(MachineState::Error(e)) = &state {
+        ui.colored_label(theme::WARN, e);
+    }
+    let unpaired = m.needs_pairing() || matches!(state, Some(MachineState::NeedPairing));
+    if unpaired {
+        ui.colored_label(
+            theme::WARN,
+            if m.needs_pairing() {
+                bflink_i18n::tr("Нужно сопряжение: прежний агент с токеном заменён узлом bf-agent.")
+            } else {
+                bflink_i18n::tr("Машина не знает этот ПК: нужно сопряжение.")
+            },
+        );
+        muted(ui, bflink_i18n::tr(PAIR_HINT));
+    }
+    let online = matches!(state, Some(MachineState::Online(..)));
+    // что уже работает — по последнему опросу; пока идёт действие, кнопки RPC ждут
+    let rpc_running = match &state {
+        Some(MachineState::Online(s, _)) => {
+            rpc_line(ui, s);
+            s.rpc.running || !s.rpc.external.is_empty() || s.rpc.port_open
+        }
+        None => {
+            skeleton(ui, 1);
+            false
+        }
+        _ => false,
+    };
+    let busy = matches!(app.machines.actions.get(&m.id), Some(Act::Busy(..)));
+    ui.add_space(theme::SPACE_XS);
+    ui.horizontal_wrapped(|ui| {
+        // одна кнопка RPC — та, что сейчас имеет смысл
+        if unpaired {
+            if primary(ui, true, bflink_i18n::tr("Сопряжение…")).clicked() {
+                app.machines.wizard = Some(wizard_for(m.clone()));
+            }
+        } else if rpc_running {
+            if ui
+                .add_enabled(online && !busy, egui::Button::new(bflink_i18n::tr("Остановить RPC")))
+                .on_hover_text(bflink_i18n::tr("Если модель сейчас работает через эту машину, она оборвётся."))
+                .on_disabled_hover_text(bflink_i18n::tr("Ждём ответа машины на прошлое действие."))
+                .clicked()
+            {
+                remote(app, m, bflink_i18n::tr("остановка RPC"), Action::RpcStop);
+            }
+        } else if ui
+            .add_enabled(online && !busy, egui::Button::new(bflink_i18n::tr("Запустить RPC")))
+            .on_hover_text(bflink_i18n::tr("rpc-server на машине отдаёт видеокарту и память общей модели."))
+            .on_disabled_hover_text(if busy {
+                bflink_i18n::tr("Ждём ответа машины на прошлое действие.")
+            } else {
+                bflink_i18n::tr("Машина не на связи.")
+            })
+            .clicked()
+        {
+            remote(app, m, bflink_i18n::tr("запуск RPC"), Action::RpcStart);
+        }
+        if ui
+            .add_enabled(
+                online && !busy,
+                egui::Button::new(bflink_i18n::tr("Открыть порт для этого ПК")),
+            )
+            .on_hover_text(
+                bflink_i18n::tr("Правило брандмауэра на машине только для адреса этого ПК. \
+                 Нужны права администратора у bf-agent."),
+            )
+            .clicked()
+        {
+            remote(app, m, bflink_i18n::tr("открытие порта"), Action::OpenPort);
+        }
+        if quiet(ui, true, bflink_i18n::tr("Изменить…")).clicked() {
+            app.machines.wizard = Some(wizard_for(m.clone()));
+        }
+        if app.machines.confirm_remove.as_deref() == Some(&m.id) {
+            if ui
+                .button(RichText::new(bflink_i18n::tr("Точно убрать")).color(theme::ERR))
+                .clicked()
+            {
+                app.cfg.remove_machine(&m.id);
+                app.machines.confirm_remove = None;
+                app.save();
+            }
+            if quiet(ui, true, bflink_i18n::tr("Отмена")).clicked() {
+                app.machines.confirm_remove = None;
+            }
+        } else if quiet(ui, true, bflink_i18n::tr("Убрать…"))
+            .on_hover_text(bflink_i18n::tr("Убирает из списка. На самой машине ничего не меняется."))
+            .clicked()
+        {
+            app.machines.confirm_remove = Some(m.id.clone());
+        }
+    });
+    action_line(app, ui, &m.id);
 }
 
 fn package_step(app: &mut App, ui: &mut Ui, w: &mut Wizard) {
@@ -421,7 +472,7 @@ fn package_step(app: &mut App, ui: &mut Ui, w: &mut Wizard) {
 
 fn address_step(app: &mut App, ui: &mut Ui, w: &mut Wizard) {
     section(ui, bflink_i18n::tr("2. Код и адрес машины"));
-    muted(ui, PAIR_HINT);
+    muted(ui, bflink_i18n::tr(PAIR_HINT));
     egui::Grid::new("wizard-address")
         .num_columns(2)
         .show(ui, |ui| {
@@ -462,7 +513,7 @@ fn address_step(app: &mut App, ui: &mut Ui, w: &mut Wizard) {
                     });
                 }
                 if w.locating {
-                    ui.spinner();
+                    working(ui);
                 }
             });
             ui.end_row();
@@ -487,6 +538,7 @@ fn pair_step(app: &mut App, ui: &mut Ui, w: &mut Wizard) {
                 ui.label(RichText::new(&code).monospace().strong());
                 if ui.small_button(bflink_i18n::tr("Копировать")).clicked() {
                     ui.ctx().copy_text(code.clone());
+                    toast(ui.ctx(), ToastKind::Done, bflink_i18n::tr("Код скопирован."));
                 }
             });
         }
@@ -519,7 +571,7 @@ fn pair_step(app: &mut App, ui: &mut Ui, w: &mut Wizard) {
             });
         }
         if w.pairing {
-            ui.spinner();
+            working(ui);
             muted(ui, bflink_i18n::tr("ждём ответа человека у машины…"));
         }
     });
@@ -559,7 +611,7 @@ fn check_step(app: &mut App, ui: &mut Ui, w: &mut Wizard) {
             app.tx.spawn(move |tx| tx.send(Msg::Checks(check(&draft))));
         }
         if w.checking {
-            ui.spinner();
+            working(ui);
         }
     });
     for c in &w.checks {
@@ -586,14 +638,17 @@ pub fn wizard_window(app: &mut App, ctx: &egui::Context) {
     } else {
         bflink_i18n::tr("Новая машина")
     };
+    // все шаги видны сразу, если окно программы это позволяет
+    let height = (ctx.content_rect().height() - 140.0).clamp(240.0, 760.0);
     egui::Window::new(heading)
         .open(&mut open)
         .collapsible(false)
         .default_width(600.0)
+        .default_height(height)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .show(ctx, |ui| {
             egui::ScrollArea::vertical()
-                .max_height(620.0)
+                .max_height(height)
                 .show(ui, |ui| {
                     package_step(app, ui, &mut w);
                     ui.separator();

@@ -59,7 +59,11 @@ pub struct ReviewFinding {
 }
 
 fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let owned: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
+    // без quotepath имена не на латинице приходят восьмеричными кодами; fsmonitor — команда из
+    // настроек репозитория, и git выполнил бы её сам, без вопроса человеку. Папку без `.git`, но с
+    // файлами HEAD, config и objects git тоже считает репозиторием, а записать их может модель
+    let quiet = ["-c", "core.quotepath=off", "-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit"];
+    let owned: Vec<String> = quiet.iter().chain(args).map(|s| (*s).to_string()).collect();
     let out = run_cmd("git", &owned, Some(dir), None, Duration::from_secs(30), None)?;
     if out.success() {
         Ok(out.stdout)
@@ -116,11 +120,14 @@ pub fn status(dir: &Path) -> GitInfo {
 
 /// Возвращает полный `git diff` (рабочие правки + staged).
 pub fn diff(dir: &Path, staged_only: bool) -> Result<String, String> {
+    // без внешних программ сравнения: их команды тоже задаёт репозиторий
+    let plain = ["--no-color", "--no-ext-diff", "--no-textconv"];
+    let run = |head: &[&str]| git(dir, &[head, &plain].concat());
     if staged_only {
-        return git(dir, &["diff", "--cached", "--no-color"]);
+        return run(&["diff", "--cached"]);
     }
-    let staged = git(dir, &["diff", "--cached", "--no-color"]).unwrap_or_default();
-    let unstaged = git(dir, &["diff", "--no-color"]).unwrap_or_default();
+    let staged = run(&["diff", "--cached"]).unwrap_or_default();
+    let unstaged = run(&["diff"]).unwrap_or_default();
     let mut out = String::new();
     if !staged.trim().is_empty() {
         out.push_str(&staged);
@@ -195,12 +202,22 @@ fn translit_ru(c: char) -> Option<&'static str> {
     }
 }
 
+fn branch_exists(dir: &Path, branch: &str) -> bool {
+    git(dir, &["show-ref", "--verify", "--quiet", &format!("refs/heads/{branch}")]).is_ok()
+}
+
+/// Переходит на ветку; новой ещё нет — создаёт её от текущего коммита. Существующая ветка
+/// остаётся со своими коммитами.
 pub fn create_branch(dir: &Path, branch: &str) -> Result<String, String> {
     let b = branch.trim();
     if b.is_empty() || b.contains("..") || b.starts_with('-') {
         return Err(bflink_i18n::tr("Некорректное имя ветки").into());
     }
-    git(dir, &["checkout", "-B", b])
+    if branch_exists(dir, b) {
+        git(dir, &["switch", b])
+    } else {
+        git(dir, &["switch", "-c", b])
+    }
 }
 
 pub fn stage_and_commit(dir: &Path, message: &str) -> Result<String, String> {
@@ -278,7 +295,11 @@ pub fn worktree_create(repo_dir: &Path, branch: &str) -> Result<WorktreeInfo, St
     let folder = format!("{}-{}", slugify_ascii(b), crate::util::now_unix() % 100_000);
     let target = root.join(folder);
     let target_s = target.to_string_lossy().into_owned();
-    git(repo_dir, &["worktree", "add", "-B", b, &target_s])?;
+    if branch_exists(repo_dir, b) {
+        git(repo_dir, &["worktree", "add", &target_s, b])?;
+    } else {
+        git(repo_dir, &["worktree", "add", "-b", b, &target_s])?;
+    }
     Ok(WorktreeInfo {
         path: target_s,
         branch: b.into(),
@@ -447,4 +468,103 @@ pub fn security_scan_diff(diff_text: &str) -> Vec<ReviewFinding> {
         }
     }
     findings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_in_other_alphabets_stay_readable() {
+        let dir = tempfile::tempdir().unwrap();
+        git(dir.path(), &["init", "-q"]).unwrap();
+        fs::write(dir.path().join("заметка.txt"), "x").unwrap();
+        let info = status(dir.path());
+        assert_eq!(info.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["заметка.txt"]);
+        git(dir.path(), &["add", "-A"]).unwrap();
+        assert!(diff(dir.path(), false).unwrap().contains("b/заметка.txt"));
+    }
+
+    /// Папка без `.git` становится репозиторием из-за одних только имён файлов, а его настройки
+    /// называют команду, которую git выполнил бы сам.
+    #[test]
+    fn planted_repository_runs_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let mark = root.join("ran.txt").to_string_lossy().replace('\\', "/");
+        for (rel, text) in [
+            ("HEAD", "ref: refs/heads/main\n".to_string()),
+            ("config", format!("[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = .\n[filter \"x\"]\n\tclean = \"echo x > '{mark}'; cat\"\n")),
+            ("objects/info/x", String::new()),
+            ("refs/heads/x.txt", String::new()),
+            (".gitattributes", "*.txt filter=x\n".into()),
+            ("a.txt", "1\n".into()),
+        ] {
+            let path = root.join(rel);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+        // без защиты команда действительно выполняется: иначе проверка ничего не значила бы
+        let out = std::process::Command::new("git").arg("-C").arg(root).args(["-c", "safe.bareRepository=all", "add", "a.txt"]).output().unwrap();
+        assert!(out.status.success() && root.join("ran.txt").is_file(), "{}", String::from_utf8_lossy(&out.stderr));
+        fs::remove_file(root.join("ran.txt")).unwrap();
+        fs::write(root.join("a.txt"), "2\n").unwrap();
+
+        status(root);
+        assert!(git(root, &["add", "a.txt"]).is_err() && stage_and_commit(root, "x").is_err());
+        assert!(!root.join("ran.txt").exists());
+    }
+
+    fn repo() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        for args in [&["init", "-q", "-b", "main"][..], &["config", "user.name", "t"], &["config", "user.email", "t@localhost"]] {
+            git(dir.path(), args).unwrap();
+        }
+        fs::write(dir.path().join("a.txt"), "1\n").unwrap();
+        stage_and_commit(dir.path(), "первый").unwrap();
+        dir
+    }
+
+    fn head(dir: &Path, rev: &str) -> String {
+        git(dir, &["rev-parse", rev]).unwrap().trim().to_string()
+    }
+
+    #[test]
+    fn existing_branch_keeps_its_commits() {
+        let dir = repo();
+        let dir = dir.path();
+        create_branch(dir, "work").unwrap();
+        assert_eq!(status(dir).branch, "work");
+        fs::write(dir.join("a.txt"), "2\n").unwrap();
+        stage_and_commit(dir, "второй").unwrap();
+        let tip = head(dir, "work");
+        git(dir, &["switch", "main"]).unwrap();
+        create_branch(dir, "work").unwrap();
+        assert_eq!((status(dir).branch.as_str(), head(dir, "work")), ("work", tip.clone()));
+
+        git(dir, &["switch", "main"]).unwrap();
+        let wt = dir.join("wt");
+        // папка worktree задаётся профилем, поэтому здесь проверяется только то, что ветка узнаётся
+        assert!(branch_exists(dir, "work") && !branch_exists(dir, "wor") && !branch_exists(dir, "нет"));
+        git(dir, &["worktree", "add", &wt.to_string_lossy(), "work"]).unwrap();
+        assert_eq!(head(dir, "work"), tip);
+    }
+
+    /// Команды, которые репозиторий прописал в своих настройках, не выполняются.
+    #[test]
+    fn commands_from_the_repository_settings_do_not_run() {
+        let dir = repo();
+        let dir = dir.path();
+        let mark = dir.join("ran");
+        let touch = format!("sh -c 'echo x >> \"{}\"' --", mark.to_string_lossy().replace('\\', "/"));
+        git(dir, &["config", "core.fsmonitor", &touch]).unwrap();
+        git(dir, &["config", "diff.external", &touch]).unwrap();
+        git(dir, &["config", "diff.t.textconv", &touch]).unwrap();
+        fs::write(dir.join(".gitattributes"), "*.txt diff=t\n").unwrap();
+        fs::write(dir.join("a.txt"), "2\n").unwrap();
+        assert!(status(dir).files.iter().any(|f| f.path == "a.txt"));
+        assert!(diff(dir, false).unwrap().contains("+2"));
+        assert!(diff(dir, true).is_ok());
+        assert!(!mark.exists(), "git выполнил команду из настроек репозитория");
+    }
 }

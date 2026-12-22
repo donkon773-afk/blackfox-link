@@ -1,7 +1,7 @@
 ---
 name: debug
 description: Диагностика ошибки: воспроизвести, локализовать, исправить, проверить
-triggers: ошибк, падает, не работает, bug, баг, panic, exception, traceback, stack trace, crash, вылетает, исключени
+triggers: ошибк, падает, не работает, bug, баг, багами, panic, exception, traceback, stack trace, crash, вылетает, исключени
 ---
 Work as a disciplined debugger. Never guess a fix before you have evidence.
 1. Reproduce: find the exact failing command or input. Use `terminal_read`, `test` or `shell` to see the real error text.
@@ -110,7 +110,7 @@ Rate each finding, explain the attack in one sentence, propose a fix. Never prin
 ---
 name: perf
 description: Производительность: найти и измерить узкие места
-triggers: медленно, тормозит, производительн, performance, оптимизир, профилир, profile, долго работает, лаг
+triggers: медленно, тормозит, производительн, performance, оптимизир, профилир, profile, долго работает, лаг, лагает
 ---
 Measure before optimizing.
 1. Define the slow scenario and how to time it (command + input). Run it and record the baseline.
@@ -189,7 +189,7 @@ triggers: regex, регулярк, регулярное выражение, ша
 ---
 name: sql
 description: SQL-запросы, схема данных, оптимизация
-triggers: sql, запрос к базе, select, postgres, sqlite, mysql, индекс, join
+triggers: sql, запрос к базе, select, postgres, postgresql, mysql, индекс, join
 ---
 1. Get the schema first (migrations, .sql files via `glob`, or ask). Never assume column names.
 2. Write readable SQL: explicit columns, aliases, JOIN conditions, parameter placeholders (never string concatenation).
@@ -209,7 +209,7 @@ triggers: проанализируй данные, анализ данных, cs
 ---
 name: xlsx
 description: Анализ, правка и создание таблиц Excel/CSV
-triggers: excel, xlsx, эксель, csv таблиц
+triggers: excel, xlsx, эксел, csv таблиц
 ---
 Use `sheet_read` (check sheet names and headers first) and `sheet_write` (first row = headers). Validate numeric columns, totals (use `calc`), dates and encodings. Never overwrite the source file unless asked — write to a new file.
 %%%
@@ -244,7 +244,7 @@ triggers: zip, архив, распакуй, tar, запакуй
 ---
 name: image
 description: Сведения, уменьшение, поворот и перевод изображений в ч/б
-triggers: картинк, изображени, фото, png, jpg, resize, уменьши фото
+triggers: картинк, изображени, фото, фотограф, png, jpg, resize, уменьши фото
 ---
 `image_info` for size; `image_edit` with max_side / rotate / grayscale and an `out` path. Describe visible content only when the model has vision and the image was attached.
 %%%
@@ -278,16 +278,6 @@ triggers: api, endpoint, http запрос, rest, curl, эндпоинт
 4. Never print tokens or secrets from headers or responses.
 %%%
 ---
-name: sqf
-description: Arma 3: SQF-скрипты, config.cpp, mission.sqm и разбор RPT
-triggers: arma, арма, sqf, mission.sqm, config.cpp, rpt, antistasi, zeus, cba, ace
----
-1. For errors start from the RPT log: plugin tool bf-arma3/rpt_errors (latest RPT, error lines with context).
-2. SQF basics to respect: `params` for arguments, `private` locals, locality (remoteExec / isServer / hasInterface), scheduled vs unscheduled (spawn/call), no sleep in unscheduled code.
-3. Read config.cpp classes with `outline`; check CfgPatches requiredAddons and CfgFunctions paths.
-4. Propose fixes with exact file:line and explain multiplayer locality impact.
-%%%
----
 name: local-llm
 description: Настройка llama.cpp и локальных моделей: квант, контекст, слои, RPC
 triggers: llama, gguf, квантиз, quant, ngl, vram, llama-server, rpc-server, контекст модели, локальная модель
@@ -302,7 +292,13 @@ name: powershell
 description: Скрипты PowerShell и автоматизация Windows
 triggers: powershell, ps1, скрипт для windows, bat, cmd, автоматизир windows
 ---
-Windows PowerShell 5.1 rules: no `&&`/`||`, no ternary; use `-ErrorAction Stop` with try/catch; quote paths with spaces; `-Encoding utf8` when writing files; avoid aliases in scripts (Get-ChildItem not ls). Test read-only parts first with `shell`; ask before anything that deletes or changes system settings.
+Windows PowerShell 5.1 is the default on Windows; check `$PSVersionTable.PSVersion` before using anything newer.
+1. Syntax that 5.1 does not have: `&&`, `||`, `?:`, `??`, `-Parallel`. Use `if ($?) { … }` and plain `if/else`.
+2. Errors: `$ErrorActionPreference = 'Stop'` with try/catch for cmdlets; a native program never throws, so check `$LASTEXITCODE` after it.
+3. Paths: quote them, prefer `-LiteralPath` (brackets in names are wildcards otherwise), build with `Join-Path`.
+4. Encoding: save the script as UTF-8 with BOM if it has non-Latin text; write files with `-Encoding utf8` (adds a BOM) or `[IO.File]::WriteAllText` (does not).
+5. Pipelines return arrays only for 2+ items: wrap in `@( … )` before `.Count` or indexing. No aliases in scripts (Get-ChildItem, not ls).
+6. Run the read-only part first with `shell`, then add `-WhatIf` to anything that deletes, moves or changes settings, show the list and ask.
 %%%
 ---
 name: plan
@@ -344,3 +340,118 @@ description: Пояснение расхода токенов и места на
 triggers: расход токенов, сколько токенов, место на диске bfcode
 ---
 Explain token use per session (prompt vs completion), why context grows (file reads, tool output), and how to reduce it: /compact, Fast mode, smaller `read` limits, outline before read.
+%%%
+---
+name: git-bisect
+description: Найти коммит, который сломал работу, делением истории пополам
+triggers: bisect, раньше работало, перестало работать, сломалось после, какой коммит, в каком коммите, коммит сломал, регресси, regression
+---
+Use when something worked before and the history is available.
+1. Write one command that says good or bad by itself (a test, a build, a script with an exit code). Run it on the current version: it must fail.
+2. Find a good version: a tag, a release or a date from `git log --oneline`. Run the same command there in a separate worktree: it must pass. Without both ends bisecting proves nothing.
+3. The working tree must be clean. If it is not, ask the user; never stash or reset their work yourself. A separate `git worktree` keeps their folder untouched.
+4. `git bisect start <bad> <good>`, then `git bisect run <command>`. Exit code 0 = good, 1–124 = bad, 125 = cannot test this one (does not build).
+5. Read the commit it names: `git show <hash>`. Explain the exact line that causes the failure, do not stop at the hash.
+6. Always finish with `git bisect reset`. Fix forward with a small edit plus a regression test; revert only if the user prefers it.
+Flaky test: run it 5 times per step, or bisect will point at an innocent commit.
+%%%
+---
+name: incident
+description: Срочный сбой: остановить ущерб, восстановить работу, потом искать причину
+triggers: инцидент, incident, всё упало, все упало, сервис лежит, сервер лежит, срочно, не отвечает, даунтайм, downtime, авари, outage, постмортем, postmortem
+---
+Restore first, explain later.
+1. One line of facts: what is broken, for whom, since when, what changed just before. Ask only what logs cannot tell.
+2. Look, do not touch: process alive, port open, disk free, last errors (`bf-logs/log_errors`, `bf-api/api_try`, `bf-system`). Save the log tail before any restart — a restart erases the evidence.
+3. Pick the fastest reversible action: roll back the last change, switch it off by its setting, free disk space, restart one service. Name the risk and get the user's yes before restarting or deleting anything.
+4. One action at a time, then check with the same symptom. Write time + action + result as you go.
+5. Working again: say plainly whether the cause is fixed or only hidden.
+6. Postmortem, half a page, no blame: timeline, root cause (ask "why" until it is a process or code reason), what detected it, and 1–3 fixes with a check that would have caught it.
+%%%
+---
+name: prompt-for-small-models
+description: Промпты и инструменты для маленьких локальных моделей с коротким контекстом
+triggers: промпт, маленькая модель, маленькой модел, маленьких модел, небольшой модел, слабая модель, слабой модел, small model, короткий контекст, локальной модели, модель путается, модель не слушается
+---
+A small model loses instructions in the middle and copies what it sees last.
+1. Measure first: context size, tokens of the prompt, room left for the answer. Keep instructions under a quarter of the context.
+2. One prompt = one task. Split "analyse, fix and document" into three calls.
+3. Order: role in one line → rules (at most 7, each a short positive sentence) → data between clear marks → the task again in one line at the very end.
+4. Show, do not describe: one correct example of the exact output. Two examples if there are two cases. Never show a wrong example without its fix next to it — it will be copied.
+5. Narrow the output: fixed keys, closed list of values, a length limit. Use a JSON schema or grammar if the server supports it, and check the answer in code.
+6. Tools: at most 10–15 visible, unique names, 1–3 arguments, errors that say what to do next. Load knowledge by topic, not all at once.
+7. Low temperature for code and extraction. Repetition or empty answers usually mean a wrong chat template or a cut prompt, not a bad wording.
+8. Test on 10 real inputs, count passes, change one thing, count again. Keep the version that wins, not the one that sounds better.
+%%%
+---
+name: rust-errors
+description: Ошибки компилятора Rust: владение, заимствования, времена жизни, трейты
+triggers: borrow checker, borrow, cannot move, does not live long enough, lifetime, trait bound, mismatched types, заимствован, время жизни, времена жизни, error[e, e0382, e0499, e0502, e0505, e0515, e0597, e0277, e0308
+---
+Read the first error fully, including `help:` and both arrows; run `rustc --explain E0xxx` for an unknown code.
+| Code | Meaning | Usual fix |
+|---|---|---|
+| E0382 | value used after move | borrow (`&x`), move later, or clone if it is cheap and really needed twice |
+| E0499, E0502 | two borrows overlap, one is mutable | end the first borrow earlier: copy the needed field out, split into two statements, split the struct |
+| E0505, E0597 | moved or dropped while borrowed | keep the owner in the outer scope |
+| E0515 | returns a reference to a local | return the owned value |
+| E0277 | trait is not implemented | read which type is missing it; often a missing `?` conversion, `Send` in a thread, or `&T` instead of `T` |
+| E0308 | types differ | fix the source of the wrong type, not the last line; look for a missing `?`, `;` or `Ok( … )` |
+1. Ask who should own the value; most errors disappear once that is clear.
+2. Do not silence the compiler with `unsafe`, `'static`, `Rc<RefCell>` or `.clone()` everywhere. A clone in a hot loop needs a reason.
+3. One fix, then `cargo check`: later errors are often consequences.
+4. Finish with the tests and `bf-lint/lint`.
+%%%
+---
+name: sqlite
+description: Файлы SQLite: посмотреть схему, безопасно читать, ускорить, не потерять данные
+triggers: sqlite, sqlite3, .sqlite, .db, database is locked, wal, pragma, explain query plan
+---
+1. Schema first: `bf-sqlite/sql_schema`, then a few rows with `bf-sqlite/sql_query` and LIMIT. Never guess column names.
+2. Types are loose: a TEXT may sit in an INTEGER column. Check with `typeof(col)` before comparing or summing. Dates are plain text or numbers: look at a sample.
+3. Slow query: `EXPLAIN QUERY PLAN`. `SCAN` on a big table inside a join needs an index on the joined or filtered columns; `USE TEMP B-TREE` means sorting without one.
+4. `database is locked`: another process is writing. Short transactions, `PRAGMA busy_timeout`, WAL mode for one writer and many readers. Never delete the `-wal` file: it holds fresh data.
+5. Many inserts: one transaction, one prepared statement.
+6. Changing data: copy the database first (`VACUUM INTO 'copy.db'` is safe on a live one), show the user the SELECT with the same WHERE and the row count, run only after a yes, inside a transaction.
+7. `PRAGMA foreign_keys` is off by default in every new connection; `PRAGMA integrity_check` answers "is the file broken".
+%%%
+---
+name: i18n
+description: Перевод интерфейса программы: каталоги строк, формы числа, проверка полноты
+triggers: i18n, l10n, локализац, локалізац, перевод интерфейса, переклад інтерфейсу, перевести интерфейс, интерфейс на, строки интерфейса, каталог перевод, мультиязычн
+---
+1. Find how the project already does it (`grep` for tr(, t(, gettext, .po, .json catalogs) and use that. No second mechanism.
+2. Translate what a person reads: labels, messages, errors. Never file names, paths, log keys, protocol fields, text the user typed or a model produced.
+3. Whole sentences only. Do not glue pieces ("Deleted " + n + " files"): word order and endings differ. Use placeholders.
+4. Numbers: Russian and Ukrainian have three plural forms (1 файл, 2 файла, 5 файлов), English two. Use the plural mechanism or a wording that avoids it ("Files: 5").
+5. Keep the same terms everywhere: collect 10–20 key words in a glossary first.
+6. Text grows by up to a third: check buttons, columns and small windows in every language.
+7. Verify by script: every key exists in every language, placeholders match, nothing is left untranslated, no unused keys. Then look at the main screens.
+%%%
+---
+name: release-check
+description: Проверка перед выпуском версии: сборка, установка, откат, документы
+triggers: релиз, release, перед релизом, готов к релизу, готова к релизу, перед выпуском, выпуск версии, чек-лист релиза, предрелиз, опубликовать версию
+---
+Report every line as done, failed or not checked — never as "should be fine".
+1. Tree: `git_status` is clean, the version is raised everywhere it is written, the changelog names what users will notice.
+2. Build from a clean checkout with the release command, not from your warm folder. Run the full test suite and `bf-lint/lint`.
+3. Contents: no keys, tokens, personal paths, test data or debug switches in the package (`grep` the built files too). `bf-deps/deps_check` for doubled or old dependencies, licences present.
+4. Install the real artefact on a clean profile; then over the previous version with old settings and data. Start it, do the three main user actions.
+5. Failure paths: no network, no rights, full disk, wrong config — a clear message, no data loss.
+6. Way back: how to return to the previous version and whether old data still opens there.
+7. Publishing, tagging and pushing are the user's decision: show the exact commands and wait.
+%%%
+---
+name: threat-model
+description: Модель угроз: что защищаем, от кого, где границы доверия и чего не хватает
+triggers: модель угроз, модели угроз, моделирование угроз, threat model, stride, поверхность атаки, attack surface, злоумышленник, границы доверия
+---
+Do this before building or exposing something new; for reviewing existing code use security-review.
+1. One paragraph: what the system does, who uses it, what would hurt most (data lost, leaked, commands run, money).
+2. Draw the flow in text: user → app → service → storage. Mark every trust boundary: network, another user, a file from outside, a model's answer, a plugin.
+3. For each boundary ask six questions: can someone pretend to be another; change data on the way; deny it later; read what they should not; stop the service; get more rights?
+4. Write threats as sentences: "A page in the browser calls the local port and starts a command". Rate likelihood and damage, low/medium/high.
+5. Check in the code what already stops each one, with file:line. An assumption is not a protection.
+6. For the top 3–5 propose the cheapest real fix: remove the feature, bind to loopback, require a token, ask the person, limit size and time, log it.
+7. List what you accept and why, and what was not examined. Do not publish the list of weaknesses: it is for the owner.

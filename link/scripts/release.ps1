@@ -15,7 +15,7 @@ $stage = Join-Path $dist $name
 
 # cargo пишет ход сборки в stderr; при 'Stop' PowerShell 5.1 из консоли принял бы это за ошибку
 $ErrorActionPreference = 'Continue'
-cargo build --release -p bflink-app -p bflink-engine -p bf-agent -p bflink-code 2>&1 | ForEach-Object { "$_" }
+cargo build --release -p bflink-app -p bflink-engine -p bf-agent -p bflink-code -p bf-apps 2>&1 | ForEach-Object { "$_" }
 $built = $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
 if ($built -ne 0) { throw 'cargo build завершился с ошибкой' }
@@ -23,7 +23,7 @@ if ($built -ne 0) { throw 'cargo build завершился с ошибкой' }
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force (Join-Path $stage 'docs') | Out-Null
 
-foreach ($exe in 'bflink.exe', 'bfmoe.exe', 'bf-agent.exe', 'bfcode.exe') {
+foreach ($exe in 'bflink.exe', 'bfmoe.exe', 'bf-agent.exe', 'bfcode.exe', 'bf-apps.exe') {
     Copy-Item (Join-Path $target "release\$exe") $stage
 }
 Copy-Item docs\CLUSTER.md, docs\HUB_CONNECTOR.md (Join-Path $stage 'docs')
@@ -42,6 +42,8 @@ bf-agent.exe — узел машины (ноутбука и др.), общий �
               На машине: pair_agent.bat (сопряжение), затем start_agent.bat или автозапуск.
 bfcode.exe  — BFCode в терминале: помощник по коду на локальной модели
               (bfcode "задача" --root ПАПКА). В окне bflink.exe — вкладка «BFCode».
+bf-apps.exe — программы BlackFox на этом ПК: что работает и запуск (bf-apps list).
+              В окне bflink.exe — вкладка «Приложения».
 
 Быстрый старт
 1. Запустите bflink.exe.

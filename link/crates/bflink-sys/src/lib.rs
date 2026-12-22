@@ -35,6 +35,23 @@ mod os {
     pub fn stop_process(_: u32, _: &str) -> std::io::Result<bool> {
         Ok(false)
     }
+    pub fn process_created(_: u32) -> Option<u64> {
+        None
+    }
+    pub fn processes() -> Vec<super::ProcessEntry> {
+        Vec::new()
+    }
+    pub fn stop_if_created(_: u32, _: u64) -> std::io::Result<bool> {
+        Ok(false)
+    }
+    pub fn animations_enabled() -> bool {
+        true
+    }
+}
+
+/// Включены ли в Windows «Эффекты анимации» (Параметры → Специальные возможности).
+pub fn animations_enabled() -> bool {
+    os::animations_enabled()
 }
 
 /// Команда без мелькающего окна консоли.
@@ -58,6 +75,66 @@ pub fn process_running(pid: u32, image: &str) -> bool {
 /// Завершает процесс `pid`, только если это всё ещё `image`. `Ok(false)` — его уже нет.
 pub fn stop_process(pid: u32, image: &str) -> std::io::Result<bool> {
     os::stop_process(pid, image)
+}
+
+/// Когда создан процесс (100-нс интервалы Windows). Вместе с PID это точное имя процесса:
+/// номер Windows выдаёт повторно, а время создания у нового процесса другое.
+pub fn process_created(pid: u32) -> Option<u64> {
+    os::process_created(pid)
+}
+
+/// Строка списка процессов.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProcessEntry {
+    pub pid: u32,
+    pub parent: u32,
+    /// Имя файла программы.
+    pub name: String,
+}
+
+pub fn processes() -> Vec<ProcessEntry> {
+    os::processes()
+}
+
+/// Завершает процесс `pid`, созданный в `created`, и всех его потомков. Процесс с тем же номером,
+/// но другим временем создания не трогается. `Ok(false)` — такого процесса уже нет.
+pub fn stop_tree(pid: u32, created: u64) -> std::io::Result<bool> {
+    let children = descendants(&processes(), pid, created, os::process_created);
+    if !os::stop_if_created(pid, created)? {
+        // это не наш процесс — значит, и потомки не наши
+        return Ok(false);
+    }
+    for (child, created) in children {
+        // потомок мог закончить сам вслед за родителем
+        let _ = os::stop_if_created(child, created);
+    }
+    Ok(true)
+}
+
+/// Потомки процесса. Номер родителя остаётся в списке и после его смерти, поэтому «ребёнок»
+/// старше родителя — чужой процесс, получивший освободившийся номер.
+fn descendants(
+    all: &[ProcessEntry],
+    root: u32,
+    root_created: u64,
+    created: impl Fn(u32) -> Option<u64>,
+) -> Vec<(u32, u64)> {
+    let mut found = vec![(root, root_created)];
+    let mut at = 0;
+    while at < found.len() {
+        let (parent, born) = found[at];
+        at += 1;
+        for p in all.iter().filter(|p| p.parent == parent) {
+            if found.iter().any(|(pid, _)| *pid == p.pid) {
+                continue;
+            }
+            if let Some(t) = created(p.pid).filter(|t| *t >= born) {
+                found.push((p.pid, t));
+            }
+        }
+    }
+    found.remove(0);
+    found
 }
 
 /// Свободен ли порт: никто не отвечает на 127.0.0.1 и адрес можно занять.
@@ -195,6 +272,44 @@ mod tests {
         assert!(is_this_computer("127.0.0.1"));
         assert!(!is_this_computer("203.0.113.7"));
         assert!(!is_this_computer(""));
+    }
+
+    #[test]
+    fn tree_skips_processes_older_than_their_supposed_parent() {
+        let e = |pid, parent| ProcessEntry {
+            pid,
+            parent,
+            name: String::new(),
+        };
+        // 10 → 11 → 12; 13 старше процесса 10: номер родителя достался ему от прежнего
+        let all = [e(10, 1), e(11, 10), e(12, 11), e(13, 10), e(20, 1)];
+        let born = |pid: u32| Some(if pid == 13 { 50 } else { 100 + u64::from(pid) });
+        let got = descendants(&all, 10, 110, born);
+        assert_eq!(got, [(11, 111), (12, 112)]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn stops_a_tree_only_when_the_creation_time_matches() {
+        let mut child = command("cmd")
+            .args(["/c", "ping -n 30 127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let created = process_created(pid).unwrap();
+        // дождёмся внука: ping запускается не сразу
+        let ping = (0..100)
+            .find_map(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                descendants(&processes(), pid, created, process_created).first().copied()
+            })
+            .expect("ping не появился");
+        assert!(!stop_tree(pid, created + 1).unwrap());
+        assert_eq!(process_created(pid), Some(created));
+        assert!(stop_tree(pid, created).unwrap());
+        child.wait().unwrap();
+        assert_ne!(process_created(ping.0), Some(ping.1));
     }
 
     #[cfg(windows)]

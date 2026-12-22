@@ -14,6 +14,7 @@ pub const LLAMA: &str = "llamacpp";
 pub const BFMOE: &str = crate::bfmoe::ENGINE;
 
 use crate::runtimes::{EXL3, IK, QUESTWEND, STRATA};
+use crate::strata::ENGINE as STRATA_APP;
 
 // ik_llama.cpp — форк llama.cpp: все параметры с `L` действуют и для него (`for_engine`)
 const L: &[&str] = &[LLAMA];
@@ -27,6 +28,8 @@ const S: &[&str] = &[STRATA];
 const Q: &[&str] = &[QUESTWEND];
 const SQ: &[&str] = &[STRATA, QUESTWEND];
 const E: &[&str] = &[EXL3];
+const A: &[&str] = &[STRATA_APP];
+const WITH_PORT: &[&str] = &[LLAMA, BFMOE, STRATA, QUESTWEND, EXL3, STRATA_APP];
 
 /// Группа на вкладке «Запуск».
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -367,7 +370,7 @@ pub static PARAMS: &[Param] = &[
         "port",
         "Порт сервера",
         Group::Main,
-        EVERY,
+        WITH_PORT,
         Kind::Int {
             min: 1,
             max: 65_535,
@@ -1152,6 +1155,42 @@ pub static PARAMS: &[Param] = &[
          видеопамять, а по следующему запросу загрузит снова. Ноль — держать всегда. Удобно, \
          когда на том же ПК играют: модель не мешает, пока не нужна.",
     ),
+    p(
+        "strata_pack",
+        "Модель Strata",
+        Group::Main,
+        A,
+        Kind::Text("имя модели в Strata"),
+        Def::Text(""),
+        Emit::Custom,
+        "Какую из моделей, подготовленных в Strata, запустить. Список берётся из самой Strata: \
+         скачать новую или поменять её контекст и раскладку можно только там. Файлы GGUF с вкладки \
+         «Модели» Strata напрямую не открывает.",
+    ),
+    p(
+        "strata_idle_s",
+        "Освобождать видеокарту при простое, с",
+        Group::Memory,
+        A,
+        Kind::Int { min: 0, max: 86_400 },
+        Def::Int(0),
+        Emit::Custom,
+        "Если модель столько секунд никто не спрашивал, Strata выгрузит её и отдаст видеопамять \
+         играм и другим программам. Следующий запрос загрузит модель снова, это 1–3 минуты. Ноль — \
+         держать всегда. Удобно 900, если на том же ПК играют.",
+    ),
+    p(
+        "strata_free_vram_mib",
+        "Загружать, только если свободно, МБ",
+        Group::Memory,
+        A,
+        Kind::Int { min: 0, max: 65_536 },
+        Def::Int(0),
+        Emit::Custom,
+        "Сколько видеопамяти должно быть свободно, чтобы выгруженная модель загрузилась снова. Если \
+         меньше — например, запущена игра, — Strata не станет мешать и ответит, что видеокарта занята. \
+         Ноль — загружать всегда.",
+    ),
 ];
 
 pub fn find(id: &str) -> Option<&'static Param> {
@@ -1255,6 +1294,8 @@ pub fn relevant(p: &Param, l: &LaunchConfig, pc: &PcConfig) -> bool {
         "rope_scale" | "yarn_orig_ctx" => !get(l, pc, "rope_scaling").as_text().is_empty(),
         "gpu_experts" => l.bfmoe_device != "cpu",
         "draft_tokens" => on("mtp"),
+        // модель Strata выбирают из списка вверху вкладки
+        "strata_pack" => false,
         _ => true,
     }
 }

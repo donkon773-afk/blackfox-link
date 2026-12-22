@@ -1,12 +1,13 @@
-//! Запуск и остановка сервера модели на этом ПК: `llama-server` или `bfmoe`.
+//! Запуск и остановка сервера модели на этом ПК: `llama-server`, `bfmoe` или другой движок.
 
 use std::time::{Duration, Instant};
 
 use bflink_core::paths;
 use bflink_engines::diagnose::{server_exit, Fix};
-use bflink_engines::launch::{command, distributed, flags_dir, problems};
+use bflink_engines::launch::{self, command, distributed, flags_dir, problems};
 use bflink_engines::llama::{detect_flags, RpcNode};
-use bflink_engines::server::{running_any, Managed};
+use bflink_engines::server::{exit_code, running_any, Managed};
+use bflink_engines::strata;
 use bflink_engines::Health;
 use eframe::egui::{self, Ui};
 
@@ -27,6 +28,11 @@ pub struct State {
     /// Когда эта программа запустила сервер (опросы старше не считаются).
     pub started: Option<Instant>,
     stopping: bool,
+    /// Движок и PID последнего запущенного сервера: если он упадёт, причину ищем в его логе, а не
+    /// в логе того, что сейчас выбрано в настройках.
+    ran: Option<(String, u32)>,
+    /// Модель Strata выгружается или загружается; остановить сервер при этом можно.
+    switching: bool,
 }
 
 /// Чей лог и PID-файл: по выбранному в настройках движку.
@@ -40,15 +46,15 @@ pub enum Outcome {
     MissingRpc(Vec<String>),
     Stopped(bool),
     Failed(String),
-    /// Процесс завершился сразу после запуска: хвост его лога.
-    Exited(String),
+    /// Процесс завершился сразу после запуска.
+    Exited(u32),
+    /// Модель Strata выгружена или загружена.
+    Switched(Result<String, String>),
 }
 
 pub fn health(app: &App) -> Health {
     app.poll
-        .engines
-        .iter()
-        .find(|e| e.distributed)
+        .main()
         .map_or(Health::Down, |e| e.status.health.clone())
 }
 
@@ -75,11 +81,16 @@ pub fn start(app: &mut App, without_missing: bool) {
     } else {
         Vec::new()
     };
+    app.server.ran = Some((launch.engine.clone(), 0));
     app.tx.spawn(move |tx| {
         let run = || -> Outcome {
             let managed = managed(&launch.engine);
             if running_any(&paths::home_dir()).is_some() {
                 return Outcome::Failed(bflink_i18n::tr("Модель уже запущена.").into());
+            }
+            if launch.engine == strata::ENGINE {
+                // порт она берёт сама: настроенный или, если он занят, любой свободный
+                return started(&managed, strata::start(&launch, &pc, &paths::home_dir()));
             }
             if !bflink_sys::port_free(&pc.server_host, pc.server_port) {
                 return Outcome::Failed(bflink_i18n::trs(format!(
@@ -106,19 +117,31 @@ pub fn start(app: &mut App, without_missing: bool) {
                 None
             };
             let cmd = command(&launch, &pc, &ready, flags.as_ref());
-            let pid = match managed.start(&cmd) {
-                Ok(pid) => pid,
-                Err(e) => return Outcome::Failed(bflink_i18n::trs(format!("Не удалось запустить: {e}"))),
-            };
-            // неверные ключи или модель валят процесс сразу
-            std::thread::sleep(Duration::from_millis(1500));
-            if managed.running().is_none() {
-                return Outcome::Exited(managed.log_tail(200));
-            }
-            Outcome::Started(pid)
+            started(&managed, managed.start(&cmd))
         };
         tx.send(Msg::Server(run()));
     });
+}
+
+fn started(managed: &Managed, pid: std::io::Result<u32>) -> Outcome {
+    let pid = match pid {
+        Ok(pid) => pid,
+        Err(e) => return Outcome::Failed(bflink_i18n::trs(format!("Не удалось запустить: {e}"))),
+    };
+    // неверные ключи или модель валят процесс сразу
+    std::thread::sleep(Duration::from_millis(1500));
+    if managed.running().is_none() {
+        return Outcome::Exited(pid);
+    }
+    Outcome::Started(pid)
+}
+
+/// Выгрузить модель Strata с видеокарты или загрузить её снова.
+fn switch(app: &mut App, task: fn(&std::path::Path) -> Result<String, String>) {
+    app.server.switching = true;
+    app.server.note.clear();
+    app.tx
+        .spawn(move |tx| tx.send(Msg::Server(Outcome::Switched(task(&paths::home_dir())))));
 }
 
 pub fn stop(app: &mut App) {
@@ -134,7 +157,7 @@ pub fn stop(app: &mut App) {
         .as_ref()
         .map_or_else(|| app.cfg.launch.engine.clone(), |r| r.name.to_string());
     app.tx.spawn(move |tx| {
-        let outcome = match managed(&engine).stop() {
+        let outcome = match launch::stop(&engine, &paths::home_dir()) {
             Ok(stopped) => Outcome::Stopped(stopped),
             Err(e) => Outcome::Failed(bflink_i18n::trs(format!("Не удалось остановить: {e}"))),
         };
@@ -143,10 +166,28 @@ pub fn stop(app: &mut App) {
 }
 
 pub fn on_outcome(app: &mut App, outcome: Outcome) {
+    if let Outcome::Switched(result) = outcome {
+        app.server.switching = false;
+        match result {
+            Ok(said) => app.log(said),
+            // модель останавливали, пока она загружалась, — это не ошибка
+            Err(e) if !app.server.stopping => {
+                app.log(e.clone());
+                app.server.note = e;
+            }
+            Err(_) => {}
+        }
+        app.refresh();
+        return;
+    }
     app.server.busy = false;
     match outcome {
+        Outcome::Switched(_) => {}
         Outcome::Started(pid) => {
             app.server.started = Some(Instant::now());
+            if let Some(ran) = &mut app.server.ran {
+                ran.1 = pid;
+            }
             app.log(bflink_i18n::trs(format!(
                 "Сервер модели запущен, PID {pid}. Идёт загрузка модели."
             )));
@@ -160,8 +201,11 @@ pub fn on_outcome(app: &mut App, outcome: Outcome) {
                 bflink_i18n::tr("Останавливать было нечего.")
             });
         }
-        Outcome::Exited(log) => {
-            explain_exit(app, bflink_i18n::tr("сразу завершился"), &log);
+        Outcome::Exited(pid) => {
+            if let Some(ran) = &mut app.server.ran {
+                ran.1 = pid;
+            }
+            explain_exit(app, bflink_i18n::tr("сразу завершился"));
             app.server.stopping = false;
         }
         Outcome::Failed(e) => {
@@ -176,20 +220,35 @@ pub fn on_outcome(app: &mut App, outcome: Outcome) {
 /// Вызывается на каждый опрос: замечает, что сервер завершился сам.
 pub fn on_poll(app: &mut App, taken: Instant, was_running: bool, is_running: bool) {
     if is_running {
+        app.server.ran = app.poll.server.as_ref().map(|r| (r.name.to_string(), r.pid));
         return;
     }
     let started_before = app.server.started.is_some_and(|t| taken > t);
     if (was_running || started_before) && !app.server.stopping && !app.server.busy {
-        let log = managed(&app.cfg.launch.engine).log_tail(200);
-        explain_exit(app, bflink_i18n::tr("больше не работает"), &log);
+        explain_exit(app, bflink_i18n::tr("больше не работает"));
         app.server.started = None;
     }
     app.server.stopping = false;
 }
 
 /// Записка о завершившемся сервере: распознанная причина с исправлениями или хвост лога.
-fn explain_exit(app: &mut App, what: &str, log: &str) {
-    match server_exit(log, &app.cfg.launch, &app.cfg.machines) {
+fn explain_exit(app: &mut App, what: &str) {
+    let (engine, pid) = app
+        .server
+        .ran
+        .clone()
+        .unwrap_or_else(|| (app.cfg.launch.engine.clone(), 0));
+    let log = managed(&engine).log_tail(200);
+    if engine == strata::ENGINE {
+        let why = strata::explain_exit(exit_code(pid), &log);
+        // ключ завершившегося сервера больше не нужен
+        let _ = strata::stop(&paths::home_dir());
+        app.server.note = format!("{} {why}", bflink_i18n::trs(format!("Сервер модели {what}.")));
+        app.server.fixes.clear();
+        app.log(app.server.note.clone());
+        return;
+    }
+    match server_exit(&log, &app.cfg.launch, &app.cfg.machines) {
         Some(d) => {
             app.server.note = bflink_i18n::trs(format!("Сервер модели {what}. {}", d.reason));
             app.server.fixes = d.fixes;
@@ -236,7 +295,7 @@ pub fn controls(app: &mut App, ui: &mut Ui) {
                 (None, Health::Down) => pill(ui, theme::TEXT3, bflink_i18n::tr("не запущена")),
             }
             if app.server.busy {
-                ui.spinner();
+                crate::widgets::working(ui);
             }
         });
         if let Some(r) = &ours {
@@ -244,12 +303,16 @@ pub fn controls(app: &mut App, ui: &mut Ui) {
                 ui,
                 bflink_i18n::trs(format!(
                     "{}, PID {}, порт {}, работает {}",
-                    r.name,
+                    app.poll.main().map_or(r.name.to_string(), |e| e.label()),
                     r.pid,
                     r.port().unwrap_or(port),
                     uptime(r.uptime_secs())
                 )),
             );
+        }
+        let live = app.poll.strata.clone().filter(|s| s.ours && ours.is_some());
+        if let Some(s) = live.as_ref().filter(|s| s.state != strata::State::Ready) {
+            muted(ui, s.status().detail);
         }
         let external = ours.is_none() && health != Health::Down;
         if external {
@@ -267,6 +330,9 @@ pub fn controls(app: &mut App, ui: &mut Ui) {
                     .clicked()
                 {
                     stop(app);
+                }
+                if let Some(s) = &live {
+                    strata_buttons(app, ui, s);
                 }
             } else if primary(ui, !app.server.busy && !external, bflink_i18n::tr("Запустить")).clicked() {
                 start(app, false);
@@ -302,6 +368,33 @@ pub fn controls(app: &mut App, ui: &mut Ui) {
             }
         }
     });
+}
+
+/// Освободить видеокарту, не останавливая сервер, — например, на время игры.
+fn strata_buttons(app: &mut App, ui: &mut Ui, s: &strata::Live) {
+    let unloaded = s.state == strata::State::Unloaded;
+    if matches!(s.state, strata::State::Loading(_) | strata::State::KeyRequired) {
+        return;
+    }
+    let free = !app.server.busy && !app.server.switching;
+    let (text, hint) = if unloaded {
+        (
+            bflink_i18n::tr("Загрузить"),
+            bflink_i18n::tr("Загрузить модель на видеокарту сейчас, не дожидаясь первого запроса (1–3 минуты)."),
+        )
+    } else {
+        (
+            bflink_i18n::tr("Выгрузить модель"),
+            bflink_i18n::tr("Освободить видеокарту и память. Сервер останется, следующий запрос загрузит модель снова."),
+        )
+    };
+    let button = ui.add_enabled(free, egui::Button::new(text)).on_hover_text(hint);
+    if button.clicked() {
+        switch(app, if unloaded { strata::load } else { strata::unload });
+    }
+    if app.server.switching {
+        crate::widgets::working(ui);
+    }
 }
 
 /// Хвост лога сервера модели, читается только пока раскрыт.

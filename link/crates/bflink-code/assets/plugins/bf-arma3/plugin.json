@@ -1,39 +1,135 @@
 {
   "id": "bf-arma3",
-  "name": "Arma 3: журналы RPT",
-  "version": "1.0.0",
+  "name": "Arma 3: SQF, миссии и журналы",
+  "version": "2.0.0",
   "author": "BlackFox",
-  "description": "Последние журналы RPT Arma 3, их хвост и ошибки скриптов с контекстом.",
+  "description": "Агент и команды для Arma 3: проверка SQF и конфигов без игры, журналы RPT и ошибки скриптов с файлом и строкой.",
   "tools": [
     {
       "name": "rpt_list",
       "description": "Список журналов RPT (новые сверху)",
       "command": "powershell",
-      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
-      "params": { "dir": "папка с RPT (по умолчанию %LOCALAPPDATA%\\Arma 3)" },
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{{plugin_dir}}/tools.ps1"
+      ],
+      "params": {
+        "dir": "папка с RPT, если это не %LOCALAPPDATA%\\Arma 3 (например, папка профиля сервера)"
+      },
       "read_only": true,
       "timeout_secs": 20
     },
     {
       "name": "rpt_tail",
-      "description": "Последние строки самого свежего RPT",
+      "description": "Последние строки свежего RPT",
       "command": "powershell",
-      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
-      "params": { "lines": "сколько строк (80)", "dir": "папка с RPT" },
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{{plugin_dir}}/tools.ps1"
+      ],
+      "params": {
+        "lines": "сколько строк (80)",
+        "file": "имя журнала из rpt_list",
+        "dir": "папка с RPT, если это не %LOCALAPPDATA%\\Arma 3 (например, папка профиля сервера)"
+      },
       "read_only": true,
-      "timeout_secs": 20
+      "timeout_secs": 30
     },
     {
       "name": "rpt_errors",
-      "description": "Ошибки и предупреждения скриптов из свежего RPT с контекстом и повторами",
+      "description": "Ошибки скриптов из RPT по порядку: код, файл, строка, повторы",
       "command": "powershell",
-      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "{{plugin_dir}}/tools.ps1"],
-      "params": { "count": "сколько последних ошибок (40)", "dir": "папка с RPT" },
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{{plugin_dir}}/tools.ps1"
+      ],
+      "params": {
+        "count": "сколько разных ошибок (20)",
+        "file": "имя журнала из rpt_list",
+        "dir": "папка с RPT, если это не %LOCALAPPDATA%\\Arma 3 (например, папка профиля сервера)"
+      },
       "read_only": true,
-      "timeout_secs": 30
+      "timeout_secs": 90
+    },
+    {
+      "name": "sqf_check",
+      "description": "Проверить SQF и конфиги Arma без игры: скобки, кавычки, «;», = и ==, чужие _переменные",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{{plugin_dir}}/tools.ps1"
+      ],
+      "params": {
+        "path": "файл или папка в проекте (по умолчанию весь проект)"
+      },
+      "read_only": true,
+      "timeout_secs": 60
     }
   ],
   "commands": [
-    { "name": "rpt", "description": "Разобрать ошибки последнего RPT", "prompt": "Разбери ошибки последнего журнала Arma 3 (bf-arma3/rpt_errors): сгруппируй по причине, найди в проекте файлы и строки, откуда они идут, и предложи исправления.", "skill": "sqf" }
+    {
+      "name": "arma",
+      "description": "Переключиться на агента Arma 3",
+      "prompt": "Ты работаешь как агент Arma 3. Осмотри открытую папку: это миссия, мод, сервер или War Architect? Назови главное: карту, моды, точку входа, что запускается на сервере и что у игроков. Ничего не меняй. В конце спроси, что нужно сделать.",
+      "skill": "arma-workflow",
+      "agent": "arma3"
+    },
+    {
+      "name": "arma-check",
+      "description": "Проверить SQF и конфиги проекта",
+      "prompt": "Проверь SQF и конфиги открытой папки: bf-arma3/sqf_check, затем, если подключён сервер arma3, его lint и check_mission или check_config. Каждое замечание сверь с кодом: часть — ложные. Назови настоящие ошибки с файлом и строкой и предложи правки. Скажи, что проверить можно только в игре.",
+      "skill": "sqf",
+      "agent": "arma3"
+    },
+    {
+      "name": "arma-rpt",
+      "description": "Разобрать ошибки последнего RPT",
+      "prompt": "Разбери ошибки последнего журнала Arma 3: сервер arma3 read_rpt, а если он не подключён — bf-arma3/rpt_errors. Начни с первой по времени: следующие часто её следствие. Найди в проекте файл и строку каждой, отдели ошибки чужих модов от наших и предложи исправления.",
+      "skill": "arma-rpt",
+      "agent": "arma3"
+    },
+    {
+      "name": "arma-mod",
+      "description": "Сделать или проверить мод (PBO)",
+      "prompt": "Помоги с модом Arma 3 в открытой папке. Если мода ещё нет, спроси тег, имя и что он делает, затем подготовь config.cpp с CfgPatches и CfgFunctions и папку функций. Если есть, проверь CfgPatches, requiredAddons, пути и сборку PBO. Установку в игру только предложи.",
+      "skill": "arma-config",
+      "agent": "arma3"
+    },
+    {
+      "name": "arma-mission",
+      "description": "Собрать или проверить миссию",
+      "prompt": "Помоги с миссией Arma 3 в открытой папке. Проверь mission.sqm, description.ext, init-файлы, возрождение и что выполняется на сервере, а что у игроков. Если миссии ещё нет, спроси карту, число игроков и цель, затем предложи короткий план и заготовку.",
+      "skill": "arma-mission",
+      "agent": "arma3"
+    },
+    {
+      "name": "arma-class",
+      "description": "Найти класс техники, оружия или предмета",
+      "prompt": "Найди имена классов Arma 3 по описанию пользователя (если описания нет, спроси его): find_classes, затем class_info. Для каждого назови имя для игрока, сторону, родителя и мод, который нужен. Имён по памяти не называй: без сервера arma3 так и скажи.",
+      "skill": "arma-config",
+      "agent": "arma3"
+    },
+    {
+      "name": "rpt",
+      "description": "Разобрать ошибки последнего RPT (то же, что /arma-rpt)",
+      "prompt": "Разбери ошибки последнего журнала Arma 3 (bf-arma3/rpt_errors): начни с первой по времени, найди в проекте файлы и строки, откуда они идут, и предложи исправления.",
+      "skill": "arma-rpt"
+    }
   ]
 }
